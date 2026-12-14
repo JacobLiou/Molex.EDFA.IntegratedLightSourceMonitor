@@ -77,4 +77,33 @@ public class WavelengthServiceSettings
 
         return DefaultWavelengthAlarmDeltaNm > 0 ? DefaultWavelengthAlarmDeltaNm : 0.05;
     }
+
+    /// <summary>纯配置校验（无环境依赖）；环境相关检查由设备诊断服务负责。</summary>
+    public DriverSettingsValidationResult ValidateConfiguration()
+    {
+        var result = new DriverSettingsValidationResult();
+        var mode = string.IsNullOrWhiteSpace(Mode) ? "Socket" : Mode;
+
+        if (string.Equals(mode, "Socket", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(Host))
+                result.Errors.Add("WavelengthService.Mode=Socket 但 Host 未配置。");
+            if (Port <= 0)
+                result.Errors.Add("WavelengthService.Port 未配置或非法。");
+            if (IsSimulated)
+                result.Warnings.Add("WavelengthService.IsSimulated=true 且 Mode=Socket：驱动将模拟连接，不会真正访问波长服务。");
+        }
+        else if (string.Equals(mode, "SimulatedCom", StringComparison.OrdinalIgnoreCase))
+        {
+            if (string.IsNullOrWhiteSpace(ComPort))
+                result.Warnings.Add("WavelengthService.Mode=SimulatedCom 但 ComPort 未配置。");
+        }
+        else
+        {
+            // 兼容历史配置（如 Mode=COM）：DI 按非 SimulatedCom 一律注册 Socket 驱动，不阻断启动
+            result.Warnings.Add($"WavelengthService.Mode={mode} 非标准值（支持 Socket | SimulatedCom），将按 Socket 驱动处理，请确认 Host/Port 配置正确。");
+        }
+
+        return result;
+    }
 }

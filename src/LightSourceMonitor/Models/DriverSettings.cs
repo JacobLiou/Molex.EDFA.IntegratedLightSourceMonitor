@@ -71,6 +71,7 @@ public class DriverSettings
             result.Errors.Add($"存在重复 UsbAddress: {usbAddress}");
 
         var totalEnabledChannels = 0;
+        var isHardware = string.Equals(Mode, "Hardware", StringComparison.OrdinalIgnoreCase);
 
         foreach (var device in devices)
         {
@@ -79,6 +80,21 @@ public class DriverSettings
 
             if (string.IsNullOrWhiteSpace(device.UsbAddress))
                 result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 为空。");
+
+            if (!string.IsNullOrWhiteSpace(device.UsbAddress) &&
+                device.UsbAddress.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase))
+                result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 仍为占位符（REPLACE_WITH...），请替换为真实 USB 实例路径（可用设置页「设备诊断 → 扫描设备」生成）。");
+
+            if (isHardware)
+            {
+                var trimmedAddress = device.UsbAddress.Trim();
+                if (string.Equals(trimmedAddress, "SIM", StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(trimmedAddress, "REAL", StringComparison.OrdinalIgnoreCase))
+                    result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 为示例值（{device.UsbAddress}），Hardware 模式必须使用真实 USB 实例路径。");
+
+                if (device.DeviceSN.StartsWith("SIM-", StringComparison.OrdinalIgnoreCase))
+                    result.Warnings.Add($"设备 {device.DeviceSN} 的 DeviceSN 以 SIM- 开头，疑似模拟配置残留。");
+            }
 
             var enabledChannels = device.Channels
                 .Where(c => c.IsEnabled)

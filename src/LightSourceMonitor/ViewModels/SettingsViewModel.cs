@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Windows;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LightSourceMonitor.Drivers;
@@ -7,6 +8,7 @@ using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
+using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
 using LightSourceMonitor.Services.Tms;
 using HandyControl.Controls;
@@ -30,6 +32,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly DriverSettings _driverSettings;
     private readonly WavelengthServiceSettings _wmServiceSettings;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
+    private readonly IDeviceDiagnosticsService _diagnosticsService;
     private readonly ILogger<SettingsViewModel> _logger;
 
     [ObservableProperty] private string _emailApiUrl = "";
@@ -64,11 +67,18 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _emailTestStatusColor = "#9898B0";
     [ObservableProperty] private string _emailTestStatusText = "";
 
+    [ObservableProperty] private bool _isDiagnosticsRunning;
+    [ObservableProperty] private string _diagnosticsSummary = "尚未运行";
+    [ObservableProperty] private bool _hasDiagnosticsResults;
+    [ObservableProperty] private string _configSnippet = "";
+
     private int _consecutiveEmailFailureCount;
 
     public ObservableCollection<LaserChannel> Channels { get; } = new();
     public ObservableCollection<WbaDeviceSettings> WbaDevices { get; } = new();
     public ObservableCollection<WavelengthServiceChannelSpec> WmServiceChannelSpecs { get; } = new();
+    public ObservableCollection<DeviceDiagnosticResult> DiagnosticsResults { get; } = new();
+    public ObservableCollection<DiscoveredDevice> DiscoveredDevices { get; } = new();
 
     public SettingsViewModel(IServiceProvider services, IEmailService emailService,
                              ITmsService tmsService, IChannelCatalog channelCatalog, IPdDriverManager pdDriverManager,
@@ -76,6 +86,7 @@ public partial class SettingsViewModel : ObservableObject
                              IOptions<DriverSettings> driverOptions,
                              IOptions<WavelengthServiceSettings> wmServiceOptions,
                              IRuntimeJsonConfigService runtimeJsonConfig,
+                             IDeviceDiagnosticsService diagnosticsService,
                              ILogger<SettingsViewModel> logger)
     {
         _services = services;
@@ -87,6 +98,7 @@ public partial class SettingsViewModel : ObservableObject
         _driverSettings = driverOptions.Value;
         _wmServiceSettings = wmServiceOptions.Value;
         _runtimeJsonConfig = runtimeJsonConfig;
+        _diagnosticsService = diagnosticsService;
         _logger = logger;
         LoadSettingsAsync().SafeFireAndForget("SettingsViewModel.LoadSettings");
     }
@@ -370,5 +382,77 @@ public partial class SettingsViewModel : ObservableObject
             AcqParamsStatus = "应用失败: " + ex.Message;
             _logger.LogError(ex, "Failed to apply acquisition params");
         }
+    }
+
+    // ── 设备诊断 ─────────────────────────────────────────────────────
+
+    [RelayCommand]
+    private async Task RunDiagnostics()
+    {
+        if (IsDiagnosticsRunning) return;
+        IsDiagnosticsRunning = true;
+        StatusMessage = "设备诊断运行中（采集将临时暂停）...";
+
+        try
+        {
+            var report = await _diagnosticsService.RunDiagnosticsAsync();
+
+            DiagnosticsResults.Clear();
+            foreach (var result in report.Results)
+                DiagnosticsResults.Add(result);
+
+            HasDiagnosticsResults = DiagnosticsResults.Count > 0;
+            DiagnosticsSummary = report.SummaryText;
+            StatusMessage = report.SummaryText;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Device diagnostics failed");
+            StatusMessage = "诊断失败: " + ex.Message;
+        }
+        finally
+        {
+            IsDiagnosticsRunning = false;
+            var acq = _services.GetRequiredService<IAcquisitionService>();
+            IsAcquisitionRunning = acq.IsRunning;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ScanDevices()
+    {
+        try
+        {
+            var devices = await _diagnosticsService.DiscoverDevicesAsync();
+            DiscoveredDevices.Clear();
+            foreach (var device in devices)
+                DiscoveredDevices.Add(device);
+
+            var pdCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.PdUsb);
+            var comCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.ComPort);
+            StatusMessage = $"扫描完成：{pdCount} 个 PD USB 设备，{comCount} 个 COM 口";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Device scan failed");
+            StatusMessage = "扫描失败: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void GenerateConfigSnippet()
+    {
+        ConfigSnippet = _diagnosticsService.BuildDevicesConfigSnippet(DiscoveredDevices.Where(d => d.IsSelected));
+        StatusMessage = string.IsNullOrEmpty(ConfigSnippet)
+            ? "请先勾选至少一个 PD 设备再生成配置片段"
+            : "配置片段已生成，可复制后粘贴到 appsettings.json 的 Driver.Devices 节";
+    }
+
+    [RelayCommand]
+    private void CopyConfigSnippet()
+    {
+        if (string.IsNullOrWhiteSpace(ConfigSnippet)) return;
+        Clipboard.SetText(ConfigSnippet);
+        StatusMessage = "配置片段已复制到剪贴板";
     }
 }

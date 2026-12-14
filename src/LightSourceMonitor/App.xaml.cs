@@ -1,4 +1,8 @@
 using System.IO;
+using System.Runtime.InteropServices;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.EntityFrameworkCore;
@@ -15,6 +19,7 @@ using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
+using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Tms;
@@ -27,10 +32,14 @@ namespace LightSourceMonitor;
 public partial class App : Application
 {
     private IHost _host = null!;
+    private string[] _startupArgs = Array.Empty<string>();
+    private bool _diagMode;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        _startupArgs = e.Args ?? Array.Empty<string>();
+        _diagMode = _startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase);
 
         // ── Global exception handlers ──────────────────────────────────
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -74,6 +83,7 @@ public partial class App : Application
             .AddDarkTheme());
 
         _host = Host.CreateDefaultBuilder()
+            .UseContentRoot(AppContext.BaseDirectory) // 配置根固定为 exe 目录，避免从任意 cwd 启动时静默回退默认配置
             .UseSerilog()
             .ConfigureServices((context, services) =>
             {
@@ -106,8 +116,14 @@ public partial class App : Application
 
                 if (!validation.IsValid)
                 {
-                    throw new InvalidOperationException(
-                        "appsettings Driver 配置无效。请修正重复 DeviceSN、重复 ChannelIndex、空 UsbAddress 等错误后再启动。详细信息见日志。");
+                    if (!_diagMode)
+                    {
+                        throw new InvalidOperationException(
+                            "appsettings Driver 配置无效。请修正重复 DeviceSN、重复 ChannelIndex、空 UsbAddress 等错误后再启动。详细信息见日志。");
+                    }
+
+                    // 诊断模式下不阻断启动：配置问题由诊断报告逐项列出
+                    Log.Warning("Driver 配置无效 — 诊断模式（--diag）继续运行，将在报告中列出全部配置问题");
                 }
 
                 var useSimulated = string.Equals(driverSettings.Mode, "Simulated", StringComparison.OrdinalIgnoreCase);
@@ -129,6 +145,7 @@ public partial class App : Application
 
                 services.AddSingleton<Func<IPdArrayDriver>>(sp => () => sp.GetRequiredService<IPdArrayDriver>());
                 services.AddSingleton<IPdDriverManager, PdDriverManager>();
+                services.AddSingleton<IDeviceDiagnosticsService, DeviceDiagnosticsService>();
 
                 if (string.Equals(wmServiceSettings.Mode, "SimulatedCom", StringComparison.OrdinalIgnoreCase))
                 {
@@ -158,6 +175,13 @@ public partial class App : Application
                 services.AddSingleton<MainWindow>();
             })
             .Build();
+
+        // --diag：CLI 诊断模式（不显示主窗、不迁移 DB、不启动采集），跑完直接退出
+        if (_startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase))
+        {
+            await RunDiagnosticsCliAsync();
+            return;
+        }
 
         var mainWindow = _host.Services.GetRequiredService<MainWindow>();
         mainWindow.Show();
@@ -190,6 +214,68 @@ public partial class App : Application
     }
 
     // ── Exception handlers ──────────────────────────────────────────
+
+    private async Task RunDiagnosticsCliAsync()
+    {
+        var diagnostics = _host.Services.GetRequiredService<IDeviceDiagnosticsService>();
+        Log.Information("Diagnostics CLI mode (--diag): running device diagnostics...");
+
+        DiagnosticsReport report;
+        try
+        {
+            report = await diagnostics.RunDiagnosticsAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Diagnostics failed with unexpected error");
+            Shutdown(2);
+            return;
+        }
+
+        var options = new JsonSerializerOptions
+        {
+            WriteIndented = true,
+            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+            Converters = { new JsonStringEnumConverter() }
+        };
+
+        var logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        Directory.CreateDirectory(logDir);
+        var reportPath = Path.Combine(logDir, $"diag-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+        await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(report, options));
+
+        Log.Information("Diagnostics summary: {Summary}. Report written to {ReportPath}", report.SummaryText, reportPath);
+        TryWriteToParentConsole(report, reportPath);
+
+        Shutdown(report.HasFailures ? 1 : 0);
+    }
+
+    private static void TryWriteToParentConsole(DiagnosticsReport report, string reportPath)
+    {
+        try
+        {
+            if (!AttachConsole(ATTACH_PARENT_PROCESS))
+                return;
+
+            Console.WriteLine();
+            Console.WriteLine("=== 设备诊断报告 ===");
+            foreach (var r in report.Results)
+                Console.WriteLine($"[{r.LevelText}] {r.Category} / {r.DeviceKey} / {r.Stage} ({r.ElapsedText}) — {r.Details}");
+            Console.WriteLine(report.SummaryText);
+            Console.WriteLine($"报告 JSON: {reportPath}");
+        }
+        catch
+        {
+            // 无父控制台（双击启动等）时静默，报告已写入日志目录
+        }
+    }
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool AttachConsole(uint dwProcessId);
+
+    private const uint ATTACH_PARENT_PROCESS = 0xFFFFFFFF;
+
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
@@ -232,11 +318,14 @@ public partial class App : Application
         {
             if (_host != null)
             {
-                var acq = _host.Services.GetService<IAcquisitionService>();
-                if (acq?.IsRunning == true)
+                if (!_diagMode)
                 {
-                    await acq.StopAsync();
-                    Log.Information("Acquisition service stopped");
+                    var acq = _host.Services.GetService<IAcquisitionService>();
+                    if (acq?.IsRunning == true)
+                    {
+                        await acq.StopAsync();
+                        Log.Information("Acquisition service stopped");
+                    }
                 }
 
                 await _host.StopAsync(TimeSpan.FromSeconds(5));

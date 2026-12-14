@@ -1,0 +1,76 @@
+using System.Text.Json.Serialization;
+
+namespace LightSourceMonitor.Services.Diagnostics;
+
+public enum DiagnosticLevel
+{
+    Pass,
+    Warn,
+    Fail,
+    Skipped
+}
+
+public enum DiscoveredDeviceKind
+{
+    PdUsb,
+    ComPort
+}
+
+/// <summary>单项诊断结果：一个设备/一项配置的一次探测。</summary>
+public sealed class DeviceDiagnosticResult
+{
+    public string Category { get; init; } = "";
+    public string DeviceKey { get; init; } = "";
+    public DiagnosticLevel Level { get; init; }
+    public string Stage { get; init; } = "";
+
+    [JsonIgnore]
+    public TimeSpan Elapsed { get; init; }
+
+    public double ElapsedMs => Math.Round(Elapsed.TotalMilliseconds, 0);
+    public string ElapsedText => $"{ElapsedMs:0} ms";
+    public string LevelText => Level switch
+    {
+        DiagnosticLevel.Pass => "通过",
+        DiagnosticLevel.Warn => "警告",
+        DiagnosticLevel.Fail => "失败",
+        _ => "跳过"
+    };
+    public string Details { get; init; } = "";
+}
+
+/// <summary>一次完整设备诊断的报告。</summary>
+public sealed class DiagnosticsReport
+{
+    public DateTime StartedAt { get; init; } = DateTime.Now;
+    public bool AcquisitionWasPaused { get; set; }
+    public double TotalElapsedMs { get; set; }
+    public List<DeviceDiagnosticResult> Results { get; } = new();
+    public List<string> ConfigIssues { get; } = new();
+
+    [JsonIgnore]
+    public bool HasFailures => Results.Any(r => r.Level == DiagnosticLevel.Fail);
+
+    public string SummaryText
+    {
+        get
+        {
+            var pass = Results.Count(r => r.Level == DiagnosticLevel.Pass);
+            var warn = Results.Count(r => r.Level == DiagnosticLevel.Warn);
+            var fail = Results.Count(r => r.Level == DiagnosticLevel.Fail);
+            var skip = Results.Count(r => r.Level == DiagnosticLevel.Skipped);
+            return $"共 {Results.Count} 项：通过 {pass} / 警告 {warn} / 失败 {fail} / 跳过 {skip}，总耗时 {TotalElapsedMs / 1000.0:0.0}s";
+        }
+    }
+}
+
+/// <summary>自动发现的设备（仅枚举列表，不打开设备）。</summary>
+public sealed class DiscoveredDevice
+{
+    public DiscoveredDeviceKind Kind { get; init; }
+    public string KindText => Kind == DiscoveredDeviceKind.PdUsb ? "PD (USB)" : "COM 口";
+    public string Key { get; init; } = "";
+    public string Description { get; init; } = "";
+    public string UsbInstanceId { get; init; } = "";
+    public bool IsSelected { get; set; } = true;
+}
