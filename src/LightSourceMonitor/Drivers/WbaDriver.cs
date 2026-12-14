@@ -73,7 +73,7 @@ public class WbaDriver : IDisposable
             port.DiscardInBuffer();
 
             // Case 温度指令（与 ReadTemperatures 同源，只读）
-            var bytes = HexStringToBytes("dd 01 01 05 02 96 03 00 93 dd 02");
+            var bytes = WbaFrame.HexStringToBytes("dd 01 01 05 02 96 03 00 93 dd 02");
             port.Write(bytes, 0, bytes.Length);
             System.Threading.Thread.Sleep(readDelayMs);
 
@@ -83,7 +83,7 @@ public class WbaDriver : IDisposable
 
             var buffer = new byte[available];
             port.Read(buffer, 0, available);
-            var response = BytesToHexString(buffer);
+            var response = WbaFrame.BytesToHexString(buffer);
 
             // WBA 响应特征：DD01 帧头 + DD02 帧尾 + 足够承载 [8:10]状态与[10:14]数值
             return response.Length >= 14
@@ -162,7 +162,7 @@ public class WbaDriver : IDisposable
             }
 
             // 解析响应：[10:14] 位置的16进制有符号整数，乘以0.1
-            if (!ParseValue(response, out var value))
+            if (!WbaFrame.TryParseValue(response, out var value))
             {
                 _logger.LogWarning("Failed to parse temperature response[{Index}]: {Response}", i, response);
                 return null;
@@ -193,7 +193,7 @@ public class WbaDriver : IDisposable
                 return null;
             }
 
-            if (!ParseValue(response, out var value))
+            if (!WbaFrame.TryParseValue(response, out var value))
             {
                 _logger.LogWarning("Failed to parse voltage response[{Index}]: {Response}", i, response);
                 return null;
@@ -214,42 +214,25 @@ public class WbaDriver : IDisposable
         }
 
         // 检查错误状态 [8:10]
-        if (response.Length < 10)
+        if (!WbaFrame.TryGetStatusOk(response, out var statusOk))
         {
             _logger.LogWarning("Invalid pressure response length: {Response}", response);
             return null;
         }
 
-        string statusHex = response.Substring(8, 2);
-        if (statusHex != "00")
+        if (!statusOk)
         {
-            _logger.LogWarning("Pressure error status: {Status}", statusHex);
+            _logger.LogWarning("Pressure error status: {Status}", response.Substring(8, 2));
             return null;
         }
 
-        if (!ParseValue(response, out var value))
+        if (!WbaFrame.TryParseValue(response, out var value))
         {
             _logger.LogWarning("Failed to parse pressure response: {Response}", response);
             return null;
         }
 
         return value * 0.01;
-    }
-
-    private bool ParseValue(string hexResponse, out double value)
-    {
-        value = 0;
-
-        // 从响应中提取 [10:14] 位置的值
-        if (hexResponse.Length < 14)
-            return false;
-
-        string hexStr = hexResponse.Substring(10, 4);
-        if (!int.TryParse(hexStr, System.Globalization.NumberStyles.HexNumber, null, out int rawValue))
-            return false;
-
-        value = ToSignedInt16(rawValue);
-        return true;
     }
 
     private bool SendCommand(string hexCommand, out string response)
@@ -261,7 +244,7 @@ public class WbaDriver : IDisposable
 
         try
         {
-            var bytes = HexStringToBytes(hexCommand);
+            var bytes = WbaFrame.HexStringToBytes(hexCommand);
             _port.Write(bytes, 0, bytes.Length);
 
             System.Threading.Thread.Sleep(200);
@@ -275,7 +258,7 @@ public class WbaDriver : IDisposable
 
             byte[] buffer = new byte[available];
             _port.Read(buffer, 0, available);
-            response = BytesToHexString(buffer);
+            response = WbaFrame.BytesToHexString(buffer);
 
             return true;
         }
@@ -289,34 +272,6 @@ public class WbaDriver : IDisposable
             _logger.LogWarning(ex, "WBA command error");
             return false;
         }
-    }
-
-    private byte[] HexStringToBytes(string hexString)
-    {
-        var parts = hexString.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
-        var bytes = new byte[parts.Length];
-        for (int i = 0; i < parts.Length; i++)
-        {
-            if (!byte.TryParse(parts[i], System.Globalization.NumberStyles.HexNumber, null, out bytes[i]))
-            {
-                _logger.LogWarning("Failed to parse hex byte: {Hex}", parts[i]);
-                return new byte[0];
-            }
-        }
-        return bytes;
-    }
-
-    private string BytesToHexString(byte[] bytes)
-    {
-        return string.Concat(bytes.Select(b => b.ToString("X2")));
-    }
-
-    private short ToSignedInt16(int value)
-    {
-        // 将无符号16位值转换为有符号
-        if (value > 0x7FFF)
-            return (short)(value - 0x10000);
-        return (short)value;
     }
 
     public void Close()

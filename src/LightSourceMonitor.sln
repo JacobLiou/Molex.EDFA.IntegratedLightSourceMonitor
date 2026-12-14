@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LightSourceMonitor", "LightSourceMonitor\LightSourceMonitor.csproj", "{AFFFB2FC-BB98-4864-BA80-1EE707B2BFD2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LightSourceMonitor.Tests", "..\tests\LightSourceMonitor.Tests\LightSourceMonitor.Tests.csproj", "{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -27,6 +29,18 @@ Global
 		{AFFFB2FC-BB98-4864-BA80-1EE707B2BFD2}.Release|x64.Build.0 = Release|Any CPU
 		{AFFFB2FC-BB98-4864-BA80-1EE707B2BFD2}.Release|x86.ActiveCfg = Release|Any CPU
 		{AFFFB2FC-BB98-4864-BA80-1EE707B2BFD2}.Release|x86.Build.0 = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|x64.Build.0 = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Debug|x86.Build.0 = Debug|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|x64.ActiveCfg = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|x64.Build.0 = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|x86.ActiveCfg = Release|Any CPU
+		{635BDC18-9C36-4161-BBD8-7E2B8F6492F9}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

@@ -3,7 +3,6 @@ using LightSourceMonitor.Models;
 using Microsoft.Extensions.Logging;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace LightSourceMonitor.Drivers;
 
@@ -11,7 +10,7 @@ public class PdArrayDriver : IPdArrayDriver
 {
     private const int PdVid = 0x05A6;
     private const int PdPid = 0x49A5;
-    private const int MaxPdChannel = 33;
+    private const int MaxPdChannel = PdConversions.MaxPdChannel;
 
     // Vendor IN (0xC4): same as legacy GetActualPower / OEM 0xFFxx commands (bRequest=0xFF, wValue low byte = sub-command).
     private const byte VendorRequestIn = 0xC4;
@@ -159,7 +158,7 @@ public class PdArrayDriver : IPdArrayDriver
 
         _logger.LogInformation("PD MFG information ({Bytes} bytes) for {DeviceSN}:\n{Text}", transferred, DeviceSN, mfgText);
 
-        if (TryParsePdCountFromMfgText(mfgText, out var parsedPd))
+        if (PdConversions.TryParsePdCountFromMfgText(mfgText, out var parsedPd))
         {
             _pdChannelCount = parsedPd;
             _logger.LogInformation("PD channel count from MFG for {DeviceSN}: {PdCount}", DeviceSN, _pdChannelCount);
@@ -198,27 +197,9 @@ public class PdArrayDriver : IPdArrayDriver
         var powers = new double[xferPd];
         for (int i = 0; i < xferPd; i++)
         {
-            short raw = BitConverter.ToInt16(buffer, i * 2);
-            powers[i] = raw / 100.0;
+            powers[i] = PdConversions.RawToDbm(BitConverter.ToInt16(buffer, i * 2));
         }
         return powers;
-    }
-
-    private static bool TryParsePdCountFromMfgText(string text, out int pdCount)
-    {
-        pdCount = 0;
-        if (string.IsNullOrWhiteSpace(text))
-            return false;
-
-        var m = Regex.Match(text, @"PD\s*Count\s*:\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        if (!m.Success)
-            return false;
-
-        if (!int.TryParse(m.Groups[1].Value, out var n) || n < 1)
-            return false;
-
-        pdCount = Math.Min(n, MaxPdChannel);
-        return true;
     }
 
     public WbaTelemetrySnapshot? GetWbaTelemetry()

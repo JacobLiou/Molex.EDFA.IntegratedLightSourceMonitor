@@ -15,6 +15,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="LightSourceMonitor.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Content Include="TrafficMonitor.ico" />
   </ItemGroup>
 

@@ -1,7 +1,10 @@
 using System.Net.Http;
 using System.Net.Http.Json;
+using LightSourceMonitor.Data;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Config;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 namespace LightSourceMonitor.Services.Email;
@@ -11,15 +14,18 @@ public class EmailService : IEmailService
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly ILogger<EmailService> _logger;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
+    private readonly IServiceScopeFactory _scopeFactory;
 
     public EmailService(
         IHttpClientFactory httpClientFactory,
         ILogger<EmailService> logger,
-        IRuntimeJsonConfigService runtimeJsonConfig)
+        IRuntimeJsonConfigService runtimeJsonConfig,
+        IServiceScopeFactory scopeFactory)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _runtimeJsonConfig = runtimeJsonConfig;
+        _scopeFactory = scopeFactory;
     }
 
     public async Task SendAlarmEmailAsync(
@@ -28,8 +34,7 @@ public class EmailService : IEmailService
         string? deviceSn = null,
         double? alarmThreshold = null,
         double? specMin = null,
-        double? specMax = null,
-        byte[]? trendScreenshot = null)
+        double? specMax = null)
     {
         var config = await GetEmailConfigAsync();
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl))
@@ -64,18 +69,14 @@ public class EmailService : IEmailService
             bodyLineList.Add($"上限: {specMax.Value:F3}");
         }
 
-        var body = string.Join("<br/>", bodyLineList);
-
-        if (trendScreenshot != null)
-        {
-            body += "<br/>趋势截图已生成，但当前邮件 API 版本不支持附件。";
-        }
+        // 纯文本趋势摘要（公司邮件 API 仅支持文本，无法附图）
+        bodyLineList.AddRange(await BuildTrendSummaryAsync(alarm));
 
         var payload = new
         {
             To = string.Join(",", config.Recipients.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
             Subject = subject,
-            Body = body
+            Body = string.Join("<br/>", bodyLineList)
         };
 
         var client = _httpClientFactory.CreateClient(nameof(EmailService));
@@ -102,6 +103,82 @@ public class EmailService : IEmailService
             ChannelId = 0
         };
         await SendAlarmEmailAsync(testAlarm, "测试通道", "TEST-SN-001", 0.15, -12.200, -11.800);
+    }
+
+    /// <summary>
+    /// 从 DB 查询告警通道近 1 小时采样，生成纯文本趋势摘要（min/max/均值 + 漂移方向）。
+    /// PD 通道（ChannelId ≥ 0）查 MeasurementRecords，按告警类型取功率或波长；
+    /// WM 通道（WmAlarmChannelIds 编码的负 ID）查 WmMeasurementRecords 波长。
+    /// 查询失败不影响邮件发送（返回空摘要）。
+    /// </summary>
+    private async Task<List<string>> BuildTrendSummaryAsync(AlarmEvent alarm)
+    {
+        try
+        {
+            var since = DateTime.Now.AddHours(-1);
+            List<double> values;
+            string metric;
+
+            if (WmAlarmChannelIds.TryDecode(alarm.ChannelId, out var wmChannelIndex))
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+                values = await db.WmMeasurementRecords
+                    .Where(r => r.ChannelIndex == wmChannelIndex && r.IsValid && r.Timestamp >= since)
+                    .OrderBy(r => r.Timestamp)
+                    .Select(r => r.WavelengthNm)
+                    .ToListAsync();
+                metric = "波长 (nm)";
+            }
+            else if (alarm.ChannelId >= 0)
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+                var isPower = alarm.AlarmType != AlarmType.WavelengthDrift;
+                values = await db.MeasurementRecords
+                    .Where(r => r.ChannelId == alarm.ChannelId && r.Timestamp >= since)
+                    .OrderBy(r => r.Timestamp)
+                    .Select(r => isPower ? r.Power : r.Wavelength)
+                    .ToListAsync();
+                metric = isPower ? "功率 (dBm)" : "波长 (nm)";
+            }
+            else
+            {
+                return new List<string>();
+            }
+
+            if (values.Count < 2)
+                return new List<string> { "近1小时趋势: 数据不足（少于 2 个采样点）" };
+
+            var min = values.Min();
+            var max = values.Max();
+            var mean = values.Average();
+
+            // 漂移方向：前半程均值 vs 后半程均值（时间升序）；变化幅度 < 10% 量程视为平稳
+            var half = values.Count / 2;
+            var firstHalf = values.Take(half).Average();
+            var secondHalf = values.Skip(half).Average();
+            var drift = secondHalf - firstHalf;
+            var direction = Math.Abs(drift) <= Math.Max((max - min) * 0.1, 1e-9) ? "平稳" : drift > 0 ? "上升" : "下降";
+
+            var lines = new List<string>
+            {
+                $"近1小时{metric}趋势 ({values.Count} 点): 最小 {min:F3} / 平均 {mean:F3} / 最大 {max:F3}",
+                $"漂移方向: {direction}（前半程均值 {firstHalf:F3} → 后半程均值 {secondHalf:F3}，差 {drift:+0.000;-0.000}）"
+            };
+
+            _logger.LogInformation(
+                "Trend summary for channel {ChannelId}: {Summary}",
+                alarm.ChannelId,
+                string.Join(" | ", lines));
+
+            return lines;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to build trend summary for channel {ChannelId}", alarm.ChannelId);
+            return new List<string>();
+        }
     }
 
     private async Task<EmailConfig?> GetEmailConfigAsync()

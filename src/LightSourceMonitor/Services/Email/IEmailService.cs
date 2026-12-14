@@ -10,7 +10,6 @@ public interface IEmailService
         string? deviceSn = null,
         double? alarmThreshold = null,
         double? specMin = null,
-        double? specMax = null,
-        byte[]? trendScreenshot = null);
+        double? specMax = null);
     Task SendTestEmailAsync();
 }
