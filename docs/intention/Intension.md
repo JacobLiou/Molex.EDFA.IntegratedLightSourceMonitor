@@ -1,7 +1,7 @@
 # 集成光源监控工具 — Intension（意图 / 内涵）
 
 > **文档定位**：Intension（内涵）回答的是"这个项目**本质是什么、为什么存在、边界在哪**"。
-> 它不回答"怎么实现"——实现细节见 [技术方案](集成光源监控工具-技术方案.md) / [实施计划](light_source_monitor_wpf.plan.md) / [UI 原型](Prototype.md)。
+> 它不回答"怎么实现"——实现细节见 [技术方案](../architecture/集成光源监控工具-技术方案.md) / [实施计划](../design/light_source_monitor_wpf.plan.md) / [UI 原型](../design/Prototype.md)。
 > 当需求、方案与本文冲突时，以本文的**意图与不变量**为准绳重新审视实现。
 
 ---
@@ -153,7 +153,7 @@
 - ✅ WPF 重构完成（.NET 8 + CommunityToolkit.Mvvm + HandyControl + LiveCharts2 + EF Core SQLite）。
 - ✅ 模拟模式四页（总览/趋势/告警/设置）已闭环验证：采集频率可配置、"查看全部"跳告警页、趋势页功率/波长切换修复。
 - ✅ 告警、邮件节流、TMS 上传、数据保留框架就绪。
-- 🔄 **当前焦点**（Phase 7）：真实硬件模式联调 + 通盘稳定性与性能验证。
+- 🔄 **当前焦点**（Phase 7 → [TASK-001](../../tasks/TASK-001-真实硬件模式联调与稳定性验证.md)）：真实硬件模式联调 + 通盘稳定性与性能验证。
 
 > 技术栈备注：早期曾因部署工控机系统较老而考虑 .NET Framework 4.8 + WinForm，最终确定 **.NET 8 + WPF**（`src/LightSourceMonitor/LightSourceMonitor.csproj`：`net8.0-windows10.0.19041` + x86，与 `libusbK.dll`/`UDL2_Server.dll` 的 32 位原生依赖匹配）。
 
@@ -180,16 +180,20 @@
 
 ## 10. 文档地图（本仓库导航）
 
+入口与契约见根目录 [AGENTS.md](../../AGENTS.md)（Agent 工作契约与上下文路由）与 [README.md](../../README.md)。
+
 | 文档 | 角色 |
 |------|------|
-| [需求Spec.md](需求Spec.md) | 原始需求（来自 jianwu）与技术选型 |
-| [集成光源监控工具-技术方案.md](集成光源监控工具-技术方案.md) | 技术方案（HOW） |
-| [Prototype.md](Prototype.md) | UI 原型与色板（LOOK） |
-| [light_source_monitor_wpf.plan.md](light_source_monitor_wpf.plan.md) | WPF 重构实施计划（含 C++ 遗留代码分析与已知 Bug） |
-| [WBA指令.txt](WBA指令.txt) | WBA 串口协议参考（Python 原型） |
-| `Multi Wave Monitor long time with WM/` | C++ MFC 遗留工具（PDArry.cpp / MFCApplication1Dlg.cpp） |
+| [需求Spec.md](../prd/需求Spec.md) | 原始需求（来自 jianwu）与技术选型 |
+| [集成光源监控工具-技术方案.md](../architecture/集成光源监控工具-技术方案.md) | 技术方案（HOW） |
+| [Prototype.md](../design/Prototype.md) | UI 原型与色板（LOOK） |
+| [light_source_monitor_wpf.plan.md](../design/light_source_monitor_wpf.plan.md) | WPF 重构实施计划（含 C++ 遗留代码分析与已知 Bug） |
+| [验证策略.md](../verification/验证策略.md) | 验证策略与证据 |
+| [WBA指令.txt](../../knowledge/domain/WBA指令.txt) | WBA 串口协议参考（Python 原型） |
+| `legacy/multi-wave-monitor-mfc/` | C++ MFC 遗留工具（PDArry.cpp / MFCApplication1Dlg.cpp） |
 | `src/LightSourceMonitor/` | 现行 .NET 8 WPF 实现 |
-| [Claude.md](Claude.md) | 历次演进指令记录（需求变更史） |
+| [演进日志.md](../../tasks/演进日志.md) | 历次演进指令记录（需求变更史，源自根目录 Claude.md） |
+| [ADR-001 技术栈选型](../../decisions/ADR-001-技术栈选型-NET8-WPF-x86.md) | .NET 8 WPF 技术栈决策记录 |
 
 ---
 

@@ -2,6 +2,10 @@
 **/data/*.csv
 **/data/**/*.csv
 
+# AI Agent runtime context (ephemeral; only README is tracked)
+.agent/*
+!.agent/README.md
+
 # SQLite database files
 *.db
 *.db-shm

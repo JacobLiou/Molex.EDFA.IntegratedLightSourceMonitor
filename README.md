@@ -1,0 +1,51 @@
+# 集成光源监控工具（Molex.EDFA.IntegratedLightSourceMonitor）
+
+> 把 EDFA 集中光源机柜当作一座"小机房"，为它建一套 7×24 集中监控平台：
+> **传感采集（PD 功率 / WM 波长 / WBA 环境）→ 阈值告警（GUI + 邮件）→ 趋势回溯（SQLite）→ TMS 上报。**
+> 只读监控，不控制光源。意图与边界详见 [docs/intention/Intension.md](docs/intention/Intension.md)。
+
+## 快速开始
+
+```bash
+dotnet build src/LightSourceMonitor.sln      # x86，与 32 位原生依赖（libusbK.dll / UDL2_Server.dll）匹配
+dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需硬件
+```
+
+真实硬件模式：将 `src/LightSourceMonitor/appsettings.json` 的 `Driver.Mode` 改为 `Hardware`（完整示例见同目录 `appsettings.real.json`）。
+
+## 技术栈
+
+.NET 8 WPF（x86）· CommunityToolkit.Mvvm · HandyControl · LiveCharts2 · EF Core SQLite · Serilog · System.IO.Ports
+
+## 仓库结构
+
+```text
+├── AGENTS.md                # Agent 工作契约与上下文路由（AI 入口）
+├── Claude.md                # 转发入口 → AGENTS.md
+├── docs/                    # 工程知识（intention / prd / architecture / design / verification）
+├── decisions/               # 决策记录（ADR）
+├── tasks/                   # 变更意图（演进日志 + TASK-xxx）
+├── knowledge/               # 领域与参考资料（domain / references）
+├── legacy/                  # C++ MFC 遗留参考实现（multi-wave-monitor-mfc）
+├── .agent/                  # Agent 运行时上下文（不入库）
+├── tests/                   # 可执行验证（预留）
+└── src/                     # .NET 8 WPF 实现
+```
+
+## 文档导航
+
+| 想了解 | 文档 |
+|---|---|
+| 为什么做 / 边界 / 不变量 | [docs/intention/Intension.md](docs/intention/Intension.md) |
+| 原始需求 | [docs/prd/需求Spec.md](docs/prd/需求Spec.md) |
+| 技术方案 | [docs/architecture/集成光源监控工具-技术方案.md](docs/architecture/集成光源监控工具-技术方案.md) |
+| UI 原型 / 实施计划 | [docs/design/](docs/design/) |
+| 验证策略 | [docs/verification/验证策略.md](docs/verification/验证策略.md) |
+| 演进历史 | [tasks/演进日志.md](tasks/演进日志.md) |
+| 当前工作 | [tasks/](tasks/) |
+| 技术栈决策 | [decisions/ADR-001](decisions/ADR-001-技术栈选型-NET8-WPF-x86.md) |
+
+## 当前状态
+
+- ✅ 模拟模式闭环（总览 / 趋势 / 告警 / 设置四页；告警分级与邮件节流、TMS 上传、数据保留框架就绪）
+- 🔄 真实硬件模式联调与稳定性验证：[tasks/TASK-001](tasks/TASK-001-真实硬件模式联调与稳定性验证.md)
