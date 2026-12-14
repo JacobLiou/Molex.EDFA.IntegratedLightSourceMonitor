@@ -9,6 +9,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Serilog;
 using LiveChartsCore;
 using LiveChartsCore.SkiaSharpView;
@@ -31,15 +32,22 @@ namespace LightSourceMonitor;
 
 public partial class App : Application
 {
+    private static readonly JsonSerializerOptions CliJsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private IHost _host = null!;
     private string[] _startupArgs = Array.Empty<string>();
     private bool _diagMode;
+    private bool _scanMode;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         _startupArgs = e.Args ?? Array.Empty<string>();
         _diagMode = _startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase);
+        _scanMode = _startupArgs.Contains("--scan", StringComparer.OrdinalIgnoreCase);
 
         // ── Global exception handlers ──────────────────────────────────
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -87,7 +95,30 @@ public partial class App : Application
             .UseSerilog()
             .ConfigureServices((context, services) =>
             {
-                services.Configure<DriverSettings>(context.Configuration.GetSection("Driver"));
+                // Driver 配置来源：appsettings.json 的 Driver 节为基线；
+                // config/DriverConfig.json（设备接入向导产物）存在时【整体覆盖】——专用文件而非
+                // appsettings 叠加层，避免 .NET 配置按键合并导致基础 Driver 数组残留污染
+                var driverSettings = context.Configuration.GetSection("Driver").Get<DriverSettings>() ?? new DriverSettings();
+                var wizardConfigPath = Path.Combine(AppContext.BaseDirectory, "config", "DriverConfig.json");
+                if (File.Exists(wizardConfigPath))
+                {
+                    try
+                    {
+                        var wizardSettings = JsonSerializer.Deserialize<DriverSettings>(
+                            File.ReadAllText(wizardConfigPath), CliJsonOptions);
+                        if (wizardSettings != null)
+                        {
+                            driverSettings = wizardSettings;
+                            Log.Information("Driver config overridden by wizard file: {Path}", wizardConfigPath);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        Log.Error(ex, "Failed to load config/DriverConfig.json; falling back to appsettings.json Driver section");
+                    }
+                }
+
+                services.AddSingleton<IOptions<DriverSettings>>(Options.Create(driverSettings));
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
                 services.AddHttpClient(nameof(EmailService));
@@ -97,7 +128,6 @@ public partial class App : Application
                     opts.UseSqlite($"Data Source={dbPath}"),
                     ServiceLifetime.Transient);
 
-                var driverSettings = context.Configuration.GetSection("Driver").Get<DriverSettings>() ?? new DriverSettings();
                 var wmServiceSettings = context.Configuration.GetSection("WavelengthService").Get<WavelengthServiceSettings>() ?? new WavelengthServiceSettings();
                 var validation = driverSettings.ValidateConfiguration();
                 var effectiveDevices = driverSettings.GetEffectiveDevices();
@@ -116,14 +146,14 @@ public partial class App : Application
 
                 if (!validation.IsValid)
                 {
-                    if (!_diagMode)
+                    if (!_diagMode && !_scanMode)
                     {
                         throw new InvalidOperationException(
                             "appsettings Driver 配置无效。请修正重复 DeviceSN、重复 ChannelIndex、空 UsbAddress 等错误后再启动。详细信息见日志。");
                     }
 
-                    // 诊断模式下不阻断启动：配置问题由诊断报告逐项列出
-                    Log.Warning("Driver 配置无效 — 诊断模式（--diag）继续运行，将在报告中列出全部配置问题");
+                    // 诊断/扫描模式下不阻断启动：配置问题由诊断报告逐项列出
+                    Log.Warning("Driver 配置无效 — CLI 工具模式（--diag/--scan）继续运行，将在报告中列出全部配置问题");
                 }
 
                 var useSimulated = string.Equals(driverSettings.Mode, "Simulated", StringComparison.OrdinalIgnoreCase);
@@ -180,6 +210,13 @@ public partial class App : Application
         if (_startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase))
         {
             await RunDiagnosticsCliAsync();
+            return;
+        }
+
+        // --scan：CLI 设备扫描模式（发现 + WBA 识别 + 生成接入配置片段），跑完直接退出
+        if (_scanMode)
+        {
+            await RunScanCliAsync();
             return;
         }
 
@@ -270,6 +307,63 @@ public partial class App : Application
         }
     }
 
+    private async Task RunScanCliAsync()
+    {
+        var diagnostics = _host.Services.GetRequiredService<IDeviceDiagnosticsService>();
+        Log.Information("Scan CLI mode (--scan): discovering and identifying devices...");
+
+        List<DiscoveredDevice> devices;
+        try
+        {
+            devices = await diagnostics.DiscoverDevicesAsync();
+        }
+        catch (Exception ex)
+        {
+            Log.Fatal(ex, "Device scan failed with unexpected error");
+            Shutdown(2);
+            return;
+        }
+
+        foreach (var device in devices)
+            Log.Information("Discovered: [{Kind}] {Key} — {Description}", device.KindText, device.Key, device.Description);
+
+        var snippet = diagnostics.BuildDriverConfigSnippet(devices.Where(d => d.IsSelected));
+        var logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
+        Directory.CreateDirectory(logDir);
+        var scanPath = Path.Combine(logDir, $"scan-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+        await File.WriteAllTextAsync(scanPath, string.IsNullOrEmpty(snippet)
+            ? "// 未发现可接入设备（无 PD USB 设备且无 WBA 串口响应）"
+            : snippet);
+
+        Log.Information("Scan completed: {Count} devices. Driver config snippet written to {Path}", devices.Count, scanPath);
+        string[] lines =
+        [
+            "=== 设备扫描结果 ===",
+            .. devices.Select(d => $"[{d.KindText}] {d.Key} — {d.Description}"),
+            string.IsNullOrEmpty(snippet) ? "未发现可接入设备" : "接入配置片段: " + scanPath
+        ];
+        WriteLinesToParentConsole(lines);
+
+        Shutdown(0);
+    }
+
+    private static void WriteLinesToParentConsole(IEnumerable<string> lines)
+    {
+        try
+        {
+            if (!AttachConsole(ATTACH_PARENT_PROCESS))
+                return;
+
+            Console.WriteLine();
+            foreach (var line in lines)
+                Console.WriteLine(line);
+        }
+        catch
+        {
+            // 无父控制台（双击启动等）时静默
+        }
+    }
+
     [DllImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool AttachConsole(uint dwProcessId);
@@ -318,7 +412,7 @@ public partial class App : Application
         {
             if (_host != null)
             {
-                if (!_diagMode)
+                if (!_diagMode && !_scanMode)
                 {
                     var acq = _host.Services.GetService<IAcquisitionService>();
                     if (acq?.IsRunning == true)

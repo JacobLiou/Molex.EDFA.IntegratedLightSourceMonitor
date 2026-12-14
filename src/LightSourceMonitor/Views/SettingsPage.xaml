@@ -141,12 +141,12 @@
                                         <Separator Background="#2A2A3E" Margin="0,12,0,12" />
 
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Button Content="扫描设备"
+                                            <Button Content="扫描并识别设备"
                                                     Command="{Binding ScanDevicesCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6" />
-                                            <Button Content="生成配置片段"
+                                            <Button Content="生成接入配置"
                                                     Command="{Binding GenerateConfigSnippetCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     Background="#334466"
@@ -154,8 +154,22 @@
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="8,0,0,0" />
-                                            <Button Content="复制片段"
+                                            <Button Content="应用并重启"
+                                                    Command="{Binding ApplyDiscoveredConfigCommand}"
+                                                    Style="{StaticResource ButtonPrimary}"
+                                                    Background="#334466"
+                                                    BorderBrush="#00E676"
+                                                    HorizontalAlignment="Left"
+                                                    Padding="16,6"
+                                                    Margin="8,0,0,0" />
+                                            <Button Content="复制"
                                                     Command="{Binding CopyConfigSnippetCommand}"
+                                                    Style="{StaticResource ButtonPrimary}"
+                                                    HorizontalAlignment="Left"
+                                                    Padding="16,6"
+                                                    Margin="8,0,0,0" />
+                                            <Button Content="撤销向导配置"
+                                                    Command="{Binding UndoGeneratedConfigCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
@@ -184,8 +198,8 @@
                                             </DataGrid.Columns>
                                         </DataGrid>
 
-                                        <TextBox Text="{Binding ConfigSnippet, Mode=OneWay}"
-                                                 IsReadOnly="True"
+                                        <TextBox Text="{Binding ConfigSnippet, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                 IsReadOnly="False"
                                                  FontFamily="Consolas"
                                                  FontSize="12"
                                                  Height="140"
@@ -197,9 +211,9 @@
                                                  Background="#151525"
                                                  Foreground="#E8E8F0"
                                                  BorderBrush="#2A2A3E"
-                                                 hc:InfoElement.Placeholder="扫描并勾选 PD 设备后，点击「生成配置片段」" />
+                                                 hc:InfoElement.Placeholder="扫描识别后点击「生成接入配置」；可直接编辑通道 Spec，再「应用并重启」" />
 
-                                        <TextBlock Text="片段对应 appsettings.json 的 Driver.Devices 节；粘贴后请按机柜实际补全各通道 Spec（波长 / 功率窗口 / 告警Δ）。"
+                                        <TextBlock Text="向导配置写入 config/DriverConfig.json（存在时整体覆盖 appsettings.json 的 Driver 节，原文件不动，「撤销向导配置」即回退）。通道模板默认 1310nm / -12~-8 dBm / Δ0.15，请按机柜实际修改；波长服务（WavelengthService 节）仍需在 appsettings.json 中确认。"
                                                    Foreground="#9898B0"
                                                    FontSize="11"
                                                    Margin="0,6,0,0"

@@ -19,6 +19,12 @@ namespace LightSourceMonitor.Services.Diagnostics;
 /// </summary>
 public class DeviceDiagnosticsService : IDeviceDiagnosticsService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+    };
+
     private readonly IServiceProvider _services;
     private readonly DriverSettings _driverSettings;
     private readonly WavelengthServiceSettings _wmServiceSettings;
@@ -138,50 +144,182 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         {
             var devices = new List<DiscoveredDevice>();
 
+            // PD USB：枚举 + 短暂打开读 MFG 通道数（即开即关，不长期占用）
             foreach (var instance in PdArrayDriver.EnumerateDevices())
+            {
+                int? channelCount = null;
+                try
+                {
+                    using var driver = new PdArrayDriver(_loggerFactory.CreateLogger<PdArrayDriver>());
+                    if (driver.Open(instance) && driver.Initialize())
+                        channelCount = driver.PdChannelCount;
+                }
+                catch
+                {
+                    // 通道数探测失败不影响发现结果
+                }
+
                 devices.Add(new DiscoveredDevice
                 {
                     Kind = DiscoveredDeviceKind.PdUsb,
                     Key = instance,
-                    Description = "PD 阵列 (USB VID 05A6 / PID 49A5)",
-                    UsbInstanceId = instance
+                    Description = channelCount is int n
+                        ? $"PD 阵列（探测到 {n} 通道）"
+                        : "PD 阵列（通道数未能读取，模板按 8 通道生成）",
+                    UsbInstanceId = instance,
+                    PdChannelCount = channelCount
                 });
+            }
 
-            foreach (var port in SerialPort.GetPortNames().OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
-                devices.Add(new DiscoveredDevice
+            // COM 口：WBA 识别（单条只读温度指令 + DD 帧校验，即开即关）
+            using (var wba = new WbaDriver(_loggerFactory.CreateLogger<WbaDriver>()))
+            {
+                foreach (var port in SerialPort.GetPortNames().OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
                 {
-                    Kind = DiscoveredDeviceKind.ComPort,
-                    Key = port,
-                    Description = "串口（可分配给 WBA / 波长服务，请按现场接线确认）"
-                });
+                    bool isWba;
+                    try
+                    {
+                        isWba = wba.Probe(port);
+                    }
+                    catch
+                    {
+                        isWba = false;
+                    }
+
+                    devices.Add(new DiscoveredDevice
+                    {
+                        Kind = DiscoveredDeviceKind.ComPort,
+                        Key = port,
+                        Description = isWba ? "已识别为 WBA（响应 DD 帧）" : "无 WBA 响应（其他串口设备）",
+                        IsWba = isWba,
+                        IsSelected = isWba
+                    });
+                }
+            }
 
             return devices;
         }, cancellationToken);
     }
 
-    public string BuildDevicesConfigSnippet(IEnumerable<DiscoveredDevice> selectedDevices)
+    public string BuildDriverConfigSnippet(IEnumerable<DiscoveredDevice> selectedDevices)
     {
-        var pdDevices = (selectedDevices ?? Enumerable.Empty<DiscoveredDevice>())
+        var selected = (selectedDevices ?? Enumerable.Empty<DiscoveredDevice>()).ToList();
+        var pdDevices = selected
             .Where(d => d.Kind == DiscoveredDeviceKind.PdUsb && !string.IsNullOrWhiteSpace(d.UsbInstanceId))
             .ToList();
+        var wbaPorts = selected
+            .Where(d => d.Kind == DiscoveredDeviceKind.ComPort && d.IsWba)
+            .Select(d => d.Key)
+            .ToList();
 
-        if (pdDevices.Count == 0)
+        if (pdDevices.Count == 0 && wbaPorts.Count == 0)
             return string.Empty;
 
-        var devices = pdDevices.Select((d, i) => new PdDeviceSettings
+        var driver = new DriverSettings
         {
-            DeviceSN = $"PD-{i + 1:000}",
-            UsbAddress = d.UsbInstanceId,
-            WmConfigXmlPath = "",
-            Enabled = true,
-            Channels = new List<PdChannelSettings>()
-        }).ToList();
+            Mode = "Hardware",
+            PdOpenArgument = "REAL",
+            WmConfigXmlPath = _driverSettings.WmConfigXmlPath,
+            Devices = pdDevices.Select((d, i) => new PdDeviceSettings
+            {
+                DeviceSN = $"PD-{i + 1:000}",
+                UsbAddress = d.UsbInstanceId,
+                WmConfigXmlPath = "",
+                Enabled = true,
+                Channels = BuildDefaultChannels(d.PdChannelCount ?? 8)
+            }).ToList(),
+            WbaDevices = wbaPorts.Select((p, i) => new WbaDeviceSettings
+            {
+                DeviceSN = $"WBA-{i + 1:000}",
+                ComPort = p,
+                Enabled = true
+            }).ToList()
+        };
 
-        return JsonSerializer.Serialize(devices, new JsonSerializerOptions
+        return JsonSerializer.Serialize(driver, JsonOptions);
+    }
+
+    public bool TryApplyDriverConfig(string driverConfigJson, out string error)
+    {
+        error = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(driverConfigJson))
         {
-            WriteIndented = true,
-            Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-        });
+            error = "配置内容为空，请先扫描并生成接入配置";
+            return false;
+        }
+
+        DriverSettings driver;
+        try
+        {
+            driver = JsonSerializer.Deserialize<DriverSettings>(driverConfigJson, JsonOptions) ?? new DriverSettings();
+        }
+        catch (JsonException ex)
+        {
+            error = "JSON 解析失败: " + ex.Message;
+            return false;
+        }
+
+        var validation = driver.ValidateConfiguration();
+        if (!validation.IsValid)
+        {
+            error = "配置校验未通过：" + string.Join("；", validation.Errors);
+            return false;
+        }
+
+        try
+        {
+            // 专用文件整体覆盖（config/DriverConfig.json），不写入 appsettings：
+            // .NET 配置层按键合并会把 appsettings.json 的 Driver 数组残留混入（数组按下标合并），专用文件则无此污染
+            var path = GetGeneratedConfigPath();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, driverConfigJson);
+            _logger.LogInformation("Wizard driver config applied to {Path}", path);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = "写入失败: " + ex.Message;
+            return false;
+        }
+    }
+
+    public bool HasGeneratedConfig() => File.Exists(GetGeneratedConfigPath());
+
+    public bool TryRemoveGeneratedConfig(out string message)
+    {
+        var path = GetGeneratedConfigPath();
+        if (!File.Exists(path))
+        {
+            message = "未发现向导生成的配置（config/DriverConfig.json）";
+            return false;
+        }
+
+        File.Delete(path);
+        message = "已删除 config/DriverConfig.json，重启后恢复 appsettings.json 原配置";
+        _logger.LogInformation("Wizard driver config removed: {Path}", path);
+        return true;
+    }
+
+    private static string GetGeneratedConfigPath() =>
+        Path.Combine(AppContext.BaseDirectory, "config", "DriverConfig.json");
+
+    private static List<PdChannelSettings> BuildDefaultChannels(int count)
+    {
+        if (count < 1) count = 1;
+        if (count > 33) count = 33;
+
+        // 通道模板：1310nm / -12~-8 dBm / Δ0.15 全启用 — 接入后按机柜实际修改
+        return Enumerable.Range(0, count).Select(i => new PdChannelSettings
+        {
+            ChannelIndex = i,
+            ChannelName = $"CH{i + 1:00}",
+            SpecWavelength = 1310.0,
+            SpecPowerMin = -12.0,
+            SpecPowerMax = -8.0,
+            AlarmDelta = 0.15,
+            IsEnabled = true
+        }).ToList();
     }
 
     // ── 逐设备探测 ────────────────────────────────────────────────────

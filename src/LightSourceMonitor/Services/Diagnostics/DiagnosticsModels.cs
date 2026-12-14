@@ -64,7 +64,7 @@ public sealed class DiagnosticsReport
     }
 }
 
-/// <summary>自动发现的设备（仅枚举列表，不打开设备）。</summary>
+/// <summary>自动发现的设备（含识别结果，不长期占用设备）。</summary>
 public sealed class DiscoveredDevice
 {
     public DiscoveredDeviceKind Kind { get; init; }
@@ -72,5 +72,12 @@ public sealed class DiscoveredDevice
     public string Key { get; init; } = "";
     public string Description { get; init; } = "";
     public string UsbInstanceId { get; init; } = "";
+
+    /// <summary>PD 阵列探测到的通道数（来自 MFG 信息；探测失败为 null）。</summary>
+    public int? PdChannelCount { get; init; }
+
+    /// <summary>该 COM 口是否识别为 WBA（响应 DD 帧）。</summary>
+    public bool IsWba { get; init; }
+
     public bool IsSelected { get; set; } = true;
 }

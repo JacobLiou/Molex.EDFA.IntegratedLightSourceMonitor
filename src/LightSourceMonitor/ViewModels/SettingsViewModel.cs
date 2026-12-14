@@ -429,8 +429,9 @@ public partial class SettingsViewModel : ObservableObject
                 DiscoveredDevices.Add(device);
 
             var pdCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.PdUsb);
+            var wbaCount = devices.Count(d => d.IsWba);
             var comCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.ComPort);
-            StatusMessage = $"扫描完成：{pdCount} 个 PD USB 设备，{comCount} 个 COM 口";
+            StatusMessage = $"扫描完成：{pdCount} 个 PD USB 设备，{wbaCount} 个串口识别为 WBA（共 {comCount} 个 COM 口）";
         }
         catch (Exception ex)
         {
@@ -442,10 +443,15 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private void GenerateConfigSnippet()
     {
-        ConfigSnippet = _diagnosticsService.BuildDevicesConfigSnippet(DiscoveredDevices.Where(d => d.IsSelected));
-        StatusMessage = string.IsNullOrEmpty(ConfigSnippet)
-            ? "请先勾选至少一个 PD 设备再生成配置片段"
-            : "配置片段已生成，可复制后粘贴到 appsettings.json 的 Driver.Devices 节";
+        ConfigSnippet = _diagnosticsService.BuildDriverConfigSnippet(DiscoveredDevices.Where(d => d.IsSelected));
+
+        if (string.IsNullOrEmpty(ConfigSnippet))
+        {
+            StatusMessage = "未发现可接入设备：请先「扫描并识别设备」，或勾选发现的 PD / WBA 设备";
+            return;
+        }
+
+        StatusMessage = "接入配置已生成（含通道模板与 WBA 设备），可直接编辑通道 Spec 后「应用并重启」";
     }
 
     [RelayCommand]
@@ -453,6 +459,78 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ConfigSnippet)) return;
         Clipboard.SetText(ConfigSnippet);
-        StatusMessage = "配置片段已复制到剪贴板";
+        StatusMessage = "接入配置已复制到剪贴板";
+    }
+
+    [RelayCommand]
+    private void ApplyDiscoveredConfig()
+    {
+        try
+        {
+            if (!_diagnosticsService.TryApplyDriverConfig(ConfigSnippet, out var error))
+            {
+                StatusMessage = "应用失败: " + error;
+                return;
+            }
+
+            var choice = System.Windows.MessageBox.Show(
+                "接入配置已写入 config/DriverConfig.json（优先级高于 appsettings.json 的 Driver 节，原文件未改动）。\n程序需要重启以加载新配置，是否立即重启？",
+                "应用接入配置",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Question);
+
+            if (choice == MessageBoxResult.OK)
+            {
+                RestartApplication();
+                return;
+            }
+
+            StatusMessage = "配置已写入，重启程序后生效";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Apply discovered config failed");
+            StatusMessage = "应用失败: " + ex.Message;
+        }
+    }
+
+    [RelayCommand]
+    private void UndoGeneratedConfig()
+    {
+        try
+        {
+            if (!_diagnosticsService.TryRemoveGeneratedConfig(out var message))
+            {
+                StatusMessage = message;
+                return;
+            }
+
+            var choice = System.Windows.MessageBox.Show(
+                message + "。\n是否立即重启以恢复原配置？",
+                "撤销向导配置",
+                MessageBoxButton.OKCancel,
+                MessageBoxImage.Question);
+
+            if (choice == MessageBoxResult.OK)
+            {
+                RestartApplication();
+                return;
+            }
+
+            StatusMessage = message + "（重启后生效）";
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Undo wizard config failed");
+            StatusMessage = "撤销失败: " + ex.Message;
+        }
+    }
+
+    private static void RestartApplication()
+    {
+        var exe = Environment.ProcessPath;
+        if (!string.IsNullOrEmpty(exe))
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+        System.Windows.Application.Current.Shutdown(0);
     }
 }

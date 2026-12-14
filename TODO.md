@@ -52,7 +52,7 @@
 ### A. 联调准备包（最优先：让真机当天"插上就知道哪层通不通"）
 
 - [x] 设备诊断模式：`--diag` CLI + 设置页「设备诊断」Expander（逐驱动 枚举→打开→初始化→读值 分层报告，报告写 `logs/diag-*.json`，退出码 0/1/2；自建驱动实例与采集解耦，诊断期间自动暂停/恢复采集）
-- [x] USB / COM 自动发现：「扫描设备」→ 勾选 → 生成 `Driver.Devices` JSON 片段 → 复制（不静默改配置，人工粘贴确认）
+- [x] USB / COM 自动发现 + 接入向导：扫描即识别（PD 阵列 MFG 通道数探测、WBA 串口 DD 帧识别）→ 生成含通道模板的完整 Driver 配置（可编辑）→「应用并重启」一键写入 `config/DriverConfig.json`（整体覆盖 Driver 节 + 自动重启）→「撤销向导配置」回退；CLI 同步支持 `--scan`
 - [ ] 驱动层结构化日志：Control Transfer 耗时 / 返回码 / 重试计数（真机当天排障全靠它）
 - [x] 启动配置预检：占位符（REPLACE_WITH）/ SIM/REAL 残留 / COM 存在性 / 模式交叉检查（GUI 启动 fail-fast 显式报错；`--diag` 模式报告化不阻断）
 - [ ] 模拟器故障注入：Simulated 驱动加「离线 / 漂移 / 毛刺」开关，提前验证告警 → 邮件/Webhook 全链路及节流防风暴

@@ -56,6 +56,47 @@ public class WbaDriver : IDisposable
         }
     }
 
+    /// <summary>
+    /// 轻量探测指定串口是否挂接 WBA：发送单条只读温度指令并校验 DD 帧结构（即开即关，不占用）。
+    /// 用于设备接入向导的 COM 口自动识别。
+    /// </summary>
+    public bool Probe(string comPort, int readDelayMs = 300)
+    {
+        try
+        {
+            using var port = new SerialPort(comPort, 115200, Parity.None, 8, StopBits.One)
+            {
+                ReadTimeout = 800,
+                WriteTimeout = 800
+            };
+            port.Open();
+            port.DiscardInBuffer();
+
+            // Case 温度指令（与 ReadTemperatures 同源，只读）
+            var bytes = HexStringToBytes("dd 01 01 05 02 96 03 00 93 dd 02");
+            port.Write(bytes, 0, bytes.Length);
+            System.Threading.Thread.Sleep(readDelayMs);
+
+            int available = port.BytesToRead;
+            if (available <= 0)
+                return false;
+
+            var buffer = new byte[available];
+            port.Read(buffer, 0, available);
+            var response = BytesToHexString(buffer);
+
+            // WBA 响应特征：DD01 帧头 + DD02 帧尾 + 足够承载 [8:10]状态与[10:14]数值
+            return response.Length >= 14
+                && response.StartsWith("DD01", StringComparison.OrdinalIgnoreCase)
+                && response.EndsWith("DD02", StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogDebug(ex, "WBA probe failed on {Port}", comPort);
+            return false;
+        }
+    }
+
     public WbaTelemetrySnapshot? ReadTelemetry(string deviceSn)
     {
         if (!IsOpen || _port == null)

@@ -31,6 +31,9 @@ public class PdArrayDriver : IPdArrayDriver
     public bool IsOpen => _usbHandle != IntPtr.Zero;
     public string DeviceSN { get; private set; } = "";
 
+    /// <summary>PD 通道数（Initialize 后来自 MFG 信息，未解析时为默认 33）。用于接入向导的通道模板生成。</summary>
+    public int PdChannelCount => _pdChannelCount;
+
     public PdArrayDriver(ILogger<PdArrayDriver> logger)
     {
         _logger = logger;

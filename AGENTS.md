@@ -47,6 +47,13 @@ dotnet build src/LightSourceMonitor.sln      # 必须零错误（x86，匹配 32
 dotnet run --project src/LightSourceMonitor   # Simulated 模式启动，无需硬件
 ```
 
+CLI 工具模式（无窗口、不启动采集、不迁移 DB）：
+
+```bash
+LightSourceMonitor.exe --diag   # 设备诊断：报告 logs/diag-*.json，退出码 0/1/2
+LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生成接入配置片段 logs/scan-*.json
+```
+
 - 改动代码后：`dotnet build` 通过；涉及采集 / 告警 / 趋势 / WBA 时，在 Simulated 模式下人工验证对应页面。
 - 改动 / 移动文档后：所有 Markdown 相对链接必须可解析；同步更新本文件 §2 路由与相关导航表。
 - 真实硬件验证（`Driver.Mode=Hardware`）属 TASK 级工作，入口见 [tasks/](tasks/)；分层验证策略见 [docs/verification/验证策略.md](docs/verification/验证策略.md)。
