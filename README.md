@@ -49,4 +49,5 @@ dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需�
 ## 当前状态
 
 - ✅ 模拟模式闭环（总览 / 趋势 / 告警 / 设置四页；告警分级与邮件节流、TMS 上传、数据保留框架就绪）
+- ✅ 运行守护：单实例保护（Mutex 全模式互斥）、开机自启（设置页开关，HKCU Run）、看门狗（崩溃自动重启 + 心跳挂起检测 + 风暴抑制）—— [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)
 - 🔄 真实硬件模式联调与稳定性验证：[tasks/TASK-001](tasks/TASK-001-真实硬件模式联调与稳定性验证.md)

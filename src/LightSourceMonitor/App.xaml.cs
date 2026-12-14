@@ -23,6 +23,7 @@ using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
 using LightSourceMonitor.Services.Retention;
+using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Tms;
 using LightSourceMonitor.Services.Trend;
 using LightSourceMonitor.ViewModels;
@@ -32,6 +33,13 @@ namespace LightSourceMonitor;
 
 public partial class App : Application
 {
+    private const string SingleInstanceMutexName = @"Local\LightSourceMonitor.SingleInstance";
+    private const string ActivateEventName = @"Local\LightSourceMonitor.Activate";
+    private const int HandoffWaitMs = 15_000;
+
+    /// <summary>重复实例退出码：已有实例在运行（GUI 与 --diag/--scan 全模式互斥）。</summary>
+    public const int ExitCodeAlreadyRunning = 3;
+
     private static readonly JsonSerializerOptions CliJsonOptions = new()
     {
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
@@ -42,12 +50,26 @@ public partial class App : Application
     private bool _diagMode;
     private bool _scanMode;
 
+    private Mutex? _singleInstanceMutex;
+    private EventWaitHandle? _activateSignal;
+
     protected override async void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
         _startupArgs = e.Args ?? Array.Empty<string>();
         _diagMode = _startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase);
         _scanMode = _startupArgs.Contains("--scan", StringComparer.OrdinalIgnoreCase);
+
+        // ── 单实例保护（全模式互斥：防止 CLI 诊断与 GUI 采集并发访问 USB/串口硬件）──
+        var handoff = _startupArgs.Contains("--handoff", StringComparer.OrdinalIgnoreCase);
+        if (!TryAcquireSingleInstance(handoff))
+        {
+            Shutdown(ExitCodeAlreadyRunning);
+            return;
+        }
+
+        // ── 进程存活心跳（全模式，供看门狗挂起检测）─────────────────────
+        AppHeartbeat.Start();
 
         // ── Global exception handlers ──────────────────────────────────
         DispatcherUnhandledException += OnDispatcherUnhandledException;
@@ -190,6 +212,7 @@ public partial class App : Application
                 services.AddSingleton<IAlarmService, AlarmService>();
                 services.AddSingleton<IChannelCatalog, ChannelCatalog>();
                 services.AddSingleton<IRuntimeJsonConfigService, RuntimeJsonConfigService>();
+                services.AddSingleton<IAutoStartService, AutoStartService>();
                 services.AddSingleton<IEmailService, EmailService>();
                 services.AddSingleton<IAcquisitionService, AcquisitionService>();
                 services.AddSingleton<ITmsService, TmsUploadService>();
@@ -248,6 +271,111 @@ public partial class App : Application
         };
         await acq.StartAsync();
         Log.Information("Acquisition service started");
+    }
+
+    // ── 单实例保护 ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// 获取全局单实例 Mutex。失败时：--handoff（「应用并重启」交接）等待旧实例释放后接管；
+    /// 否则通知首实例激活主窗口并以退出码 3 退出。进程崩溃时 OS 自动回收 Mutex，不会死锁。
+    /// </summary>
+    private bool TryAcquireSingleInstance(bool handoff)
+    {
+        var deadline = Environment.TickCount64 + HandoffWaitMs;
+
+        while (true)
+        {
+            _singleInstanceMutex = new Mutex(true, SingleInstanceMutexName, out var createdNew);
+            if (createdNew)
+            {
+                StartActivateListener();
+                return true;
+            }
+
+            // 未获得所有权：关闭本次句柄后重试（或退出）
+            _singleInstanceMutex.Dispose();
+            _singleInstanceMutex = null;
+
+            if (!handoff || Environment.TickCount64 >= deadline)
+            {
+                HandleDuplicateInstance();
+                return false;
+            }
+
+            Thread.Sleep(200);
+        }
+    }
+
+    /// <summary>通知首实例（激活主窗口）并向用户说明，然后退出。</summary>
+    private void HandleDuplicateInstance()
+    {
+        try
+        {
+            if (EventWaitHandle.TryOpenExisting(ActivateEventName, out var handle))
+            {
+                handle.Set();
+                handle.Dispose();
+            }
+        }
+        catch
+        {
+            // 首实例可能正处于退出过程中
+        }
+
+        var message = _diagMode || _scanMode
+            ? "集成光源监控系统已在运行，CLI 模式（--diag/--scan）不可与主程序并发运行（避免 USB/串口硬件并发访问）。\n请先退出主程序后重试。"
+            : "集成光源监控系统已在运行。";
+
+        if (_diagMode || _scanMode)
+        {
+            // CLI 模式：写父控制台（无父控制台时静默），不弹窗阻塞脚本
+            WriteLinesToParentConsole(["程序已在运行，退出码 3。", message]);
+        }
+        else
+        {
+            MessageBox.Show(message, "已在运行", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    /// <summary>监听后续实例的激活请求，把主窗口带到前台。</summary>
+    private void StartActivateListener()
+    {
+        _activateSignal = new EventWaitHandle(false, EventResetMode.AutoReset, ActivateEventName);
+
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                while (_activateSignal.WaitOne())
+                {
+                    Current?.Dispatcher?.Invoke(() =>
+                    {
+                        try
+                        {
+                            if (MainWindow is { } window)
+                            {
+                                if (window.WindowState == WindowState.Minimized)
+                                    window.WindowState = WindowState.Normal;
+                                window.Activate();
+                            }
+                        }
+                        catch
+                        {
+                            // 关闭竞态：窗口可能已销毁
+                        }
+                    });
+                }
+            }
+            catch (ObjectDisposedException)
+            {
+                // 进程退出中
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "SingleInstanceActivateListener"
+        };
+        thread.Start();
     }
 
     // ── Exception handlers ──────────────────────────────────────────
@@ -407,6 +535,30 @@ public partial class App : Application
     protected override async void OnExit(ExitEventArgs e)
     {
         Log.Information("=== LightSourceMonitor shutting down ===");
+
+        // 单实例资源：释放（--handoff 交接的后继实例在等待此 Mutex 释放）
+        AppHeartbeat.Stop();
+        try
+        {
+            _activateSignal?.Set();
+            _activateSignal?.Dispose();
+            _activateSignal = null;
+        }
+        catch
+        {
+            // 监听线程可能正在等待
+        }
+
+        try
+        {
+            _singleInstanceMutex?.ReleaseMutex();
+        }
+        catch
+        {
+            // 崩溃路径 / 未持有时忽略
+        }
+        _singleInstanceMutex?.Dispose();
+        _singleInstanceMutex = null;
 
         try
         {

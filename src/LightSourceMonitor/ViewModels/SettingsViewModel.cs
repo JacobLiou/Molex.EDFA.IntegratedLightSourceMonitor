@@ -10,6 +10,7 @@ using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
+using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Tms;
 using HandyControl.Controls;
 using Microsoft.Extensions.DependencyInjection;
@@ -33,6 +34,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly WavelengthServiceSettings _wmServiceSettings;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
     private readonly IDeviceDiagnosticsService _diagnosticsService;
+    private readonly IAutoStartService _autoStartService;
     private readonly ILogger<SettingsViewModel> _logger;
 
     [ObservableProperty] private string _emailApiUrl = "";
@@ -72,6 +74,12 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private bool _hasDiagnosticsResults;
     [ObservableProperty] private string _configSnippet = "";
 
+    [ObservableProperty] private bool _autoStartEnabled;
+    [ObservableProperty] private string _autoStartStatus = "";
+    [ObservableProperty] private string _watchdogStatus = "看门狗：未运行";
+
+    private bool _suppressAutoStartToggle;
+
     private int _consecutiveEmailFailureCount;
 
     public ObservableCollection<LaserChannel> Channels { get; } = new();
@@ -87,6 +95,7 @@ public partial class SettingsViewModel : ObservableObject
                              IOptions<WavelengthServiceSettings> wmServiceOptions,
                              IRuntimeJsonConfigService runtimeJsonConfig,
                              IDeviceDiagnosticsService diagnosticsService,
+                             IAutoStartService autoStartService,
                              ILogger<SettingsViewModel> logger)
     {
         _services = services;
@@ -99,6 +108,7 @@ public partial class SettingsViewModel : ObservableObject
         _wmServiceSettings = wmServiceOptions.Value;
         _runtimeJsonConfig = runtimeJsonConfig;
         _diagnosticsService = diagnosticsService;
+        _autoStartService = autoStartService;
         _logger = logger;
         LoadSettingsAsync().SafeFireAndForget("SettingsViewModel.LoadSettings");
     }
@@ -177,6 +187,11 @@ public partial class SettingsViewModel : ObservableObject
             WmSweepEveryN = acq.WmSweepEveryN;
             WbaSweepEveryN = acq.WbaSweepEveryN > 0 ? acq.WbaSweepEveryN : 1;
             DbWriteEveryN = acq.DbWriteEveryN;
+
+            _suppressAutoStartToggle = true;
+            AutoStartEnabled = _autoStartService.IsAutoStartEnabled();
+            _suppressAutoStartToggle = false;
+            RefreshWatchdogStatus();
         }
         catch (Exception ex)
         {
@@ -384,6 +399,48 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    // ── 开机自启 / 看门狗守护 ───────────────────────────────────────
+
+    partial void OnAutoStartEnabledChanged(bool value)
+    {
+        if (_suppressAutoStartToggle)
+            return;
+
+        bool ok;
+        string message;
+        if (value)
+            ok = _autoStartService.TryEnable(out message);
+        else
+            ok = _autoStartService.TryDisable(out message);
+
+        AutoStartStatus = message;
+        RefreshWatchdogStatus();
+
+        if (ok)
+        {
+            _logger.LogInformation("Autostart toggled: {Message}", message);
+        }
+        else
+        {
+            _logger.LogError("Autostart toggle failed: {Message}", message);
+            Growl.ErrorGlobal(message);
+            RevertAutoStartToggle();
+        }
+    }
+
+    /// <summary>开关回弹（失败时恢复 UI 状态，不再次触发切换逻辑）。</summary>
+    private void RevertAutoStartToggle()
+    {
+        _suppressAutoStartToggle = true;
+        AutoStartEnabled = !AutoStartEnabled;
+        _suppressAutoStartToggle = false;
+    }
+
+    private void RefreshWatchdogStatus()
+    {
+        WatchdogStatus = _autoStartService.IsWatchdogRunning() ? "看门狗：运行中" : "看门狗：未运行";
+    }
+
     // ── 设备诊断 ─────────────────────────────────────────────────────
 
     [RelayCommand]
@@ -530,7 +587,12 @@ public partial class SettingsViewModel : ObservableObject
     {
         var exe = Environment.ProcessPath;
         if (!string.IsNullOrEmpty(exe))
-            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe) { UseShellExecute = true });
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(exe)
+            {
+                UseShellExecute = true,
+                // 单实例交接：新实例等待旧实例释放 Mutex（≤15s）后接管，避免双开竞态
+                Arguments = "--handoff"
+            });
         System.Windows.Application.Current.Shutdown(0);
     }
 }

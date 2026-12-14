@@ -57,6 +57,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 看门狗守护进程：随主程序构建并复制到输出目录，开机自启（HKCU Run 键）指向它 -->
+    <ProjectReference Include="..\LightSourceMonitor.Watchdog\LightSourceMonitor.Watchdog.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="config\UDL_WM.xml">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

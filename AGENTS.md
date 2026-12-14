@@ -51,9 +51,11 @@ dotnet run --project src/LightSourceMonitor   # Simulated 模式启动，无需�
 CLI 工具模式（无窗口、不启动采集、不迁移 DB）：
 
 ```bash
-LightSourceMonitor.exe --diag   # 设备诊断：报告 logs/diag-*.json，退出码 0/1/2
+LightSourceMonitor.exe --diag   # 设备诊断：报告 logs/diag-*.json，退出码 0/1/2（3=已有实例在运行）
 LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生成接入配置片段 logs/scan-*.json
 ```
+
+- 单实例保护（Mutex）覆盖 GUI 与 CLI 全模式：主程序已在运行时 CLI 以退出码 3 退出（防 USB/串口并发访问）；运行守护（自启/看门狗）见 [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)。
 
 - 改动代码后：`dotnet build` 通过；涉及采集 / 告警 / 趋势 / WBA 时，在 Simulated 模式下人工验证对应页面。
 - 改动 / 移动文档后：所有 Markdown 相对链接必须可解析；同步更新本文件 §2 路由与相关导航表。

@@ -889,6 +889,39 @@
                                     </StackPanel>
                                 </Border>
                             </Expander>
+
+                            <Expander Header="开机自启 / 看门狗守护"
+                                      IsExpanded="False"
+                                      Foreground="#E8E8F0"
+                                      Background="Transparent">
+                                <Border Background="#1B1B2F"
+                                        CornerRadius="8"
+                                        Padding="16"
+                                        Margin="0,8,0,8">
+                                    <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                                        <TextBlock Text="开启后登录 Windows 即由看门狗守护进程（LightSourceMonitor.Watchdog）自动拉起并守护主程序：崩溃自动重启；挂起（3 分钟无心跳）强制重启；正常退出（退出码 0）不重启；1 小时内重启超 6 次进入 30 分钟冷却。注册方式为当前用户注册表 Run 键（无需管理员权限），关闭开关即停止看门狗并移除注册。"
+                                                   Foreground="#9898B0"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,14" />
+                                        <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
+                                            <TextBlock Text="开机自启动:"
+                                                       Foreground="#E8E8F0"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,16,0" />
+                                            <ToggleButton IsChecked="{Binding AutoStartEnabled}"
+                                                          Style="{StaticResource ToggleButtonSwitch}" />
+                                            <TextBlock Text="{Binding WatchdogStatus}"
+                                                       Foreground="#9898B0"
+                                                       VerticalAlignment="Center"
+                                                       Margin="16,0,0,0" />
+                                        </StackPanel>
+                                        <TextBlock Text="{Binding AutoStartStatus}"
+                                                   Foreground="#00E676"
+                                                   TextWrapping="Wrap" />
+                                    </StackPanel>
+                                </Border>
+                            </Expander>
                         </StackPanel>
                     </Border>
                 </ScrollViewer>
