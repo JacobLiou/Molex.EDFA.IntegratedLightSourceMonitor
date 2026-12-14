@@ -44,6 +44,7 @@
 
 ```bash
 dotnet build src/LightSourceMonitor.sln      # 必须零错误（x86，匹配 32 位原生依赖）
+dotnet test src/LightSourceMonitor.sln        # 单元测试必须全绿（tests/，无需硬件；需 x86 .NET 8 运行时）
 dotnet run --project src/LightSourceMonitor   # Simulated 模式启动，无需硬件
 ```
 
