@@ -43,6 +43,7 @@ dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需�
 | 验证策略 | [docs/verification/验证策略.md](docs/verification/验证策略.md) |
 | 演进历史 | [tasks/演进日志.md](tasks/演进日志.md) |
 | 当前工作 | [tasks/](tasks/) |
+| 待办清单 | [TODO.md](TODO.md) |
 | 技术栈决策 | [decisions/ADR-001](decisions/ADR-001-技术栈选型-NET8-WPF-x86.md) |
 
 ## 当前状态

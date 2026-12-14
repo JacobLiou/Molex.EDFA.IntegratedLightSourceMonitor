@@ -20,6 +20,7 @@
 | 验证策略与证据 | [docs/verification/](docs/verification/) |
 | 决策历史（ADR） | [decisions/](decisions/) |
 | 当前工作 / 变更意图 | [tasks/](tasks/)（[演进日志](tasks/演进日志.md) + TASK-xxx） |
+| 待办清单与优先级 | [TODO.md](TODO.md) |
 | 硬件协议 / 领域知识 | [knowledge/](knowledge/)（domain / references） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
