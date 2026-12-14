@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace LightSourceMonitor.Models;
 
 /// <summary>WBA 设备一次遥测落库（与 <see cref="WbaTelemetrySnapshot"/> 字段对齐）。</summary>
-public class WbaMeasurementRecord
+public class WbaMeasurementRecord : ITimestampedMeasurement
 {
     [Key]
     public long Id { get; set; }

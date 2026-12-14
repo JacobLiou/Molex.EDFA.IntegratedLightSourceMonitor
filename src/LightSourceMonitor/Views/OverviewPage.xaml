@@ -16,7 +16,7 @@
                 <ColumnDefinition Width="5"/>
                 <ColumnDefinition Width="2*"/>
                 <ColumnDefinition Width="5"/>
-                <ColumnDefinition Width="235"/>
+                <ColumnDefinition Width="2*"/>
             </Grid.ColumnDefinitions>
 
             <!-- PD Device List -->
@@ -86,7 +86,7 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate DataType="{x:Type vm:ChannelCardViewModel}">
-                                                            <Border Width="158" Margin="0,0,8,8" Padding="8"
+                                                            <Border Width="126" Margin="0,0,6,6" Padding="6"
                                                                     CornerRadius="6" Cursor="Hand" BorderThickness="1">
                                                                 <Border.Style>
                                                                     <Style TargetType="Border">
@@ -122,12 +122,12 @@
                                                                     </StackPanel>
                                                                 </Border.ToolTip>
                                                                 <StackPanel>
-                                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
-                                                                        <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center"
+                                                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                                                        <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
                                                                                  Fill="{Binding StatusColor}"/>
-                                                                        <TextBlock Text="{Binding ChannelName}" Foreground="#9898B0" FontSize="13"/>
+                                                                        <TextBlock Text="{Binding ChannelName}" Foreground="#9898B0" FontSize="12"/>
                                                                     </StackPanel>
-                                                                    <TextBlock Text="{Binding DisplayValue}" FontFamily="Consolas" FontSize="22" FontWeight="Bold">
+                                                                    <TextBlock Text="{Binding DisplayValue}" FontFamily="Consolas" FontSize="17" FontWeight="Bold">
                                                                         <TextBlock.Style>
                                                                             <Style TargetType="TextBlock">
                                                                                 <Setter Property="Foreground" Value="#E8E8F0"/>
@@ -139,7 +139,7 @@
                                                                             </Style>
                                                                         </TextBlock.Style>
                                                                     </TextBlock>
-                                                                    <TextBlock Text="{Binding Unit}" Foreground="#55556A" FontSize="13" Margin="0,2,0,0"/>
+                                                                    <TextBlock Text="{Binding Unit}" Foreground="#55556A" FontSize="11" Margin="0,1,0,0"/>
                                                                 </StackPanel>
                                                             </Border>
                                                         </DataTemplate>

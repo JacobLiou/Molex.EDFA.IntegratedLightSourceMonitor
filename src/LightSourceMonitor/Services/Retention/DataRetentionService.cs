@@ -1,4 +1,5 @@
 using LightSourceMonitor.Data;
+using LightSourceMonitor.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -55,30 +56,68 @@ public class DataRetentionService : BackgroundService
         _logger.LogInformation("DataRetentionService stopped");
     }
 
-    private async Task RunCleanupAsync(CancellationToken ct)
+    /// <summary>
+    /// 清理过期数据：PD / WM / WBA 三张测量表按 {MeasurementRetentionDays} 天，告警按 {AlarmRetentionDays} 天。
+    /// 不做「只删已同步」约束（TMS 暂不对接，数据到期即删，演进日志 #10）。
+    /// </summary>
+    internal async Task RunCleanupAsync(CancellationToken ct)
     {
-        var measurementCutoff = DateTime.Now.AddDays(-MeasurementRetentionDays);
-        var alarmCutoff = DateTime.Now.AddDays(-AlarmRetentionDays);
-        int totalMeasDeleted = 0;
-        int totalAlarmDeleted = 0;
+        var totalPdDeleted = await DeleteExpiredMeasurementsAsync<MeasurementRecord>(ct);
+        var totalWmDeleted = await DeleteExpiredMeasurementsAsync<WmMeasurementRecord>(ct);
+        var totalWbaDeleted = await DeleteExpiredMeasurementsAsync<WbaMeasurementRecord>(ct);
+        var totalAlarmDeleted = await DeleteExpiredAlarmsAsync(ct);
+
+        if (totalPdDeleted == 0 && totalWmDeleted == 0 && totalWbaDeleted == 0 && totalAlarmDeleted == 0)
+            return;
+
+        _logger.LogInformation(
+            "Data retention cleanup: deleted {PdCount} PD, {WmCount} WM, {WbaCount} WBA measurements (>{MeasDays}d), {AlarmCount} alarms (>{AlarmDays}d)",
+            totalPdDeleted, totalWmDeleted, totalWbaDeleted, MeasurementRetentionDays, totalAlarmDeleted, AlarmRetentionDays);
+
+        try
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+            await db.Database.ExecuteSqlRawAsync("PRAGMA incremental_vacuum;", ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "PRAGMA incremental_vacuum failed");
+        }
+    }
+
+    private async Task<int> DeleteExpiredMeasurementsAsync<TRecord>(CancellationToken ct)
+        where TRecord : class, ITimestampedMeasurement
+    {
+        var cutoff = DateTime.Now.AddDays(-MeasurementRetentionDays);
+        var totalDeleted = 0;
 
         while (!ct.IsCancellationRequested)
         {
             using var scope = _services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
 
-            var batch = await db.MeasurementRecords
-                .Where(r => r.Timestamp < measurementCutoff)
+            var batch = await db.Set<TRecord>()
+                .Where(r => r.Timestamp < cutoff)
                 .OrderBy(r => r.Id)
                 .Take(BatchSize)
                 .ToListAsync(ct);
 
-            if (batch.Count == 0) break;
+            if (batch.Count == 0)
+                break;
 
-            db.MeasurementRecords.RemoveRange(batch);
+            db.Set<TRecord>().RemoveRange(batch);
             await db.SaveChangesAsync(ct);
-            totalMeasDeleted += batch.Count;
+            totalDeleted += batch.Count;
         }
+
+        return totalDeleted;
+    }
+
+    private async Task<int> DeleteExpiredAlarmsAsync(CancellationToken ct)
+    {
+        var cutoff = DateTime.Now.AddDays(-AlarmRetentionDays);
+        var totalDeleted = 0;
 
         while (!ct.IsCancellationRequested)
         {
@@ -86,34 +125,19 @@ public class DataRetentionService : BackgroundService
             var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
 
             var batch = await db.AlarmEvents
-                .Where(a => a.OccurredAt < alarmCutoff)
+                .Where(a => a.OccurredAt < cutoff)
                 .OrderBy(a => a.Id)
                 .Take(BatchSize)
                 .ToListAsync(ct);
 
-            if (batch.Count == 0) break;
+            if (batch.Count == 0)
+                break;
 
             db.AlarmEvents.RemoveRange(batch);
             await db.SaveChangesAsync(ct);
-            totalAlarmDeleted += batch.Count;
+            totalDeleted += batch.Count;
         }
 
-        if (totalMeasDeleted > 0 || totalAlarmDeleted > 0)
-        {
-            _logger.LogInformation(
-                "Data retention cleanup: deleted {MeasCount} measurements (>{MeasDays}d), {AlarmCount} alarms (>{AlarmDays}d)",
-                totalMeasDeleted, MeasurementRetentionDays, totalAlarmDeleted, AlarmRetentionDays);
-
-            try
-            {
-                using var scope = _services.CreateScope();
-                var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
-                await db.Database.ExecuteSqlRawAsync("PRAGMA incremental_vacuum;", ct);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "PRAGMA incremental_vacuum failed");
-            }
-        }
+        return totalDeleted;
     }
 }

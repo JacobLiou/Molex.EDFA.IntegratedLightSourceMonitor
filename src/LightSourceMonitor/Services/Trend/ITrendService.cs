@@ -1,7 +1,6 @@
 using LightSourceMonitor.Models;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
-using Serilog;
 
 namespace LightSourceMonitor.Services.Trend;
 
@@ -29,8 +28,6 @@ public interface ITrendService
         DateTime from,
         DateTime to,
         int maxPointsPerDevice = 2000);
-
-    Task CleanupOldDataAsync(int retentionDays = 30);
 }
 
 public class TrendService : ITrendService
@@ -225,69 +222,5 @@ public class TrendService : ITrendService
 
         sampled.Add(data[^1]);
         return sampled;
-    }
-
-    public async Task CleanupOldDataAsync(int retentionDays = 30)
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<Data.MonitorDbContext>();
-        var cutoff = DateTime.Now.AddDays(-retentionDays);
-
-        const int batchSize = 5000;
-        var totalPd = 0;
-        while (true)
-        {
-            var batch = await db.MeasurementRecords
-                .Where(r => r.Timestamp < cutoff)
-                .Take(batchSize)
-                .ToListAsync();
-
-            if (batch.Count == 0)
-                break;
-
-            db.MeasurementRecords.RemoveRange(batch);
-            await db.SaveChangesAsync();
-            totalPd += batch.Count;
-        }
-
-        var totalWm = 0;
-        while (true)
-        {
-            var batch = await db.WmMeasurementRecords
-                .Where(r => r.Timestamp < cutoff)
-                .Take(batchSize)
-                .ToListAsync();
-
-            if (batch.Count == 0)
-                break;
-
-            db.WmMeasurementRecords.RemoveRange(batch);
-            await db.SaveChangesAsync();
-            totalWm += batch.Count;
-        }
-
-        if (totalPd > 0)
-            Log.Information("Data retention: deleted {Count} old MeasurementRecords", totalPd);
-        if (totalWm > 0)
-            Log.Information("Data retention: deleted {Count} old WmMeasurementRecords", totalWm);
-
-        var totalWba = 0;
-        while (true)
-        {
-            var batch = await db.WbaMeasurementRecords
-                .Where(r => r.Timestamp < cutoff)
-                .Take(batchSize)
-                .ToListAsync();
-
-            if (batch.Count == 0)
-                break;
-
-            db.WbaMeasurementRecords.RemoveRange(batch);
-            await db.SaveChangesAsync();
-            totalWba += batch.Count;
-        }
-
-        if (totalWba > 0)
-            Log.Information("Data retention: deleted {Count} old WbaMeasurementRecords", totalWba);
     }
 }

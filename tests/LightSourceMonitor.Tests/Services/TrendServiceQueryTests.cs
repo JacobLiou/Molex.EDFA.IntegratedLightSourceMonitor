@@ -3,7 +3,6 @@ using LightSourceMonitor.Services.Trend;
 using LightSourceMonitor.Tests.TestHelpers;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
-using MeasurementRecord = LightSourceMonitor.Models.MeasurementRecord;
 
 namespace LightSourceMonitor.Tests.Services;
 
@@ -137,41 +136,6 @@ public class TrendServiceQueryTests : IDisposable
             BaseTime.AddDays(-1), BaseTime.AddDays(1), maxPointsPerDevice: 30);
 
         Assert.Equal(30, result["WBA-001"].Count);
-    }
-
-    [Fact]
-    public async Task CleanupOldData_DeletesOldKeepsNew_AcrossAllTables()
-    {
-        var now = DateTime.Now;
-        var old = now.AddDays(-40);
-        var recent = now.AddDays(-1);
-
-        await using (var ctx = _db.NewDbContext())
-        {
-            ctx.MeasurementRecords.AddRange(
-                new MeasurementRecord { ChannelId = 1, Timestamp = old, Power = -10, Wavelength = 1550 },
-                new MeasurementRecord { ChannelId = 1, Timestamp = recent, Power = -10, Wavelength = 1550 });
-            ctx.WmMeasurementRecords.AddRange(
-                new WmMeasurementRecord { Timestamp = old, QueryDeviceId = "D", ChannelIndex = 0, WavelengthNm = 1310, IsValid = true },
-                new WmMeasurementRecord { Timestamp = recent, QueryDeviceId = "D", ChannelIndex = 0, WavelengthNm = 1310, IsValid = true });
-            ctx.WbaMeasurementRecords.AddRange(
-                new WbaMeasurementRecord { Timestamp = old, DeviceSN = "W", Temperature0 = 1, Temperature1 = 1, Temperature2 = 1, Temperature3 = 1, Voltage0 = 1, Voltage1 = 1, Voltage2 = 1, Voltage3 = 1, AtmospherePressure = 100 },
-                new WbaMeasurementRecord { Timestamp = recent, DeviceSN = "W", Temperature0 = 1, Temperature1 = 1, Temperature2 = 1, Temperature3 = 1, Voltage0 = 1, Voltage1 = 1, Voltage2 = 1, Voltage3 = 1, AtmospherePressure = 100 });
-            await ctx.SaveChangesAsync();
-        }
-
-        await _service.CleanupOldDataAsync(retentionDays: 30);
-
-        await using (var ctx = _db.NewDbContext())
-        {
-            Assert.Equal(1, await ctx.MeasurementRecords.CountAsync());
-            Assert.Equal(1, await ctx.WmMeasurementRecords.CountAsync());
-            Assert.Equal(1, await ctx.WbaMeasurementRecords.CountAsync());
-
-            Assert.Equal(recent, Assert.Single(ctx.MeasurementRecords.AsNoTracking()).Timestamp);
-            Assert.Equal(recent, Assert.Single(ctx.WmMeasurementRecords.AsNoTracking()).Timestamp);
-            Assert.Equal(recent, Assert.Single(ctx.WbaMeasurementRecords.AsNoTracking()).Timestamp);
-        }
     }
 
     public void Dispose() => _db.Dispose();

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations;
 namespace LightSourceMonitor.Models;
 
 /// <summary>WM 波长服务表格一路在一次 sweep 中的实测落库记录（用于趋势）。</summary>
-public class WmMeasurementRecord
+public class WmMeasurementRecord : ITimestampedMeasurement
 {
     [Key]
     public long Id { get; set; }

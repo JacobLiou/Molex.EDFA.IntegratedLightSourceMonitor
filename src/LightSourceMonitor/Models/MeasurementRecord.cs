@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace LightSourceMonitor.Models;
 
-public class MeasurementRecord
+public class MeasurementRecord : ITimestampedMeasurement
 {
     [Key]
     public long Id { get; set; }
