@@ -38,7 +38,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ILogger<SettingsViewModel> _logger;
 
     [ObservableProperty] private string _emailApiUrl = "";
-    [ObservableProperty] private string _recipients = "";
+    [ObservableProperty] private bool _canAddRecipient = true;
 
     [ObservableProperty] private double _wmAlarmDelta = 0.05;
 
@@ -83,6 +83,7 @@ public partial class SettingsViewModel : ObservableObject
     private int _consecutiveEmailFailureCount;
 
     public ObservableCollection<LaserChannel> Channels { get; } = new();
+    public ObservableCollection<EmailRecipientItem> Recipients { get; } = new();
     public ObservableCollection<WbaDeviceSettings> WbaDevices { get; } = new();
     public ObservableCollection<WavelengthServiceChannelSpec> WmServiceChannelSpecs { get; } = new();
     public ObservableCollection<DeviceDiagnosticResult> DiagnosticsResults { get; } = new();
@@ -110,6 +111,8 @@ public partial class SettingsViewModel : ObservableObject
         _diagnosticsService = diagnosticsService;
         _autoStartService = autoStartService;
         _logger = logger;
+        Recipients.CollectionChanged += (_, _) =>
+            CanAddRecipient = Recipients.Count < EmailConfig.MaxRecipientCount;
         LoadSettingsAsync().SafeFireAndForget("SettingsViewModel.LoadSettings");
     }
 
@@ -119,7 +122,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             var email = await _runtimeJsonConfig.LoadEmailAsync();
             EmailApiUrl = email.ApiUrl;
-            Recipients = email.Recipients;
+            LoadRecipientList(email.Recipients);
 
             var tms = await _runtimeJsonConfig.LoadTmsAsync();
             TmsBaseUrl = tms.BaseUrl;
@@ -206,7 +209,7 @@ public partial class SettingsViewModel : ObservableObject
         {
             var email = await _runtimeJsonConfig.LoadEmailAsync();
             email.ApiUrl = EmailApiUrl.Trim();
-            email.Recipients = Recipients.Trim();
+            email.Recipients = string.Join(";", GetRecipientAddresses());
             await _runtimeJsonConfig.SaveEmailAsync(email);
 
             var tms = await _runtimeJsonConfig.LoadTmsAsync();
@@ -294,11 +297,44 @@ public partial class SettingsViewModel : ObservableObject
         }
     }
 
+    // ── 邮件收件人（最多 8 个，逐行输入，存储串以 ';' 分隔）──────────
+
+    [RelayCommand]
+    private void AddRecipient()
+    {
+        if (Recipients.Count >= EmailConfig.MaxRecipientCount)
+            return;
+        Recipients.Add(new EmailRecipientItem());
+    }
+
+    [RelayCommand]
+    private void RemoveRecipient(EmailRecipientItem? item)
+    {
+        if (item == null)
+            return;
+        Recipients.Remove(item);
+        if (Recipients.Count == 0)
+            Recipients.Add(new EmailRecipientItem());
+    }
+
+    private void LoadRecipientList(string stored)
+    {
+        var addresses = EmailConfig.SplitRecipients(stored);
+        Recipients.Clear();
+        if (addresses.Count == 0)
+            addresses.Add("");
+        foreach (var address in addresses)
+            Recipients.Add(new EmailRecipientItem { Address = address });
+    }
+
+    private List<string> GetRecipientAddresses() =>
+        EmailConfig.SplitRecipients(string.Join(";", Recipients.Select(r => r.Address)));
+
     private async Task PersistEmailSettingsAsync()
     {
         var email = await _runtimeJsonConfig.LoadEmailAsync();
         email.ApiUrl = EmailApiUrl.Trim();
-        email.Recipients = Recipients.Trim();
+        email.Recipients = string.Join(";", GetRecipientAddresses());
         await _runtimeJsonConfig.SaveEmailAsync(email);
     }
 
@@ -317,9 +353,16 @@ public partial class SettingsViewModel : ObservableObject
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(Recipients))
+        var addressCount = GetRecipientAddresses().Count;
+        if (addressCount == 0)
         {
             error = "请先填写至少一个收件人";
+            return false;
+        }
+
+        if (addressCount > EmailConfig.MaxRecipientCount)
+        {
+            error = $"收件人最多 {EmailConfig.MaxRecipientCount} 个";
             return false;
         }
 

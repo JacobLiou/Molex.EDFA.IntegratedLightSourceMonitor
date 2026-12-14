@@ -83,8 +83,8 @@ public class EmailServiceTests : IDisposable
         using var doc = JsonDocument.Parse(request.Body);
         var payload = doc.RootElement;
 
-        // 收件人按 ';' 拆分、去空白、逗号连接
-        Assert.Equal("a@x.com,b@x.com", payload.GetProperty("to").GetString());
+        // 收件人按 ';'/',' 拆分、去空白，全部集结为分号分隔
+        Assert.Equal("a@x.com;b@x.com", payload.GetProperty("to").GetString());
         Assert.Contains("严重告警", payload.GetProperty("subject").GetString());
         Assert.Contains("PowerDrift", payload.GetProperty("subject").GetString());
 
@@ -98,6 +98,19 @@ public class EmailServiceTests : IDisposable
         Assert.Contains("Delta值: 0.500", body);
         Assert.Contains("下限: -11.000", body);
         Assert.Contains("上限: -9.000", body);
+    }
+
+    [Fact]
+    public async Task MultipleRecipients_AllJoinedBySemicolon()
+    {
+        // 多收件人（含逗号混写）全部集结进同一封邮件的 To，分号分隔
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com, b@x.com ; c@x.com", MinAlarmLevel = AlarmLevel.Warning };
+
+        await _service.SendAlarmEmailAsync(MakeAlarm(AlarmLevel.Critical), "CH1", "SN-A");
+
+        var request = Assert.Single(await _server.WaitRequestsAsync(1));
+        using var doc = JsonDocument.Parse(request.Body);
+        Assert.Equal("a@x.com;b@x.com;c@x.com", doc.RootElement.GetProperty("to").GetString());
     }
 
     [Fact]

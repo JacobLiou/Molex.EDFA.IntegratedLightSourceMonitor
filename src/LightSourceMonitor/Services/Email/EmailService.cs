@@ -74,7 +74,8 @@ public class EmailService : IEmailService
 
         var payload = new
         {
-            To = string.Join(",", config.Recipients.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)),
+            // 收件人全部集结进同一封邮件，分号分隔
+            To = string.Join(";", EmailConfig.SplitRecipients(config.Recipients)),
             Subject = subject,
             Body = string.Join("<br/>", bodyLineList)
         };

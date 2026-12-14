@@ -762,7 +762,7 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
-                                        <TextBlock Text="通过 HTTP POST 调用企业邮件接口，报文格式为 To / Subject / Body；配置保存在 config/EmailConfig.json"
+                                        <TextBlock Text="通过 HTTP POST 调用企业邮件接口，报文格式为 To / Subject / Body；收件人最多 8 个，配置保存在 config/EmailConfig.json"
                                                    Foreground="#9898B0"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,14" />
@@ -783,13 +783,39 @@
                                                      Style="{StaticResource TextBoxExtend}"
                                                      Margin="0,0,0,8" />
 
-                                            <TextBlock Grid.Row="1" Text="收件人:" Foreground="#9898B0" VerticalAlignment="Center" />
-                                            <TextBox Grid.Row="1"
-                                                     Grid.Column="1"
-                                                     Text="{Binding Recipients}"
-                                                     hc:InfoElement.Placeholder="user1@example.com; user2@example.com"
-                                                     Style="{StaticResource TextBoxExtend}"
-                                                     Margin="0,0,0,8" />
+                                            <TextBlock Grid.Row="1" Text="收件人:" Foreground="#9898B0" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                            <StackPanel Grid.Row="1" Grid.Column="1">
+                                                <ItemsControl ItemsSource="{Binding Recipients}">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate>
+                                                            <Grid Margin="0,0,0,8">
+                                                                <Grid.ColumnDefinitions>
+                                                                    <ColumnDefinition Width="*" />
+                                                                    <ColumnDefinition Width="Auto" />
+                                                                </Grid.ColumnDefinitions>
+                                                                <TextBox Text="{Binding Address}"
+                                                                         hc:InfoElement.Placeholder="user@example.com"
+                                                                         Style="{StaticResource TextBoxExtend}" />
+                                                                <Button Grid.Column="1"
+                                                                        Content="×"
+                                                                        Command="{Binding DataContext.RemoveRecipientCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
+                                                                        CommandParameter="{Binding}"
+                                                                        Width="34"
+                                                                        Margin="8,0,0,0"
+                                                                        VerticalAlignment="Center"
+                                                                        ToolTip="移除该收件人" />
+                                                            </Grid>
+                                                        </DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
+                                                <Button Content="+"
+                                                        Command="{Binding AddRecipientCommand}"
+                                                        Visibility="{Binding CanAddRecipient, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                        Style="{StaticResource ButtonPrimary}"
+                                                        Width="34"
+                                                        HorizontalAlignment="Left"
+                                                        ToolTip="新增收件人（最多 8 个）" />
+                                            </StackPanel>
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
                                             <Button Content="保存邮件配置"
