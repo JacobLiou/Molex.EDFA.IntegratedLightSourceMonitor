@@ -20,6 +20,7 @@
 | 邮件告警 | HTTP 邮件 API、同 key 节流、并发锁（修复过邮件风暴 bug） | `EmailService`，提交 `6c194ea` |
 | 趋势 | 多通道叠加、时间范围、LTTB 降采样、CSV/PNG 导出 | `TrendViewModel` |
 | WBA 链路 | 采集→落库→趋势分析 | 提交 `8fb97f4`（04-07） |
+| WBA 多设备隔离 | 每设备独立 `IWbaDriver` 实例 + 读失败置离线（曾共享单例串口致多设备数据互串，缺口 A 已修复） | `WbaDeviceManagerTests`（6 项隔离回归），见 [设备通讯与稳定性](docs/architecture/设备通讯与稳定性.md) |
 | 数据保留 | PD/WM/WBA 测量 30 天 + 告警 90 天批量清理（WAL 增量 vacuum，三表统一按 `ITimestampedMeasurement`） | `DataRetentionService` + `DataRetentionServiceTests` |
 | 运行守护 | 单实例保护（Mutex，GUI/CLI 全模式互斥，重复启动激活已有窗口）、开机自启（设置页开关，HKCU Run 键）、看门狗守护进程（崩溃自动重启 + 心跳挂起检测 + 重启风暴抑制） | `App.xaml.cs`、`Services/Runtime/`、`LightSourceMonitor.Watchdog`，见 [TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md) |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
@@ -46,6 +47,7 @@
 
 ### B. 联调当日工具（原 P0.5-A 余项，随 TASK-001 执行）
 
+- [ ] WM 断线数据可信修复（缺口 B+C，见 [设备通讯与稳定性](docs/architecture/设备通讯与稳定性.md)）：Socket 失败返回 `IsValid=false`（不再返回随机模拟数据）+ `IsConnected=false` 周期性退避重连 + UI 波长表无效行显示"—"——**真机联调前必须做**，否则网络闪断时 UI 显示假波长且无法自愈，直接污染真机验证结论
 - [ ] 驱动层结构化日志：Control Transfer 耗时 / 返回码 / 重试计数（真机当天排障全靠它）
 - [ ] 模拟器故障注入：Simulated 驱动加「离线 / 漂移 / 毛刺」开关，提前验证告警 → 邮件/Webhook 全链路及节流防风暴
 
@@ -130,5 +132,6 @@
 | 2026-12-14 | 实现纯文本趋势摘要并实测通过；`tests/` 测试工程建成（192 项全绿） |
 | 2026-12-14 | 实现运行守护三件套：单实例保护（Mutex 全模式互斥）、开机自启（HKCU Run + 设置页开关）、看门狗守护进程（崩溃重启 / 心跳挂起检测 / 风暴抑制），见 [TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md) |
 | 2026-12-14 | 方向收敛（演进日志 #9）：功能开发收尾，主线 = 真机验证 → 部署 → 用户反馈；P0.5-C / P1 余项移入 §4 候选池（反馈驱动），Sparkline 判定不排期（无人值守下无日常受众）；新增用户反馈收集清单（§2-D） |
+| 2026-12-15 | 三类设备（PD/WM/WBA）通讯方式与稳定性代码级核实，报告沉淀为 [docs/architecture/设备通讯与稳定性.md](docs/architecture/设备通讯与稳定性.md)；修复多 WBA 设备串口互串 P0 缺陷（新增 `IWbaDriver` 抽象 + 每设备独立驱动实例，212 项测试全绿）；WM 断线假数据与重连缺失登记为 §2-B 缺口（真机联调前必修） |
 | 2026-12-14 | 归档链路审查与决策（演进日志 #10）：TMS 上传循环未接线（`UploadPendingRecordsAsync` 无调用方）——决策暂缓（IT 侧无资源），TMS 行从 ✅ 移入 🟡；WM/WBA 测量表清理缺失（死代码 `CleanupOldDataAsync` 从未调用）提入主线 §2-C；决策不做「只删已同步」约束（TMS 暂不对接，数据到期即删） |
 | 2026-12-14 | 完成 §2-C 保留清理修复：`DataRetentionService` 三表统一清理（30 天）+ 告警 90 天，`TrendService.CleanupOldDataAsync` 死代码删除（测试迁移），`ITimestampedMeasurement` 抽象，194 项测试全绿 |

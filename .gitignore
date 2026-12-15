@@ -6,6 +6,9 @@
 .agent/*
 !.agent/README.md
 
+# Packaging output (self-contained publish via scripts/publish.ps1)
+/dist/
+
 # SQLite database files
 *.db
 *.db-shm

@@ -13,6 +13,15 @@ public interface IPdArrayDriver : IDisposable
     void Close();
 }
 
+/// <summary>WBA 串口驱动抽象：使 WbaDeviceManager 可按设备持有独立实例并可测试（对齐 IPdArrayDriver 模式）。</summary>
+public interface IWbaDriver : IDisposable
+{
+    bool IsOpen { get; }
+    bool Open(string comPort);
+    WbaTelemetrySnapshot? ReadTelemetry(string deviceSn);
+    void Close();
+}
+
 public interface IWavelengthMeterDriver : IDisposable
 {
     bool IsInitialized { get; }

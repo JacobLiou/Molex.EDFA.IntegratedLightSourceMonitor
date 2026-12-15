@@ -24,6 +24,7 @@
 | 硬件协议 / 领域知识 | [knowledge/](knowledge/)（domain / references） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
+| 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |
 | 运行时临时上下文（不入库） | `.agent/`（见其 README） |
 
 预留（内容出现时再建，勿提前占位）：`docs/context/`（业务背景）、`docs/spec/`（精确行为契约）、`skills/`、`evals/`。
@@ -53,6 +54,12 @@ CLI 工具模式（无窗口、不启动采集、不迁移 DB）：
 ```bash
 LightSourceMonitor.exe --diag   # 设备诊断：报告 logs/diag-*.json，退出码 0/1/2（3=已有实例在运行）
 LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生成接入配置片段 logs/scan-*.json
+```
+
+发布打包（自包含 Self-Contained，win-x86，目标机免装 .NET 8 运行时；产物在 `dist/`，不入库）：
+
+```bash
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # -NoZip 只出目录；-CleanAll 清历史 zip
 ```
 
 - 单实例保护（Mutex）覆盖 GUI 与 CLI 全模式：主程序已在运行时 CLI 以退出码 3 退出（防 USB/串口并发访问）；运行守护（自启/看门狗）见 [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)。

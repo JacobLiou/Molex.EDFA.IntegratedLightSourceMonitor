@@ -190,7 +190,8 @@ public partial class App : Application
                 {
                     services.AddTransient<IPdArrayDriver, PdArrayDriver>();
                     services.AddSingleton<IWavelengthMeterDriver, WavelengthMeterDriver>();
-                    services.AddSingleton<WbaDriver>();
+                    services.AddTransient<IWbaDriver, WbaDriver>();
+                    services.AddSingleton<Func<IWbaDriver>>(sp => () => sp.GetRequiredService<IWbaDriver>());
                     services.AddSingleton<IWbaDeviceManager, WbaDeviceManager>();
                     Log.Information("Driver mode: Hardware");
                 }
@@ -369,6 +370,10 @@ public partial class App : Application
             catch (ObjectDisposedException)
             {
                 // 进程退出中
+            }
+            catch (OperationCanceledException)
+            {
+                // Dispatcher 关闭中，Invoke 被取消（GUI/CLI 退出路径的正常竞态）
             }
         })
         {

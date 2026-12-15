@@ -13,10 +13,15 @@ public interface IWbaDeviceManager : IDisposable
     void CloseAll();
 }
 
+/// <summary>
+/// WBA 设备管理器：每设备独立驱动实例（串口互不共享）。
+/// 历史缺陷（已修复）：多设备曾共享单例 WbaDriver（仅一个串口字段），第二周期起各设备从
+/// 最后一次 Open 的串口读数导致数据互串——见 docs/architecture/设备通讯与稳定性.md 缺口 A。
+/// </summary>
 public class WbaDeviceManager : IWbaDeviceManager
 {
+    private readonly Func<IWbaDriver> _driverFactory;
     private readonly ILogger<WbaDeviceManager> _logger;
-    private readonly WbaDriver _wbaDriver;
     private readonly Dictionary<string, WbaDeviceContext> _devices = new(StringComparer.OrdinalIgnoreCase);
     private bool _disposed;
 
@@ -25,9 +30,9 @@ public class WbaDeviceManager : IWbaDeviceManager
 
     public bool AnyConnected => _devices.Values.Any(v => v.Connected);
 
-    public WbaDeviceManager(WbaDriver wbaDriver, ILogger<WbaDeviceManager> logger)
+    public WbaDeviceManager(Func<IWbaDriver> driverFactory, ILogger<WbaDeviceManager> logger)
     {
-        _wbaDriver = wbaDriver;
+        _driverFactory = driverFactory;
         _logger = logger;
     }
 
@@ -51,6 +56,7 @@ public class WbaDeviceManager : IWbaDeviceManager
             _devices[device.DeviceSN] = new WbaDeviceContext
             {
                 Settings = device,
+                Driver = _driverFactory(),
                 Connected = false
             };
         }
@@ -67,7 +73,14 @@ public class WbaDeviceManager : IWbaDeviceManager
         if (!ctx.Connected && !TryOpenAndInit(ctx))
             return false;
 
-        telemetry = _wbaDriver.ReadTelemetry(deviceSn);
+        telemetry = ctx.Driver.ReadTelemetry(deviceSn);
+        if (telemetry == null)
+        {
+            // 读失败置离线：下周期自动重开串口（对齐 PdDriverManager 语义）
+            ctx.Connected = false;
+            return false;
+        }
+
         return true;
     }
 
@@ -88,13 +101,14 @@ public class WbaDeviceManager : IWbaDeviceManager
         {
             try
             {
-                _wbaDriver.Close();
-                ctx.Connected = false;
+                ctx.Driver.Close();
             }
             catch (Exception ex)
             {
                 _logger.LogDebug(ex, "Error closing WBA for {DeviceSN}", ctx.Settings.DeviceSN);
             }
+
+            ctx.Connected = false;
         }
     }
 
@@ -102,7 +116,19 @@ public class WbaDeviceManager : IWbaDeviceManager
     {
         if (_disposed) return;
         CloseAll();
-        _wbaDriver.Dispose();
+
+        foreach (var ctx in _devices.Values)
+        {
+            try
+            {
+                ctx.Driver.Dispose();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogDebug(ex, "Error disposing WBA driver for {DeviceSN}", ctx.Settings.DeviceSN);
+            }
+        }
+
         _disposed = true;
         GC.SuppressFinalize(this);
     }
@@ -111,7 +137,7 @@ public class WbaDeviceManager : IWbaDeviceManager
     {
         try
         {
-            if (!_wbaDriver.Open(ctx.Settings.ComPort))
+            if (!ctx.Driver.Open(ctx.Settings.ComPort))
             {
                 ctx.Connected = false;
                 return false;
@@ -132,6 +158,7 @@ public class WbaDeviceManager : IWbaDeviceManager
     private sealed class WbaDeviceContext
     {
         public required WbaDeviceSettings Settings { get; init; }
+        public required IWbaDriver Driver { get; init; }
         public bool Connected { get; set; }
     }
 }

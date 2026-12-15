@@ -13,6 +13,12 @@ dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需�
 
 真实硬件模式：将 `src/LightSourceMonitor/appsettings.json` 的 `Driver.Mode` 改为 `Hardware`（完整示例见同目录 `appsettings.real.json`）。
 
+发布打包（自包含，目标机免装 .NET 8 运行时）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # 产物 dist\：可运行目录 + 离线部署 zip（含部署说明）
+```
+
 ## 技术栈
 
 .NET 8 WPF（x86）· CommunityToolkit.Mvvm · HandyControl · LiveCharts2 · EF Core SQLite · Serilog · System.IO.Ports
@@ -29,6 +35,7 @@ dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需�
 ├── legacy/                  # C++ MFC 遗留参考实现（multi-wave-monitor-mfc）
 ├── .agent/                  # Agent 运行时上下文（不入库）
 ├── tests/                   # 可执行验证（预留）
+├── scripts/                 # 发布打包（publish.ps1 自包含打包 + 部署说明模板）
 └── src/                     # .NET 8 WPF 实现
 ```
 

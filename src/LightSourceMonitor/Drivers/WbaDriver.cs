@@ -8,7 +8,7 @@ namespace LightSourceMonitor.Drivers;
 /// WBA (Bridgewater环保监测) 串口驱动
 /// 采集温度(4路)、电压(4路)、气压(1路) 共9个参数
 /// </summary>
-public class WbaDriver : IDisposable
+public class WbaDriver : IWbaDriver
 {
     private readonly ILogger<WbaDriver> _logger;
     private SerialPort? _port;
