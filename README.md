@@ -7,7 +7,7 @@
 ## 快速开始
 
 ```bash
-dotnet build src/LightSourceMonitor.sln      # x86，与 32 位原生依赖（libusbK.dll / UDL2_Server.dll）匹配
+dotnet build src/LightSourceMonitor.sln      # x86，与 32 位原生依赖（libusbK.dll；UDL2_Server.dll 由公司 UDL 安装包部署于固定目录）匹配
 dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需硬件
 ```
 

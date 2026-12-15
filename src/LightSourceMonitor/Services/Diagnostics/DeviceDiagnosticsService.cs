@@ -442,30 +442,38 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         var sw = Stopwatch.StartNew();
         var path = _driverSettings.WmConfigXmlPath ?? string.Empty;
 
-        if (string.IsNullOrWhiteSpace(path))
-            return Result("波长计COM", "UDL 引擎", DiagnosticLevel.Skipped, "探测",
-                "未配置 WmConfigXmlPath；UDL COM 引擎为全局单例，诊断默认不打开");
+        // UDL 环境：公司 UDL 安装包部署于每台工控机固定目录 C:\Public-T\Software\UDL（COM 由安装包注册）。
+        // ProgID 解析是纯注册表查询，不创建引擎、不干扰采集。
+        var udlRegistered = false;
+        try { udlRegistered = Type.GetTypeFromProgID("UDL2_Server.UDL2_Engine") != null; }
+        catch { udlRegistered = false; }
+        var udlDirExists = Directory.Exists(@"C:\Public-T\Software\UDL");
 
-        var exists = File.Exists(path) || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path));
-        return exists
-            ? new DeviceDiagnosticResult
+        var udlText = udlRegistered
+            ? "UDL COM 已注册（ProgID 解析成功）"
+            : $"UDL COM 未注册——检查公司 UDL 安装包（C:\\Public-T\\Software\\UDL 目录{(udlDirExists ? "存在" : "不存在")}）";
+
+        if (string.IsNullOrWhiteSpace(path))
+            return new DeviceDiagnosticResult
             {
                 Category = "波长计COM",
                 DeviceKey = "UDL 引擎",
                 Level = DiagnosticLevel.Skipped,
                 Stage = "探测",
                 Elapsed = sw.Elapsed,
-                Details = $"WmConfigXmlPath 存在（{path}）。UDL 引擎探测默认跳过，避免干扰正式采集"
-            }
-            : new DeviceDiagnosticResult
-            {
-                Category = "波长计COM",
-                DeviceKey = "UDL 引擎",
-                Level = DiagnosticLevel.Warn,
-                Stage = "探测",
-                Elapsed = sw.Elapsed,
-                Details = $"WmConfigXmlPath 指向的文件不存在：{path}"
+                Details = $"{udlText}；未配置 WmConfigXmlPath"
             };
+
+        var exists = File.Exists(path) || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path));
+        return new DeviceDiagnosticResult
+        {
+            Category = "波长计COM",
+            DeviceKey = "UDL 引擎",
+            Level = !udlRegistered || !exists ? DiagnosticLevel.Warn : DiagnosticLevel.Skipped,
+            Stage = "探测",
+            Elapsed = sw.Elapsed,
+            Details = $"{udlText}；WmConfigXmlPath {(exists ? $"存在（{path}）" : $"指向的文件不存在：{path}")}。UDL 引擎探测默认跳过，避免干扰正式采集"
+        };
     }
 
     // ── 配置预检 ──────────────────────────────────────────────────────

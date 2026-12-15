@@ -9,7 +9,8 @@
       - dist\LightSourceMonitor_v<版本>_<yyyyMMdd-HHmm>_win-x86_self-contained.zip   离线部署包（zip 内顶层即 LightSourceMonitor\）
       - 同名 .sha256 校验文件（sha256sum -c 兼容格式）
 
-    发布参数：Release / win-x86 / --self-contained true（与 32 位原生依赖 libusbK.dll、UDL2_Server.dll 匹配）。
+    发布参数：Release / win-x86 / --self-contained true（与 32 位原生依赖 libusbK.dll 匹配；
+    UDL2_Server.dll 由公司 UDL 安装包部署于每台工控机固定目录 C:\Public-T\Software\UDL，不随包分发）。
     - DebugType=embedded：PDB 嵌入程序集，异常堆栈保留行号，包内不携带 .pdb 文件。
     - monitor.db 不随包分发：首次启动自动创建并迁移（开发库不得泄漏到现场）。
     - 包内附带《部署说明.md》（模板：scripts\部署说明模板.md）与《构建信息.txt》（构建元数据）。
@@ -123,7 +124,7 @@ $required = @(
     'LightSourceMonitor.exe', 'LightSourceMonitor.dll',
     'LightSourceMonitor.Watchdog.exe', 'LightSourceMonitor.Watchdog.deps.json', 'LightSourceMonitor.Watchdog.runtimeconfig.json',
     'hostfxr.dll', 'coreclr.dll', 'clrjit.dll',           # 自包含运行时标记
-    'libusbK.dll', 'UDL2_Server.dll',                      # 32 位原生依赖
+    'libusbK.dll',                                            # 32 位原生依赖（UDL2_Server.dll 由公司 UDL 安装包提供，不随包分发）
     'appsettings.json', 'appsettings.real.json',
     'config\UDL_WM.xml', 'config\AcquisitionConfig.json', 'config\EmailConfig.json', 'config\TmsConfig.json',
     '构建信息.txt', '部署说明.md'

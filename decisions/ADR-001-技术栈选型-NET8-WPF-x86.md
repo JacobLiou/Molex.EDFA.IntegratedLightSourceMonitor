@@ -13,7 +13,7 @@
 
 ## 理由
 
-1. **x86 是硬约束**：随包复制的 `libusbK.dll`、`UDL2_Server.dll` 为 32 位原生依赖，进程位数必须匹配。
+1. **x86 是硬约束**：随包复制的 `libusbK.dll` 为 32 位原生依赖；公司 UDL 安装包部署的 `UDL2_Server.dll`（固定目录 `C:\Public-T\Software\UDL`，每台工控机均有）亦为 32 位 COM——进程位数必须匹配。
 2. WPF + MVVM（CommunityToolkit.Mvvm）满足 SCADA 风格暗色 UI 与 7×24 长时运行的稳定性诉求。
 3. 部署环境可承载 .NET 8（早期"老系统"顾虑已解除）。
 

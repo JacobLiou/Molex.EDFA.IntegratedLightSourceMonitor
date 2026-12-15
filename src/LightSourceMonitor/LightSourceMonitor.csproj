@@ -27,10 +27,8 @@
       <TargetPath>libusbK.dll</TargetPath>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>
-    <None Include="Native\UDL2_Server.dll">
-      <TargetPath>UDL2_Server.dll</TargetPath>
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
+    <!-- UDL2_Server.dll 不随包分发：由公司 UDL 安装包统一部署于每台工控机固定目录 C:\Public-T\Software\UDL
+         （32 位 COM 由安装包注册；Native\UDL2_Server.dll 仅作版本参考，不参与构建输出） -->
     <None Include="appsettings.json">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </None>

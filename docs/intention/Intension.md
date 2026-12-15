@@ -215,7 +215,7 @@
 - ✅ 邮件告警附纯文本趋势摘要（近 1h min/max/均值 + 漂移方向）——抖动监控方向的第一个落点（§2.5-d）。
 - 🔄 **当前焦点**（Phase 7 → [TASK-001](../../tasks/TASK-001-真实硬件模式联调与稳定性验证.md)）：真实硬件模式联调 + 通盘稳定性与性能验证。
 
-> 技术栈备注：早期曾因部署工控机系统较老而考虑 .NET Framework 4.8 + WinForm，最终确定 **.NET 8 + WPF**（`src/LightSourceMonitor/LightSourceMonitor.csproj`：`net8.0-windows10.0.19041` + x86，与 `libusbK.dll`/`UDL2_Server.dll` 的 32 位原生依赖匹配）。
+> 技术栈备注：早期曾因部署工控机系统较老而考虑 .NET Framework 4.8 + WinForm，最终确定 **.NET 8 + WPF**（`src/LightSourceMonitor/LightSourceMonitor.csproj`：`net8.0-windows10.0.19041` + x86，与 `libusbK.dll` 及公司 UDL 安装包部署的 `UDL2_Server.dll`（固定目录 `C:\Public-T\Software\UDL`）32 位依赖匹配）。
 
 ---
 
