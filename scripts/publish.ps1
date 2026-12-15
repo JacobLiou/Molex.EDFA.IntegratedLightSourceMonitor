@@ -164,7 +164,8 @@ if (-not $NoZip) {
     Compress-Archive -Path $AppDir -DestinationPath $zipPath -CompressionLevel Optimal
 
     $sha256 = (Get-FileHash $zipPath -Algorithm SHA256).Hash
-    "$sha256  $zipName" | Set-Content -Path "$zipPath.sha256" -Encoding Ascii
+    # sha256sum -c 兼容格式：两个空格 + LF 行尾（Set-Content 会写 CRLF 导致校验失败）
+    [System.IO.File]::WriteAllText("$zipPath.sha256", "$sha256  $zipName`n", [System.Text.Encoding]::Ascii)
     $zipMB = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
     Write-Done ("zip {0} MB，SHA256 = {1}（耗时 {2:N1}s），校验文件 {3}" -f $zipMB, $sha256, $sw.Elapsed.TotalSeconds, "$zipName.sha256")
 }
