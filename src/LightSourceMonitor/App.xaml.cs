@@ -217,6 +217,7 @@ public partial class App : Application
                 services.AddSingleton<IEmailService, EmailService>();
                 services.AddSingleton<IAcquisitionService, AcquisitionService>();
                 services.AddSingleton<ITmsService, TmsUploadService>();
+                services.AddHostedService(sp => (TmsUploadService)sp.GetRequiredService<ITmsService>()); // 上传循环接线：同单例实例周期执行
                 services.AddSingleton<ITrendService, TrendService>();
                 services.AddHostedService<DataRetentionService>();
 

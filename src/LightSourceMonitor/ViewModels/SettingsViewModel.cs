@@ -45,6 +45,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _tmsBaseUrl = "";
     [ObservableProperty] private string _tmsApiKey = "";
     [ObservableProperty] private int _tmsUploadIntervalSec = 300;
+    [ObservableProperty] private string _tmsSyncStatus = "尚未运行";
 
     [ObservableProperty] private int _samplingIntervalMs = 5000;
     [ObservableProperty] private int _wmSweepEveryN = 36;
@@ -128,6 +129,7 @@ public partial class SettingsViewModel : ObservableObject
             TmsBaseUrl = tms.BaseUrl;
             TmsApiKey = tms.ApiKey;
             TmsUploadIntervalSec = tms.UploadIntervalSec;
+            TmsSyncStatus = _tmsService.SyncStatusSummary;
 
             var acqConfig = await _runtimeJsonConfig.LoadAcquisitionAsync();
             SamplingIntervalMs = acqConfig.SamplingIntervalMs;
@@ -378,6 +380,7 @@ public partial class SettingsViewModel : ObservableObject
             StatusMessage = "正在测试TMS连接...";
             var ok = await _tmsService.TestConnectionAsync();
             StatusMessage = ok ? "TMS连接成功" : "TMS连接失败";
+            TmsSyncStatus = _tmsService.SyncStatusSummary;
         }
         catch (Exception ex)
         {
