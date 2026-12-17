@@ -52,6 +52,7 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # 产物 dist\：
 | 当前工作 | [tasks/](tasks/) |
 | 待办清单 | [TODO.md](TODO.md) |
 | 技术栈决策 | [decisions/ADR-001](decisions/ADR-001-技术栈选型-NET8-WPF-x86.md) |
+| 监控理论参照系 | [knowledge/references/监控的本质-从SCADA到OpenTelemetry.md](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) |
 
 ## 当前状态
 
