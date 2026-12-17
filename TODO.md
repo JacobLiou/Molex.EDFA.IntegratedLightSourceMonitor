@@ -47,7 +47,7 @@
 
 ### B. 联调当日工具（原 P0.5-A 余项，随 TASK-001 执行）
 
-- [ ] WM 断线数据可信修复（缺口 B+C，见 [设备通讯与稳定性](docs/architecture/设备通讯与稳定性.md)）：Socket 失败返回 `IsValid=false`（不再返回随机模拟数据）+ `IsConnected=false` 周期性退避重连 + UI 波长表无效行显示"—"——**真机联调前必须做**，否则网络闪断时 UI 显示假波长且无法自愈，直接污染真机验证结论
+- [x] WM 断线数据可信修复（缺口 B+C，见 [设备通讯与稳定性](docs/architecture/设备通讯与稳定性.md)）：真实模式任何失败路径返回 null（接口签名契约化）→ UI 波长表显示"—"；未连接时 30s 退避自动重连（读超时/对端关闭置离线下轮自愈）——已修复并回归（`WavelengthServiceDriverTests` 3 项新增，215 项全绿；Simulated 链路回归通过）
 - [ ] 真机现场确认（对照同事 Verify 项目，见 [真机联调对照分析](docs/verification/真机联调对照-同事Verify项目分析.md)）：
   - [ ] UDL_WM.xml GPIB 地址：我方配置=20，同事调通=6——以现场波长计实际为准
   - [ ] 波长数据物理链路：独立 Socket 波长服务（172.16.148.124:8003）是否已在运行；若需 UDL COM 直扫，评估监测点直连或 OSW 开关盒路由（注意：OSW 切换指令与只读监控红线冲突）
@@ -141,3 +141,4 @@
 | 2026-12-14 | 归档链路审查与决策（演进日志 #10）：TMS 上传循环未接线（`UploadPendingRecordsAsync` 无调用方）——决策暂缓（IT 侧无资源），TMS 行从 ✅ 移入 🟡；WM/WBA 测量表清理缺失（死代码 `CleanupOldDataAsync` 从未调用）提入主线 §2-C；决策不做「只删已同步」约束（TMS 暂不对接，数据到期即删） |
 | 2026-12-14 | 完成 §2-C 保留清理修复：`DataRetentionService` 三表统一清理（30 天）+ 告警 90 天，`TrendService.CleanupOldDataAsync` 死代码删除（测试迁移），`ITimestampedMeasurement` 抽象，194 项测试全绿 |
 | 2026-12-16 | 同事 "Multi Wave Station Verify" 项目对照分析（结论：UDL 仪器族调通可信但与我们仅 WM 交集，PD/WBA 为我方独有），报告沉淀为 [真机联调对照分析](docs/verification/真机联调对照-同事Verify项目分析.md)；登记三个真机现场确认项（GPIB 地址 20 vs 6、波长数据物理链路、C/L-band 通道 Spec 按真实 waveplan.csv） |
+| 2026-12-17 | 修复 WM 断线数据可信缺口（B+C）：真实模式失败一律返回 null（接口契约化）+ 30s 退避自动重连 + 读超时/对端关闭置离线下轮自愈；UI 无效行显示"—"（原已支持）；新增 WavelengthServiceDriverTests 3 项，215 项全绿 |

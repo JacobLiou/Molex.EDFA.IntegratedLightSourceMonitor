@@ -37,5 +37,11 @@ public interface IWavelengthServiceDriver : IDisposable
     bool IsConnected { get; }
     Task<bool> ConnectAsync(string host, int port);
     Task<bool> DisconnectAsync();
-    Task<(double wavelength, double power)> GetWavelengthAsync(string deviceId, int channelIndex);
+
+    /// <summary>
+    /// 查询一路波长。返回 null = 本次无有效读数（真实驱动断线且重连失败 / 读失败 / 解析失败）——
+    /// 上层必须标记 IsValid=false，不得以任何默认值或模拟数据替代（数据可信红线）。
+    /// 显式模拟模式（SimulatedCom / IsSimulated）返回模拟数据。
+    /// </summary>
+    Task<(double Wavelength, double Power)?> GetWavelengthAsync(string deviceId, int channelIndex);
 }

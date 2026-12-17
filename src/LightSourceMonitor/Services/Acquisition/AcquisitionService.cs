@@ -510,14 +510,22 @@ public class AcquisitionService : IAcquisitionService
             ct.ThrowIfCancellationRequested();
             try
             {
-                var (wl, p) = await _wmServiceDriver.GetWavelengthAsync(deviceId, j);
-                rows.Add(new WavelengthTableRow
+                var result = await _wmServiceDriver.GetWavelengthAsync(deviceId, j);
+                if (result.HasValue)
                 {
-                    ChannelIndex = j,
-                    WavelengthNm = wl,
-                    WmPowerDbm = p,
-                    IsValid = true
-                });
+                    rows.Add(new WavelengthTableRow
+                    {
+                        ChannelIndex = j,
+                        WavelengthNm = result.Value.Wavelength,
+                        WmPowerDbm = result.Value.Power,
+                        IsValid = true
+                    });
+                }
+                else
+                {
+                    // 无有效读数（断线且重连未成 / 读失败）：标记无效，UI 显示"—"，不落假数据
+                    rows.Add(new WavelengthTableRow { ChannelIndex = j, IsValid = false });
+                }
             }
             catch (Exception ex)
             {

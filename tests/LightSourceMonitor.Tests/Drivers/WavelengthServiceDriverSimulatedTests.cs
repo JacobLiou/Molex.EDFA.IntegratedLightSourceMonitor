@@ -39,9 +39,10 @@ public class WavelengthServiceDriverSimulatedTests
 
         for (var i = 0; i < 50; i++)
         {
-            var (wavelength, power) = await driver.GetWavelengthAsync("DEV", i % 8);
-            Assert.InRange(wavelength, settings.SimulatedWavelengthMin, settings.SimulatedWavelengthMax);
-            Assert.InRange(power, settings.SimulatedPowerMin, settings.SimulatedPowerMax);
+            var result = await driver.GetWavelengthAsync("DEV", i % 8);
+            Assert.True(result.HasValue);
+            Assert.InRange(result!.Value.Wavelength, settings.SimulatedWavelengthMin, settings.SimulatedWavelengthMax);
+            Assert.InRange(result.Value.Power, settings.SimulatedPowerMin, settings.SimulatedPowerMax);
         }
     }
 

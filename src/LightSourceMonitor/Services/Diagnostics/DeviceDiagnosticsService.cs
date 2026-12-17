@@ -410,8 +410,8 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                 ? _driverSettings.GetEffectiveDevices().FirstOrDefault()?.DeviceSN ?? ""
                 : _wmServiceSettings.QueryDeviceId;
 
-            var (wavelength, power) = await driver.GetWavelengthAsync(deviceId, 0);
-            return wavelength > 0
+            var result = await driver.GetWavelengthAsync(deviceId, 0);
+            return result is { Wavelength: > 0 }
                 ? new DeviceDiagnosticResult
                 {
                     Category = "波长服务",
@@ -419,7 +419,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                     Level = DiagnosticLevel.Pass,
                     Stage = "读取",
                     Elapsed = sw.Elapsed,
-                    Details = $"CH0 读取成功：{wavelength:F4} nm / {power:F2} dBm（查询设备 {deviceId}）"
+                    Details = $"CH0 读取成功：{result.Value.Wavelength:F4} nm / {result.Value.Power:F2} dBm（查询设备 {deviceId}）"
                 }
                 : new DeviceDiagnosticResult
                 {

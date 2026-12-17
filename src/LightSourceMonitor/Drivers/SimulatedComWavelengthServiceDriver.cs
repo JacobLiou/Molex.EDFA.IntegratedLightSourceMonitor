@@ -48,7 +48,7 @@ public class SimulatedComWavelengthServiceDriver : IWavelengthServiceDriver
         return Task.FromResult(true);
     }
 
-    public async Task<(double wavelength, double power)> GetWavelengthAsync(string deviceId, int channelIndex)
+    public async Task<(double Wavelength, double Power)?> GetWavelengthAsync(string deviceId, int channelIndex)
     {
         if (_settings.SimulatedComReadDelayMs > 0)
             await Task.Delay(_settings.SimulatedComReadDelayMs);
@@ -64,8 +64,8 @@ public class SimulatedComWavelengthServiceDriver : IWavelengthServiceDriver
         if (TryParseResponse(response, out var wl, out var pwr))
             return (wl, pwr);
 
-        // Fallback should never happen; keep deterministic safe data.
-        return (0, 0);
+        // Fallback should never happen; 无有效读数时不编造数据
+        return null;
     }
 
     public void Dispose()
