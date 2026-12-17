@@ -1,0 +1,19 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<MIMSUDL language="en" APP="" CRC="E1FAE568">
+  <Property DevTypeCount="2" Date="2024/1/19" RDS="0" User="28130">
+    <DevType Type="OSA">
+      <Device DevID="1" Combo="0" Online="1" DevKey1="0" DevKey2="NA" DevKey3="NA" DevKey4="NA" DevKey5="NA">
+        <Info MainFrame="AQ6370X" Model="AQ6370X" />
+        <Comm ComType="LAN" ComKey1="0" ComKey2="169.254.201.116" ComKey3="10001" ComKey4="anonymous" ComKey5="1234" />
+        <Mapping GUID="1" Name="osa" Slot="0" Channel="1" Model="AQ6370D" />
+      </Device>
+    </DevType>
+    <DevType Type="OSW">
+      <Device DevID="2" Combo="0" Online="1" DevKey1="0" DevKey2="NA" DevKey3="NA" DevKey4="NA" DevKey5="NA">
+        <Info MainFrame="GSW-XXX" Model="GSW-400" />
+        <Comm ComType="COM" ComKey1="212" ComKey2="115200" ComKey3="8" ComKey4="0" ComKey5="0" />
+        <Mapping GUID="1" Name="sw" Slot="0" Channel="1" Model="GSW-400A" />
+      </Device>
+    </DevType>
+  </Property>
+</MIMSUDL>
