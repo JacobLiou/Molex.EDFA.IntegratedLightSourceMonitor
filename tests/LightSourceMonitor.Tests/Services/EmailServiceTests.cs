@@ -134,6 +134,7 @@ public class EmailServiceTests : IDisposable
         using var doc = JsonDocument.Parse(request.Body);
         var body = doc.RootElement.GetProperty("body").GetString();
         Assert.Contains("近1小时功率 (dBm)趋势 (3 点)", body);
+        Assert.Contains("标准差 0.500", body); // -10.0/-10.5/-11.0 样本标准差(n-1)=0.5
         Assert.Contains("漂移方向: 下降", body);
     }
 

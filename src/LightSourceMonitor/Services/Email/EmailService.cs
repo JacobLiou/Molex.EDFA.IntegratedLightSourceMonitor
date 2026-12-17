@@ -155,6 +155,9 @@ public class EmailService : IEmailService
             var max = values.Max();
             var mean = values.Average();
 
+            // 标准差（样本，n-1）——抖动量化：噪声底 / 波动幅度（Intension §2.5 零号意图的最小落地）
+            var std = Math.Sqrt(values.Sum(v => (v - mean) * (v - mean)) / (values.Count - 1));
+
             // 漂移方向：前半程均值 vs 后半程均值（时间升序）；变化幅度 < 10% 量程视为平稳
             var half = values.Count / 2;
             var firstHalf = values.Take(half).Average();
@@ -164,7 +167,7 @@ public class EmailService : IEmailService
 
             var lines = new List<string>
             {
-                $"近1小时{metric}趋势 ({values.Count} 点): 最小 {min:F3} / 平均 {mean:F3} / 最大 {max:F3}",
+                $"近1小时{metric}趋势 ({values.Count} 点): 最小 {min:F3} / 平均 {mean:F3} / 最大 {max:F3} / 标准差 {std:F3}",
                 $"漂移方向: {direction}（前半程均值 {firstHalf:F3} → 后半程均值 {secondHalf:F3}，差 {drift:+0.000;-0.000}）"
             };
 
