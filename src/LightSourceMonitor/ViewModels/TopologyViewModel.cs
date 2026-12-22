@@ -2,11 +2,13 @@ using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Channels;
+using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Topology;
 using Microsoft.Extensions.Options;
@@ -21,7 +23,7 @@ public enum TopologyDeviceKind
     Unknown
 }
 
-/// <summary>通道小方格：拓扑上最小的状态单元（区带色 + 新告警闪烁）。</summary>
+/// <summary>通道小方格：拓扑上最小的状态单元（区带色 + 新告警闪烁 + fly-to 焦点脉冲）。</summary>
 public partial class TopologyChannelChipViewModel : ObservableObject
 {
     public int ChannelId { get; init; }
@@ -33,6 +35,8 @@ public partial class TopologyChannelChipViewModel : ObservableObject
     [ObservableProperty] private string _lastUpdate = "--";
     [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
     [ObservableProperty] private bool _isFlashing;
+    /// <summary>fly-to 焦点脉冲（告警页定位触发，数秒后自动平息）。</summary>
+    [ObservableProperty] private bool _isFocusPulsed;
 
     internal TopologyNodeViewModel? Device { get; set; }
 }
@@ -71,6 +75,10 @@ public partial class TopologyNodeViewModel : ObservableObject
     [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
     [ObservableProperty] private bool _isFlashing;
     [ObservableProperty] private string _summaryText = "";
+    /// <summary>影响面高亮：该节点处于当前溯源通道的下游路径上。</summary>
+    [ObservableProperty] private bool _isInImpactPath;
+    /// <summary>疑似公共源（分光器）：下游多条通道同时超限（Intension §2.5 指认的拓扑局部简化版）。</summary>
+    [ObservableProperty] private bool _isSuspectedCommonSource;
 
     public ObservableCollection<TopologyChannelChipViewModel> Channels { get; } = new();
     public ObservableCollection<TopologyNodeViewModel> ContainedDevices { get; } = new();
@@ -106,6 +114,9 @@ public partial class TopologyLinkViewModel : ObservableObject
 
     [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
 
+    /// <summary>影响面高亮：该边处于当前溯源通道的下游路径上。</summary>
+    [ObservableProperty] private bool _isInImpactPath;
+
     /// <summary>边起点（源设备右边缘，按通道序号纵向错开，避免多边重叠）。</summary>
     public double X1 => FromNode.X + FromNode.Width;
     public double Y1 => FromNode.Y + TopologyNodeViewModel.DeviceHeaderHeight / 2
@@ -130,6 +141,9 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     private readonly IAcquisitionService _acquisitionService;
     private readonly IAlarmService _alarmService;
     private readonly ILocalizationService _localization;
+    private readonly IRuntimeJsonConfigService _configService;
+    private readonly DriverSettings _driverSettings;
+    private readonly IChannelCatalog _channelCatalog;
     private readonly TimeSpan _staleAfter;
     private readonly Dictionary<int, TopologyChannelChipViewModel> _chipMap = new();
     private readonly Dictionary<string, List<TopologyNodeViewModel>> _devicesBySn = new(StringComparer.OrdinalIgnoreCase);
@@ -149,11 +163,27 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     [ObservableProperty] private TopologyNodeViewModel? _selectedRack;
     [ObservableProperty] private double _graphWidth = 800;
     [ObservableProperty] private double _graphHeight = 600;
+    [ObservableProperty] private bool _isEditing;
+    private TopologyEditorViewModel? _editor;
+
+    /// <summary>影响面高亮激活中（点击告警通道触发，其余图元淡化）。</summary>
+    [ObservableProperty] private bool _isImpactActive;
+
+    /// <summary>场站设计器（工程态）：编辑配置工作副本，保存后热重建运行视图。</summary>
+    public TopologyEditorViewModel? Editor
+    {
+        get => _editor;
+        private set => SetProperty(ref _editor, value);
+    }
 
     /// <summary>光路视图选中态（视图切换 RadioButton 双向绑定；UIA/键盘路径不触发 Command，绑定才可靠）。</summary>
     public bool IsOpticalView => !IsPhysicalView;
 
-    partial void OnIsPhysicalViewChanged(bool value) => OnPropertyChanged(nameof(IsOpticalView));
+    partial void OnIsPhysicalViewChanged(bool value)
+    {
+        OnPropertyChanged(nameof(IsOpticalView));
+        ClearImpact();
+    }
 
     /// <summary>物理布局视图：机柜（容器）节点集合（点击下钻）。</summary>
     public ObservableCollection<TopologyNodeViewModel> RackNodes { get; } = new();
@@ -170,29 +200,26 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         IChannelCatalog channelCatalog,
         IAcquisitionService acquisitionService,
         IAlarmService alarmService,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IRuntimeJsonConfigService configService)
     {
         _acquisitionService = acquisitionService;
         _alarmService = alarmService;
         _localization = localization;
+        _configService = configService;
+        _driverSettings = driverOptions.Value;
+        _channelCatalog = channelCatalog;
         _staleAfter = alarmService.LiveStateStaleAfter;
 
-        var settings = topologyOptions.Value;
-        var driver = driverOptions.Value;
-        SiteName = string.IsNullOrWhiteSpace(settings.SiteName)
-            ? localization.GetString("Topology.DefaultSiteName")
-            : settings.SiteName;
-
-        BuildTopology(settings, driver, channelCatalog);
-        IsConfigured = RackNodes.Count > 0 || GraphNodes.Count > 0;
-        GraphWidth = Math.Max(800, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.X + n.Width) + 60);
-        GraphHeight = Math.Max(600, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.Y + n.Height) + 60);
+        Rebuild(topologyOptions.Value);
 
         _acquisitionService.DataAcquired += OnDataAcquired;
         _acquisitionService.WbaTelemetryAcquired += OnWbaTelemetryAcquired;
         _acquisitionService.PdDeviceConnectionChanged += OnPdDeviceConnectionChanged;
         _alarmService.AlarmRaised += OnAlarmRaised;
         _alarmService.GlobalStatusChanged += OnGlobalStatusChanged;
+        WeakReferenceMessenger.Default.Register(this, (TopologyViewModel r, FocusTopologyChannelMessage m) =>
+            OnFocusTopologyChannel(r, m));
 
         _flashStopTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(30) };
         _flashStopTimer.Tick += (_, _) => StopAllFlashing();
@@ -203,6 +230,29 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
         UpdateHeaderStatus(_alarmService.CurrentStatus);
         RefreshZones();
+    }
+
+    /// <summary>（重入）从配置重建运行视图（编辑器保存后的热重建路径）。</summary>
+    private void Rebuild(TopologySettings settings)
+    {
+        _chipMap.Clear();
+        _devicesBySn.Clear();
+        _wbaLastSeen.Clear();
+        _nodeById.Clear();
+        RackNodes.Clear();
+        GraphNodes.Clear();
+        Links.Clear();
+        UnplacedDevices.Clear();
+        SelectedRack = null;
+
+        SiteName = string.IsNullOrWhiteSpace(settings.SiteName)
+            ? _localization.GetString("Topology.DefaultSiteName")
+            : settings.SiteName;
+
+        BuildTopology(settings, _driverSettings, _channelCatalog);
+        IsConfigured = RackNodes.Count > 0 || GraphNodes.Count > 0;
+        GraphWidth = Math.Max(800, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.X + n.Width) + 60);
+        GraphHeight = Math.Max(600, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.Y + n.Height) + 60);
     }
 
     // ── 拓扑组装（v2 图模型）────────────────────────────────────
@@ -435,6 +485,81 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         AsyncHelper.SafeDispatcherInvoke(() => UpdateHeaderStatus(snapshot));
     }
 
+    // ── fly-to / 影响面 / 趋势跳转（B3 + C1）─────────────────────
+
+    /// <summary>告警页定位（fly-to）：切物理视图、展开所在机柜、通道白框脉冲数秒。</summary>
+    private void OnFocusTopologyChannel(TopologyViewModel recipient, FocusTopologyChannelMessage message)
+    {
+        AsyncHelper.SafeDispatcherInvoke(() => FocusChannel(message.ChannelId));
+    }
+
+    private void FocusChannel(int channelId)
+    {
+        if (!_chipMap.TryGetValue(channelId, out var chip))
+            return;
+
+        IsPhysicalView = true;
+        if (chip.Device is { } device)
+        {
+            var rack = RackNodes.FirstOrDefault(r => r.ContainedDevices.Contains(device));
+            if (rack is not null)
+                SelectedRack = rack;
+        }
+
+        foreach (var other in _chipMap.Values)
+            other.IsFocusPulsed = false;
+        chip.IsFocusPulsed = true;
+
+        var pulseTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+        pulseTimer.Tick += (_, _) =>
+        {
+            pulseTimer.Stop();
+            chip.IsFocusPulsed = false;
+        };
+        pulseTimer.Start();
+    }
+
+    /// <summary>chip 单击：切换该通道的影响面高亮（光路视图；再点一次或点空白取消）。</summary>
+    [RelayCommand]
+    private void ChipClicked(TopologyChannelChipViewModel chip)
+    {
+        if (IsImpactActive && ReferenceEquals(_impactSourceChip, chip))
+        {
+            ClearImpact();
+            return;
+        }
+
+        _impactSourceChip = chip;
+        var path = TopologyImpactTrace.TraceDownstream(Links, chip);
+        var pathLinks = path.Links.ToHashSet();
+        var pathNodes = path.Nodes.ToHashSet();
+
+        foreach (var link in Links)
+            link.IsInImpactPath = pathLinks.Contains(link);
+        foreach (var node in GraphNodes)
+            node.IsInImpactPath = pathNodes.Contains(node);
+        IsImpactActive = true;
+    }
+
+    private TopologyChannelChipViewModel? _impactSourceChip;
+
+    /// <summary>清除影响面高亮（点空白/切换视图/再次点击同通道）。</summary>
+    [RelayCommand]
+    private void ClearImpact()
+    {
+        _impactSourceChip = null;
+        IsImpactActive = false;
+        foreach (var link in Links)
+            link.IsInImpactPath = false;
+        foreach (var node in GraphNodes)
+            node.IsInImpactPath = false;
+    }
+
+    /// <summary>chip 双击：跳趋势页查看该通道曲线。</summary>
+    [RelayCommand]
+    private void ChipDoubleClicked(TopologyChannelChipViewModel chip) =>
+        WeakReferenceMessenger.Default.Send(new FocusTrendChannelMessage(chip.ChannelId));
+
     private void UpdateHeaderStatus(GlobalAlarmSnapshot snapshot)
     {
         HeaderZone = snapshot.Level switch
@@ -512,7 +637,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         foreach (var node in GraphNodes.Where(n => n.Kind is TopologyNodeKind.Splitter or TopologyNodeKind.Station))
             ComputeGraphNodeZone(node, computed);
 
-        // 机柜区带（物理视图聚合）
+        // 机柜区带（物理视图聚合）+ 公共源指认（分光器多通道同超限 → 疑似公共源）
         foreach (var rack in RackNodes)
         {
             rack.Zone = TopologyProjection.WorstZone(rack.ContainedDevices.Select(d => d.Zone));
@@ -521,6 +646,13 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
             var online = rack.ContainedDevices.Count(d => d.IsOnline);
             rack.SummaryText = _localization.GetFormat("Topology.RackSummary", online, rack.ContainedDevices.Count);
+        }
+
+        foreach (var splitter in GraphNodes.Where(n => n.Kind == TopologyNodeKind.Splitter))
+        {
+            var violatingChannelLinks = Links.Count(l =>
+                ReferenceEquals(l.ToNode, splitter) && l.FromChip is { } c && c.Zone == TopologyZone.Violation);
+            splitter.IsSuspectedCommonSource = violatingChannelLinks >= 2;
         }
     }
 
@@ -549,11 +681,70 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
             node.IsFlashing = false;
     }
 
-    // ── 视图切换 / 下钻 ─────────────────────────────────────────
+    // ── 视图切换 / 下钻 / 工程态 ────────────────────────────────
 
     /// <summary>机柜下钻：点击机房俯视中的机柜色块，右侧显示其槽位/设备/通道详情。</summary>
     [RelayCommand]
     private void SelectRack(TopologyNodeViewModel rack) => SelectedRack = rack;
+
+    /// <summary>进入工程态（场站设计器）：克隆当前配置为可变工作副本。</summary>
+    [RelayCommand]
+    private void EnterEdit()
+    {
+        if (IsEditing)
+            return;
+
+        Editor = new TopologyEditorViewModel(
+            ExportCurrentSettings(),
+            Microsoft.Extensions.Options.Options.Create(_driverSettings),
+            _channelCatalog,
+            _configService,
+            OnEditorSaved,
+            OnEditorCancelled);
+        IsEditing = true;
+    }
+
+    private void OnEditorSaved(TopologySettings settings)
+    {
+        Editor = null;
+        IsEditing = false;
+        Rebuild(settings);
+        RefreshZones();
+    }
+
+    private void OnEditorCancelled()
+    {
+        Editor = null;
+        IsEditing = false;
+    }
+
+    /// <summary>导出当前运行配置（编辑器工作副本的来源）。</summary>
+    private TopologySettings ExportCurrentSettings() => new()
+    {
+        Version = 2,
+        SiteName = SiteName,
+        Nodes = GraphNodes.Concat(UnplacedDevices).Select(n => new TopologyNodeSettings
+        {
+            Id = n.Id,
+            Kind = n.Kind,
+            X = n.X,
+            Y = n.Y,
+            Label = n.Label,
+            DeviceSn = n.DeviceSn,
+            ContainerId = n.Kind == TopologyNodeKind.Device ? ContainerIdOf(n) : "",
+            PortCount = n.PortCount
+        }).ToList(),
+        Links = Links.Select(l => new TopologyLinkSettings
+        {
+            FromDeviceSn = l.FromChip?.Device?.DeviceSn ?? "",
+            FromChannelIndex = l.FromChip?.DisplayIndex ?? 0,
+            FromNodeId = l.FromChip is null ? l.FromNode.Id : "",
+            ToNodeId = l.ToNode.Id
+        }).ToList()
+    };
+
+    private string ContainerIdOf(TopologyNodeViewModel device) =>
+        RackNodes.FirstOrDefault(r => r.ContainedDevices.Contains(device))?.Id ?? "";
 
     public void Dispose()
     {
@@ -566,6 +757,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         _acquisitionService.PdDeviceConnectionChanged -= OnPdDeviceConnectionChanged;
         _alarmService.AlarmRaised -= OnAlarmRaised;
         _alarmService.GlobalStatusChanged -= OnGlobalStatusChanged;
+        WeakReferenceMessenger.Default.Unregister<FocusTopologyChannelMessage>(this);
         _flashStopTimer.Stop();
         _staleRefreshTimer.Stop();
     }

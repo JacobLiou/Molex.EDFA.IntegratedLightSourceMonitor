@@ -302,10 +302,15 @@ public partial class App : Application
             if (!File.Exists(topologyPath))
                 return new TopologySettings();
 
-            // 枚举以字符串读写（Node Kind 可读 JSON）；与 DriverConfig 的 CliJsonOptions 分离
-            var topologyJsonOptions = new JsonSerializerOptions(CliJsonOptions)
+            // 与 RuntimeJsonConfigService 的拓扑读写口径一致（camelCase 写 / 大小写不敏感读 / 枚举字符串），
+            // 保证编辑器保存的文件与启动加载互通
+            var topologyJsonOptions = new JsonSerializerOptions
             {
-                Converters = { new JsonStringEnumConverter() }
+                PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+                PropertyNameCaseInsensitive = true,
+                ReadCommentHandling = JsonCommentHandling.Skip,
+                AllowTrailingCommas = true,
+                Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
             };
 
             var settings = JsonSerializer.Deserialize<TopologySettings>(

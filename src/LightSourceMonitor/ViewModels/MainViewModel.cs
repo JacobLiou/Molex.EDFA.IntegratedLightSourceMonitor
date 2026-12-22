@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Messaging;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
@@ -59,6 +60,12 @@ public partial class MainViewModel : ObservableObject
         // 告警活跃区间（每周期评估刷新）+ PD 设备连接（失明=红灯）。
         alarmService.GlobalStatusChanged += OnGlobalAlarmStatusChanged;
         acquisitionService.PdConnectionChanged += OnPdConnectionChanged;
+
+        // 跨页 fly-to 路由（告警→拓扑 / 拓扑→趋势）：页面自身订阅消息做高亮/过滤，这里只负责切页。
+        WeakReferenceMessenger.Default.Register(this, (MainViewModel r, FocusTopologyChannelMessage m) =>
+            Helpers.AsyncHelper.SafeDispatcherInvoke(() => r.NavigateTo(1)));
+        WeakReferenceMessenger.Default.Register(this, (MainViewModel r, FocusTrendChannelMessage m) =>
+            Helpers.AsyncHelper.SafeDispatcherInvoke(() => r.NavigateTo(2)));
 
         _uptimeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _uptimeTimer.Tick += (_, _) =>

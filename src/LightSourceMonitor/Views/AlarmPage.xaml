@@ -114,8 +114,7 @@
                         <DataTemplate>
                             <TextBlock HorizontalAlignment="Center">
                                 <TextBlock.Style>
-                                    <Style TargetType="TextBlock">
-                                        <Setter Property="Text" Value="-"/>
+                                    <Style TargetType="TextBlock">                                        <Setter Property="Text" Value="-"/>
                                         <Setter Property="Foreground" Value="#55556A"/>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding EmailSent}" Value="True">
@@ -126,6 +125,15 @@
                                     </Style>
                                 </TextBlock.Style>
                             </TextBlock>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTemplateColumn Header="{DynamicResource Alarm.ColAction}" Width="64">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Command="{Binding DataContext.LocateOnTopologyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}"
+                                    Content="{DynamicResource Alarm.BtnLocate}" Padding="6,1" Margin="2" Cursor="Hand"/>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>

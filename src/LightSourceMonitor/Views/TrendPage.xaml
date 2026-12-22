@@ -27,6 +27,28 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
+        <!-- 单通道过滤提示条（拓扑 chip 双击 fly-to 落点） -->
+        <Border Background="#1B1B2F" CornerRadius="6" Padding="8,4" Margin="0,0,0,8">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Visible"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding ChannelFilterName}" Value="{x:Null}">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" Foreground="#448AFF" FontSize="12">
+                    <Run Text="{DynamicResource Trend.ChannelFiltered}"/>
+                    <Run Text="{Binding ChannelFilterName, Mode=OneWay}" FontWeight="SemiBold"/>
+                </TextBlock>
+                <Button Command="{Binding ClearChannelFilterCommand}" Content="{DynamicResource Trend.ClearFilter}"
+                        Margin="12,0,0,0" Padding="8,1" Cursor="Hand"/>
+            </StackPanel>
+        </Border>
+
         <!-- Toolbar -->
         <Border Background="#23233D" CornerRadius="8" Padding="12" Margin="0,0,0,12">
             <WrapPanel VerticalAlignment="Center">

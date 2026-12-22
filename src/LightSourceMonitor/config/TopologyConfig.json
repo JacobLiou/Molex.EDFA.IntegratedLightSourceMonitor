@@ -1,22 +1,21 @@
 {
-  "Version": 2,
-  "SiteName": "光源机房 A",
-  "Nodes": [
-    { "Id": "rack-r1", "Kind": "Rack", "X": 20, "Y": 20, "Label": "机柜 A1" },
-    { "Id": "dev-sim-pd-001", "Kind": "Device", "X": 36, "Y": 56, "DeviceSn": "SIM-PD-001", "ContainerId": "rack-r1", "Label": "PD 阵列" },
-    { "Id": "rack-r2", "Kind": "Rack", "X": 216, "Y": 20, "Label": "机柜 A2" },
-    { "Id": "dev-wba-001", "Kind": "Device", "X": 232, "Y": 56, "DeviceSn": "WBA-001", "ContainerId": "rack-r2", "Label": "环境监测" },
-    { "Id": "rack-r3", "Kind": "Rack", "X": 20, "Y": 236, "Label": "机柜 B1" },
-    { "Id": "dev-sim-pd-002", "Kind": "Device", "X": 36, "Y": 272, "DeviceSn": "SIM-PD-002", "ContainerId": "rack-r3", "Label": "PD 阵列" },
-    { "Id": "dev-wba-002", "Kind": "Device", "X": 36, "Y": 368, "DeviceSn": "WBA-002", "ContainerId": "rack-r3", "Label": "环境监测" },
-    { "Id": "split-1", "Kind": "Splitter", "X": 520, "Y": 120, "Label": "分光器 A", "PortCount": 8 },
-    { "Id": "station-a12", "Kind": "Station", "X": 820, "Y": 60, "Label": "工位 A12" },
-    { "Id": "station-a13", "Kind": "Station", "X": 820, "Y": 200, "Label": "工位 A13" }
+  "siteName": "光源机房 A",
+  "nodes": [
+    { "id": "rack-r1", "kind": "Rack", "x": 20, "y": 20, "label": "机柜 A1" },
+    { "id": "dev-sim-pd-001", "kind": "Device", "x": 36, "y": 56, "deviceSn": "SIM-PD-001", "containerId": "rack-r1", "label": "PD 阵列" },
+    { "id": "rack-r2", "kind": "Rack", "x": 216, "y": 20, "label": "机柜 A2" },
+    { "id": "dev-wba-001", "kind": "Device", "x": 232, "y": 56, "deviceSn": "WBA-001", "containerId": "rack-r2", "label": "环境监测" },
+    { "id": "rack-r3", "kind": "Rack", "x": 20, "y": 236, "label": "机柜 B1" },
+    { "id": "dev-sim-pd-002", "kind": "Device", "x": 36, "y": 272, "deviceSn": "SIM-PD-002", "containerId": "rack-r3", "label": "PD 阵列" },
+    { "id": "dev-wba-002", "kind": "Device", "x": 36, "y": 368, "deviceSn": "WBA-002", "containerId": "rack-r3", "label": "环境监测" },
+    { "id": "split-1", "kind": "Splitter", "x": 520, "y": 120, "label": "分光器 A", "portCount": 8 },
+    { "id": "station-a12", "kind": "Station", "x": 820, "y": 60, "label": "工位 A12" },
+    { "id": "station-a13", "kind": "Station", "x": 820, "y": 200, "label": "工位 A13" }
   ],
-  "Links": [
-    { "FromDeviceSn": "SIM-PD-001", "FromChannelIndex": 0, "ToNodeId": "split-1" },
-    { "FromDeviceSn": "SIM-PD-001", "FromChannelIndex": 1, "ToNodeId": "split-1" },
-    { "FromNodeId": "split-1", "ToNodeId": "station-a12" },
-    { "FromNodeId": "split-1", "ToNodeId": "station-a13" }
+  "links": [
+    { "fromDeviceSn": "SIM-PD-001", "fromChannelIndex": 0, "toNodeId": "split-1" },
+    { "fromDeviceSn": "SIM-PD-001", "fromChannelIndex": 1, "toNodeId": "split-1" },
+    { "fromNodeId": "split-1", "toNodeId": "station-a12" },
+    { "fromNodeId": "split-1", "toNodeId": "station-a13" }
   ]
 }

@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Channels;
@@ -17,7 +18,7 @@ using SkiaSharp;
 
 namespace LightSourceMonitor.ViewModels;
 
-public partial class TrendViewModel : ObservableObject
+public partial class TrendViewModel : ObservableObject, IDisposable
 {
     private static readonly SKColor[] ChannelColors =
     {
@@ -46,6 +47,10 @@ public partial class TrendViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<TrendChartGroupViewModel> _wbaTrendGroups = new();
     /// <summary>0=温度四路, 1=电压四路, 2=大气压</summary>
     [ObservableProperty] private int _wbaTrendMetricIndex;
+
+    /// <summary>单通道过滤（拓扑 chip 双击 fly-to）；null = 全部通道。</summary>
+    [ObservableProperty] private int? _channelFilterId;
+    [ObservableProperty] private string? _channelFilterName;
 
     public List<TimeRangeOption> TimeRangeOptions { get; } = new()
     {
@@ -78,6 +83,32 @@ public partial class TrendViewModel : ObservableObject
         SelectedTimeRangeOption = TimeRangeOptions[0];
         InitializePdAxes();
         LoadDataAsync().SafeFireAndForget("TrendViewModel.InitialLoad");
+
+        // 拓扑 chip 双击 → 单通道过滤（fly-to 落点）
+        WeakReferenceMessenger.Default.Register(this, (TrendViewModel r, FocusTrendChannelMessage m) =>
+            Helpers.AsyncHelper.SafeDispatcherInvoke(() => r.ApplyChannelFilter(m.ChannelId)));
+    }
+
+    /// <summary>应用单通道过滤并切到 PD 页签。</summary>
+    private void ApplyChannelFilter(int channelId)
+    {
+        SelectedTrendSubTabIndex = 0;
+        var channel = _channelCatalog.GetById(channelId);
+        if (channel is null)
+            return;
+
+        ChannelFilterId = channelId;
+        ChannelFilterName = $"{channel.DeviceSN} {channel.ChannelName}";
+        LoadDataAsync().SafeFireAndForget("TrendVM.ChannelFilter");
+    }
+
+    /// <summary>清除单通道过滤（过滤提示条按钮）。</summary>
+    [RelayCommand]
+    private void ClearChannelFilter()
+    {
+        ChannelFilterId = null;
+        ChannelFilterName = null;
+        LoadDataAsync().SafeFireAndForget("TrendVM.ClearChannelFilter");
     }
 
     private void InitializePdAxes()
@@ -186,6 +217,8 @@ public partial class TrendViewModel : ObservableObject
 
         var (from, to) = GetTimeRange();
         var channels = _channelCatalog.GetEnabledChannels();
+        if (ChannelFilterId is { } filterId)
+            channels = channels.Where(c => c.Id == filterId).ToList();
 
         var newSeries = new ObservableCollection<ISeries>();
         var colorIdx = 0;
@@ -691,4 +724,7 @@ public partial class TrendViewModel : ObservableObject
     }
 
     public static SKColor GetChannelColor(int index) => ChannelColors[index % ChannelColors.Length];
+
+    public void Dispose() =>
+        WeakReferenceMessenger.Default.Unregister<FocusTrendChannelMessage>(this);
 }

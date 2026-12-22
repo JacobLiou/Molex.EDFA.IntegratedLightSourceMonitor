@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using CommunityToolkit.Mvvm.Messaging;
 using LightSourceMonitor.Data;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
@@ -16,6 +17,8 @@ namespace LightSourceMonitor.ViewModels;
 public partial class AlarmRecordViewModel : ObservableObject
 {
     public long Id { get; set; }
+    /// <summary>通道 ID（拓扑定位 fly-to 用；WM 波长服务为负数编码）。</summary>
+    public int ChannelId { get; set; }
     [ObservableProperty] private DateTime _occurredAt;
     [ObservableProperty] private string _level = "";
     [ObservableProperty] private string _levelColor = "#FF1744";
@@ -157,6 +160,7 @@ public partial class AlarmViewModel : ObservableObject, IDisposable
         return new AlarmRecordViewModel
         {
             Id = a.Id,
+            ChannelId = a.ChannelId,
             OccurredAt = a.OccurredAt,
             Level = AlarmText.Level(a.Level),
             LevelColor = a.Level == AlarmLevel.Critical ? "#FF1744" : "#FFAB00",
@@ -168,6 +172,10 @@ public partial class AlarmViewModel : ObservableObject, IDisposable
         };
     }
 
+    /// <summary>定位到拓扑：广播 fly-to 消息（MainViewModel 切页 + TopologyViewModel 高亮通道）。</summary>
+    [RelayCommand]
+    private void LocateOnTopology(AlarmRecordViewModel record) =>
+        WeakReferenceMessenger.Default.Send(new FocusTopologyChannelMessage(record.ChannelId));
     [RelayCommand]
     private void ToggleMute()
     {
