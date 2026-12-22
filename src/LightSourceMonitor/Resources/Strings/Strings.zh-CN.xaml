@@ -16,7 +16,11 @@
     <sys:String x:Key="App.UptimeLabel">运行: </sys:String>
     <sys:String x:Key="App.LastAcqLabel">最后采集: </sys:String>
     <sys:String x:Key="App.StatusNormal">正常</sys:String>
+    <sys:String x:Key="App.StatusWarning">警告</sys:String>
     <sys:String x:Key="App.StatusAlarm">告警</sys:String>
+    <sys:String x:Key="App.StatusTooltip">严重告警 {0} · 警告 {1} · 接近阈值 {2}</sys:String>
+    <sys:String x:Key="App.TooltipNormal">全部通道正常</sys:String>
+    <sys:String x:Key="App.TooltipOffline">PD 设备连接中断（数据不可得）</sys:String>
     <sys:String x:Key="App.ExitConfirmTitle">确认退出</sys:String>
     <sys:String x:Key="App.ExitConfirmText">确定要退出集成光源监控系统吗？&#10;退出后将停止数据采集和告警监测。</sys:String>
     <sys:String x:Key="App.StartupFailedTitle">启动错误</sys:String>

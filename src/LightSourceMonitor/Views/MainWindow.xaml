@@ -69,32 +69,69 @@
                     <TextBlock Text="{Binding LastAcquisitionTime}" Foreground="#E8E8F0" FontFamily="Consolas"
                                VerticalAlignment="Center" Margin="0,0,20,0"/>
 
-                    <Ellipse Width="10" Height="10" Margin="0,0,6,0" VerticalAlignment="Center">
-                        <Ellipse.Style>
-                            <Style TargetType="Ellipse">
-                                <Setter Property="Fill" Value="{Binding GlobalStatusColor}"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding GlobalStatus}" Value="{x:Static vm:GlobalStatusKind.Normal}">
-                                        <Setter Property="Fill" Value="#00E676"/>
-                                        <DataTrigger.EnterActions>
-                                            <BeginStoryboard>
-                                                <Storyboard RepeatBehavior="Forever">
-                                                    <DoubleAnimation Storyboard.TargetProperty="Opacity"
-                                                                     From="0.6" To="1.0" Duration="0:0:1"
-                                                                     AutoReverse="True"/>
-                                                </Storyboard>
-                                            </BeginStoryboard>
-                                        </DataTrigger.EnterActions>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding GlobalStatus}" Value="{x:Static vm:GlobalStatusKind.Alarm}">
-                                        <Setter Property="Fill" Value="#FF1744"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </Ellipse.Style>
-                    </Ellipse>
-                    <TextBlock Text="{Binding GlobalStatusText}" Foreground="#E8E8F0" VerticalAlignment="Center"
-                               FontWeight="SemiBold"/>
+                    <!-- 全局塔灯：绿=正常（呼吸）黄=该关注（常亮）红=该行动/失明（闪烁），悬停看明细 -->
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                                ToolTip="{Binding GlobalStatusTooltip}">
+                        <Ellipse Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <Ellipse.Style>
+                                <Style TargetType="Ellipse">
+                                    <Setter Property="Fill" Value="#616161"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GlobalStatus}" Value="{x:Static vm:GlobalStatusKind.Normal}">
+                                            <Setter Property="Fill" Value="#00E676"/>
+                                            <Setter Property="Effect">
+                                                <Setter.Value>
+                                                    <DropShadowEffect ShadowDepth="0" BlurRadius="14" Color="#00E676" Opacity="0.8"/>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard x:Name="NormalPulse">
+                                                    <Storyboard RepeatBehavior="Forever">
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                         From="0.6" To="1.0" Duration="0:0:1"
+                                                                         AutoReverse="True"/>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <StopStoryboard BeginStoryboardName="NormalPulse"/>
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding GlobalStatus}" Value="{x:Static vm:GlobalStatusKind.Warning}">
+                                            <Setter Property="Fill" Value="#FFAB00"/>
+                                            <Setter Property="Effect">
+                                                <Setter.Value>
+                                                    <DropShadowEffect ShadowDepth="0" BlurRadius="14" Color="#FFAB00" Opacity="0.8"/>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding GlobalStatus}" Value="{x:Static vm:GlobalStatusKind.Alarm}">
+                                            <Setter Property="Fill" Value="#FF1744"/>
+                                            <Setter Property="Effect">
+                                                <Setter.Value>
+                                                    <DropShadowEffect ShadowDepth="0" BlurRadius="18" Color="#FF1744" Opacity="0.9"/>
+                                                </Setter.Value>
+                                            </Setter>
+                                            <DataTrigger.EnterActions>
+                                                <BeginStoryboard x:Name="AlarmFlash">
+                                                    <Storyboard RepeatBehavior="Forever">
+                                                        <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                                         From="0.3" To="1.0" Duration="0:0:0.5"
+                                                                         AutoReverse="True"/>
+                                                    </Storyboard>
+                                                </BeginStoryboard>
+                                            </DataTrigger.EnterActions>
+                                            <DataTrigger.ExitActions>
+                                                <StopStoryboard BeginStoryboardName="AlarmFlash"/>
+                                            </DataTrigger.ExitActions>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Ellipse.Style>
+                        </Ellipse>
+                        <TextBlock Text="{Binding GlobalStatusText}" Foreground="#E8E8F0" VerticalAlignment="Center"
+                                   FontWeight="SemiBold"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>

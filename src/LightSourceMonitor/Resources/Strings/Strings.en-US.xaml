@@ -12,7 +12,11 @@
     <sys:String x:Key="App.UptimeLabel">Uptime: </sys:String>
     <sys:String x:Key="App.LastAcqLabel">Last acquisition: </sys:String>
     <sys:String x:Key="App.StatusNormal">Normal</sys:String>
+    <sys:String x:Key="App.StatusWarning">Warning</sys:String>
     <sys:String x:Key="App.StatusAlarm">Alarm</sys:String>
+    <sys:String x:Key="App.StatusTooltip">Critical {0} · Warning {1} · Approaching {2}</sys:String>
+    <sys:String x:Key="App.TooltipNormal">All channels normal</sys:String>
+    <sys:String x:Key="App.TooltipOffline">PD device connection lost (no data)</sys:String>
     <sys:String x:Key="App.ExitConfirmTitle">Confirm Exit</sys:String>
     <sys:String x:Key="App.ExitConfirmText">Exit the light source monitor?&#10;Data acquisition and alarm monitoring will stop.</sys:String>
     <sys:String x:Key="App.StartupFailedTitle">Startup Error</sys:String>

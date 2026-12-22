@@ -24,6 +24,7 @@
 | 数据保留 | PD/WM/WBA 测量 30 天 + 告警 90 天批量清理（WAL 增量 vacuum，三表统一按 `ITimestampedMeasurement`） | `DataRetentionService` + `DataRetentionServiceTests` |
 | 运行守护 | 单实例保护（Mutex，GUI/CLI 全模式互斥，重复启动激活已有窗口）、开机自启（设置页开关，HKCU Run 键）、看门狗守护进程（崩溃自动重启 + 心跳挂起检测 + 重启风暴抑制） | `App.xaml.cs`、`Services/Runtime/`、`LightSourceMonitor.Watchdog`，见 [TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md) |
 | 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
+| 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
 
 ### 🟡 代码就绪、未真机验证（**当前核心阻塞**）
@@ -99,6 +100,8 @@
 
 > 2026-12-14 起（[演进日志 #9](tasks/演进日志.md)）：功能开发收敛，以下候选项仅在 §2-D 反馈证实需求后启动。
 > 无人值守 + 关心告警的前提下，若反馈指向告警链路，建议启动顺序：**每日健康日报 → 采集心跳自告警 → 告警去抖 + 恢复通知 → 抖动统计告警 → Webhook**。
+>
+> **边缘 / 平台分工（2026-12-22，[演进日志 #15](tasks/演进日志.md) → [Intension §6](docs/intention/Intension.md)）**：本工具是近场传感与告警节点，大型数据分析归 TMS——下列候选项中"跨机柜 / 长期聚合 / 良率关联 / 预测 ML / 管理大盘"等已标注 **→ TMS 侧**，不在本工具实现；依赖 5s 原始流的抖动判定（b 组）因数据物理约束必须留在本机。
 
 ### a. 告警链路强化（无人值守视角的第一优先候选）
 
@@ -112,6 +115,7 @@
 - [ ] Windows Toast + 托盘图标状态（最小化后台运行）
 
 ### b. 抖动监控深化（核心作用，见 [Intension §2.5](docs/intention/Intension.md)；反馈指向"形态可见"或"隐性劣化"时启动）
+> 本组**必须留在本工具**：依赖 5s 原始采样流，TMS 只拿稀疏化数据（物理约束，见 Intension §6 分工原则）——跨机柜层面的抖动对比 / 良率关联则 → TMS 侧。
 
 - [ ] 通道稳定性一等指标：采集层内存滑动窗口计算 std / 峰峰值 / 漂移速率（nm/h、dBm/h），**先于降采样落库**，总览页与趋势页展示
 - [ ] 稳定性告警：Spec 全合规但噪声底较基线升高 N 倍 → Warning（"还没坏，但在变坏"）
@@ -124,15 +128,15 @@
 
 - [x] TMS 上传接线 → 2026-12-17 移入主线 [§2-E](#e-tms-对接接口已近mock-先行)（IT 接口临近，mock 先行；原"暂缓：IT 无资源"理由失效，演进日志 #10 前提已变）
 - [ ] SQLite 每日备份（拷贝 + 滚动保留 N 份）
-- [ ] 30 天后聚合为小时均值长期保留（趋势可回溯数年，DB 不膨胀）
-- [ ] 每日 CSV 自动导出到网络盘（Excel 友好）
+- [ ] 30 天后聚合为小时均值长期保留（趋势可回溯数年，DB 不膨胀）**→ TMS 侧**（平台做长期聚合，本工具 30 天保留即出库）
+- [ ] 每日 CSV 自动导出到网络盘（Excel 友好）——若消费方是 TMS/工厂大盘则一并 → TMS 侧，待反馈定
 - [x] 告警邮件附纯文本趋势摘要：从 DB 查该通道近 1h min/max/均值 + 漂移方向（公司邮件 API 仅支持文本；已实现并实测发送成功，含 `TrendSummary_WithData_AppendedToBody` 单测；同时移除了 `trendScreenshot` 死参数）
 
 ### d. 观测与体验（演示 / 巡检价值为主——无人值守下不排期）
 
 - [ ] 总览通道卡片 Sparkline（最近 1h 迷你趋势）—— **2026-12-14 评估：无人值守部署下无日常受众（真正被消费的是告警，不是屏幕），仅演示/巡检瞬间可见，不排期**；若未来做，数据源须为采集层内存窗口而非 DB（落库点距 100s 会抹掉快抖动，违反 [Intension §2.5-d](docs/intention/Intension.md) 铁律）
 - [ ] 机柜数字孪生示意图（通道贴图定位故障）
-- [ ] kiosk 大屏模式 / 局域网只读 Web 页（手机查看）
+- [ ] kiosk 大屏模式 / 局域网只读 Web 页（手机查看）——管理大盘归 **→ TMS 侧**；近场巡检页面是否需要待反馈
 - [ ] 通道健康评分（0–100）
 
 ### e. 工程化
@@ -161,3 +165,5 @@
 | 2026-12-17 | TMS 从候选池移入主线 §2-E（IT REST 接口临近）：登记 mock 准备清单——双模式 TmsService（Simulated/Rest）、接线上传循环（UploadIntervalSec 生效）、payload adapter 隔离、设置页同步状态、WM/WBA 同步游标设计（两表无 IsSyncedToTms 字段）、IT 问题清单（含幂等/去重语义与数据范围） |
 | 2026-12-17 | TMS 简单版 Mock 实现完成（§2-E 前六项）：三流分型契约（pd/wm/wba 端点 + X-API-Key + 2xx 成功）+ Id 游标（at-least-once，重启不重传）+ Simulated/Rest 双模式 + BackgroundService 接线（UploadIntervalSec 生效）+ 设置页同步状态；契约自设计见技术方案 §TMS；端到端冒烟：Simulated 一轮 PD=500/WM=392/WBA=500 零出网；217 项全绿 |
 | 2026-12-22 | 多语言支持（中/英）完成：WPF 资源字典 + DynamicResource 运行时即时切换（设置页下拉，写 `config/UiConfig.json`，默认跟随 OS）；范围含 GUI / 告警邮件 / `--diag`/`--scan` CLI / 配置校验文本；逻辑耦合字符串枚举化（全局状态 / 时间范围 / 等级筛选 / WM 分组键）；HC MessageBox → 应用自有 AppDialog（HC 内置文案不可控）；键审计 + 双语 `--diag` 实测 + GUI 冒烟通过，217 项全绿，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
+| 2026-12-22 | 主窗口全局状态塔灯完成（死灯→物理塔灯）：AlarmService 新增活跃区带追踪（每周期评估刷新通道 正常/接近/超限，恢复即回绿，陈旧 15min 防呆）聚合 GlobalAlarmSnapshot；绿呼吸/黄常亮（接近区 0.8×或 Warning 级）/红闪烁（Critical 级或 PD 离线）+ 悬停明细 tooltip；区带阈值与总览卡片一致；新增 AlarmServiceGlobalStatusTests 8 项，225 项全绿，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
+| 2026-12-22 | 边缘/平台分工边界确立（演进日志 #15 → [Intension §6](docs/intention/Intension.md)）：本工具 = 近场传感采集 + 边缘抖动检测 + 告警铃，不做大型数据分析——长期聚合/跨机柜对比/良率关联/预测 ML/管理大盘归 TMS；依赖 5s 原始流的抖动判定因数据物理约束必须留在本机（TMS 只拿稀疏化数据）；候选池 §4 相应标注 → TMS 侧 |

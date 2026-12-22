@@ -19,7 +19,33 @@ public class AlarmService : IAlarmService
     private readonly ConcurrentDictionary<string, DateTime> _lastEmailSentUtc = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _emailSendGate = new(1, 1);
 
+    // ── 全局塔灯状态（活跃区间追踪）──────────────────────────────
+    // 告警事件是"越限瞬间"的一次性记录；塔灯需要的是"当前还在不在限外"的持续状态。
+    // 每次评估（每周期每通道）实时刷新区带（正常/接近/超限），停止评估的通道按陈旧忽略。
+    private enum LiveZone
+    {
+        Normal,
+        Approach,
+        Violation
+    }
+
+    private sealed record ChannelLiveState(LiveZone Zone, AlarmLevel Level, DateTime UpdatedAt);
+
+    /// <summary>超此时长未再评估的通道状态视为陈旧（设备/服务静默），不计入塔灯。</summary>
+    private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(15);
+
+    private readonly ConcurrentDictionary<int, ChannelLiveState> _pdLiveStates = new();
+    private readonly ConcurrentDictionary<int, ChannelLiveState> _wmLiveStates = new();
+    private readonly object _statusLock = new();
+    private GlobalAlarmSnapshot _currentStatus = new(GlobalAlarmLevel.Normal, 0, 0, 0);
+
     public event Action<AlarmEvent>? AlarmRaised;
+    public event Action<GlobalAlarmSnapshot>? GlobalStatusChanged;
+
+    public GlobalAlarmSnapshot CurrentStatus
+    {
+        get { lock (_statusLock) return _currentStatus; }
+    }
 
     public AlarmService(
         IServiceProvider services,
@@ -39,6 +65,8 @@ public class AlarmService : IAlarmService
         var wlDelta = channel.SpecWavelength > 0
             ? Math.Abs(record.Wavelength - channel.SpecWavelength)
             : 0;
+
+        UpdatePdLiveState(channel.Id, powerDelta, channel.AlarmDelta, wlDelta);
 
         AlarmEvent? alarm = null;
 
@@ -111,6 +139,7 @@ public class AlarmService : IAlarmService
             return;
 
         var wlDelta = Math.Abs(measuredWavelengthNm - spec.SpecWavelengthNm);
+        UpdateWmLiveState(wmChannelIndex, wlDelta, alarmDeltaNm);
         if (wlDelta <= alarmDeltaNm)
             return;
 
@@ -148,6 +177,83 @@ public class AlarmService : IAlarmService
             ? Services.Localization.L10n.GetFormat("Common.ChannelIndex", wmChannelIndex)
             : spec.ChannelName.Trim();
         _ = TrySendEmailAsync(alarm, deviceSn, channelLabel, null, null);
+    }
+
+    // ── 全局塔灯状态计算 ─────────────────────────────────────────
+    // 区带判定与总览页通道卡片颜色语义一致：>1.0×阈值=超限（红），>0.8×=接近（黄），其余=正常。
+
+    private static void Classify(double delta, double threshold, ref LiveZone zone, ref AlarmLevel level)
+    {
+        if (threshold <= 0)
+            return;
+        if (delta > threshold)
+        {
+            if (zone != LiveZone.Violation || level == AlarmLevel.Warning)
+                level = delta > threshold * 1.5 ? AlarmLevel.Critical : AlarmLevel.Warning;
+            zone = LiveZone.Violation;
+        }
+        else if (delta > threshold * 0.8 && zone != LiveZone.Violation)
+        {
+            zone = LiveZone.Approach;
+        }
+    }
+
+    private void UpdatePdLiveState(int channelId, double powerDelta, double alarmDelta, double wlDelta)
+    {
+        var zone = LiveZone.Normal;
+        var level = AlarmLevel.Warning;
+        Classify(powerDelta, alarmDelta, ref zone, ref level);
+        Classify(wlDelta, 0.05, ref zone, ref level);
+        _pdLiveStates[channelId] = new ChannelLiveState(zone, level, DateTime.Now);
+        RefreshGlobalStatus();
+    }
+
+    private void UpdateWmLiveState(int wmChannelIndex, double wlDelta, double alarmDeltaNm)
+    {
+        var zone = LiveZone.Normal;
+        var level = AlarmLevel.Warning;
+        Classify(wlDelta, alarmDeltaNm, ref zone, ref level);
+        _wmLiveStates[wmChannelIndex] = new ChannelLiveState(zone, level, DateTime.Now);
+        RefreshGlobalStatus();
+    }
+
+    private void RefreshGlobalStatus()
+    {
+        GlobalAlarmSnapshot snapshot;
+        GlobalAlarmSnapshot? previous;
+
+        lock (_statusLock)
+        {
+            var cutoff = DateTime.Now - StaleAfter;
+            var critical = 0;
+            var warning = 0;
+            var approach = 0;
+
+            foreach (var state in _pdLiveStates.Values.Concat(_wmLiveStates.Values))
+            {
+                if (state.UpdatedAt < cutoff)
+                    continue;
+                if (state.Zone == LiveZone.Violation)
+                {
+                    if (state.Level == AlarmLevel.Critical) critical++;
+                    else warning++;
+                }
+                else if (state.Zone == LiveZone.Approach)
+                {
+                    approach++;
+                }
+            }
+
+            var level = critical > 0
+                ? GlobalAlarmLevel.Alarm
+                : (warning + approach > 0 ? GlobalAlarmLevel.Warning : GlobalAlarmLevel.Normal);
+            snapshot = new GlobalAlarmSnapshot(level, critical, warning, approach);
+            previous = _currentStatus;
+            _currentStatus = snapshot;
+        }
+
+        if (previous != snapshot)
+            GlobalStatusChanged.SafeInvoke(snapshot, nameof(GlobalStatusChanged));
     }
 
     private static string EmailThrottleKey(string? deviceSn, string? channelName, int channelId, AlarmType type)

@@ -1,16 +1,19 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using LightSourceMonitor.Models;
+using LightSourceMonitor.Services.Acquisition;
+using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Localization;
 using Microsoft.Extensions.Options;
 using Serilog;
 
 namespace LightSourceMonitor.ViewModels;
 
-/// <summary>主窗口全局状态（枚举而非本地化文本，XAML 触发器据此判定颜色）。</summary>
+/// <summary>主窗口全局塔灯状态（枚举而非本地化文本，XAML 触发器据此判定颜色与动画）。</summary>
 public enum GlobalStatusKind
 {
     Normal,
+    Warning,
     Alarm
 }
 
@@ -18,28 +21,44 @@ public partial class MainViewModel : ObservableObject
 {
     private readonly IServiceProvider _services;
     private readonly ILocalizationService _localization;
+    private readonly IAlarmService _alarmService;
     private readonly DispatcherTimer _uptimeTimer;
     private DateTime _startTime;
     private readonly Dictionary<int, object?> _pageCache = new();
+
+    private GlobalAlarmSnapshot? _lastAlarmSnapshot;
+    private volatile bool _pdDisconnected;
 
     [ObservableProperty] private object? _currentPage;
     [ObservableProperty] private int _selectedNavIndex;
     [ObservableProperty] private string _uptimeText = "00:00:00";
     [ObservableProperty] private GlobalStatusKind _globalStatus = GlobalStatusKind.Normal;
     [ObservableProperty] private string _globalStatusText = "";
-    [ObservableProperty] private string _globalStatusColor = "#00E676";
+    [ObservableProperty] private string _globalStatusTooltip = "";
     [ObservableProperty] private string _lastAcquisitionTime = "--";
     [ObservableProperty] private bool _isSimulationMode;
 
-    public MainViewModel(IServiceProvider services, IOptions<DriverSettings> driverOptions, ILocalizationService localization)
+    public MainViewModel(
+        IServiceProvider services,
+        IOptions<DriverSettings> driverOptions,
+        ILocalizationService localization,
+        IAlarmService alarmService,
+        IAcquisitionService acquisitionService)
     {
         _services = services;
         _localization = localization;
+        _alarmService = alarmService;
         _startTime = DateTime.Now;
         IsSimulationMode = string.Equals(driverOptions.Value.Mode, "Simulated", StringComparison.OrdinalIgnoreCase);
 
         GlobalStatusText = localization.GetString("App.StatusNormal");
+        GlobalStatusTooltip = localization.GetString("App.TooltipNormal");
         localization.LanguageChanged += OnLanguageChanged;
+
+        // 塔灯数据源（均为单例服务，与页面生命周期无关）：
+        // 告警活跃区间（每周期评估刷新）+ PD 设备连接（失明=红灯）。
+        alarmService.GlobalStatusChanged += OnGlobalAlarmStatusChanged;
+        acquisitionService.PdConnectionChanged += OnPdConnectionChanged;
 
         _uptimeTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _uptimeTimer.Tick += (_, _) =>
@@ -82,13 +101,71 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    public void UpdateGlobalStatus(GlobalStatusKind status, string color)
+    // ── 全局塔灯 ─────────────────────────────────────────────────
+
+    /// <summary>告警快照刷新（评估线程触发，marshal 到 UI 线程）。</summary>
+    private void OnGlobalAlarmStatusChanged(GlobalAlarmSnapshot snapshot)
     {
-        GlobalStatus = status;
-        GlobalStatusColor = color;
-        GlobalStatusText = _localization.GetString(
-            status == GlobalStatusKind.Alarm ? "App.StatusAlarm" : "App.StatusNormal");
+        Helpers.AsyncHelper.SafeDispatcherInvoke(() =>
+        {
+            _lastAlarmSnapshot = snapshot;
+            RecomputeGlobalStatus();
+        });
     }
+
+    /// <summary>PD 设备连接变化（失明 → 红灯，塔灯语义：数据不可得本身就是故障）。</summary>
+    private void OnPdConnectionChanged(bool connected)
+    {
+        Helpers.AsyncHelper.SafeDispatcherInvoke(() =>
+        {
+            _pdDisconnected = !connected;
+            RecomputeGlobalStatus();
+        });
+    }
+
+    private void RecomputeGlobalStatus()
+    {
+        var kind = _pdDisconnected
+            ? GlobalStatusKind.Alarm
+            : _lastAlarmSnapshot?.Level switch
+            {
+                GlobalAlarmLevel.Alarm => GlobalStatusKind.Alarm,
+                GlobalAlarmLevel.Warning => GlobalStatusKind.Warning,
+                _ => GlobalStatusKind.Normal
+            };
+        UpdateGlobalStatus(kind);
+    }
+
+    private static string StatusTextKey(GlobalStatusKind kind) => kind switch
+    {
+        GlobalStatusKind.Alarm => "App.StatusAlarm",
+        GlobalStatusKind.Warning => "App.StatusWarning",
+        _ => "App.StatusNormal"
+    };
+
+    /// <summary>设置塔灯状态：文本/tooltip 按当前语言即时取词，颜色随枚举由 XAML 触发器驱动。</summary>
+    public void UpdateGlobalStatus(GlobalStatusKind kind)
+    {
+        GlobalStatus = kind;
+        GlobalStatusText = _localization.GetString(StatusTextKey(kind));
+        GlobalStatusTooltip = BuildStatusTooltip();
+    }
+
+    private string BuildStatusTooltip()
+    {
+        if (_pdDisconnected)
+            return _localization.GetString("App.TooltipOffline");
+
+        var snapshot = _lastAlarmSnapshot;
+        if (snapshot == null
+            || (snapshot.CriticalChannels == 0 && snapshot.WarningChannels == 0 && snapshot.ApproachChannels == 0))
+            return _localization.GetString("App.TooltipNormal");
+
+        return _localization.GetFormat("App.StatusTooltip",
+            snapshot.CriticalChannels, snapshot.WarningChannels, snapshot.ApproachChannels);
+    }
+
+    // ── 采集心跳 / 导航 ───────────────────────────────────────────
 
     public void UpdateLastAcquisitionTime()
     {
@@ -107,8 +184,8 @@ public partial class MainViewModel : ObservableObject
     /// </summary>
     private void OnLanguageChanged(object? sender, EventArgs e)
     {
-        GlobalStatusText = _localization.GetString(
-            GlobalStatus == GlobalStatusKind.Alarm ? "App.StatusAlarm" : "App.StatusNormal");
+        GlobalStatusText = _localization.GetString(StatusTextKey(GlobalStatus));
+        GlobalStatusTooltip = BuildStatusTooltip();
 
         foreach (var page in _pageCache.Values)
         {
