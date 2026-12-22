@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LightSourceMonitor.Models;
 using Microsoft.Extensions.Logging;
 
@@ -11,6 +12,13 @@ public interface IWbaDeviceManager : IDisposable
     bool TryReadTelemetry(string deviceSn, out WbaTelemetrySnapshot? telemetry);
     bool TryReconnect(string deviceSn);
     void CloseAll();
+
+    /// <summary>
+    /// 并行读取全部设备遥测（每设备独立串口/驱动实例，天然无共享冲突）。
+    /// 返回：设备 SN → 遥测快照；读失败/Open 失败的设备值为 null 且被置离线（下轮自动重开）。
+    /// 单台失败或超时不影响其他设备；墙钟时间由最慢一台决定，而非台数总和（规模适配，TASK-005）。
+    /// </summary>
+    IReadOnlyDictionary<string, WbaTelemetrySnapshot?> ReadAllTelemetry();
 }
 
 /// <summary>
@@ -93,6 +101,55 @@ public class WbaDeviceManager : IWbaDeviceManager
             return true;
 
         return TryOpenAndInit(ctx);
+    }
+
+    /// <summary>
+    /// 并行读取全部设备遥测。每设备独立串口 + 独立驱动实例（缺口 A 修复时确立的架构），
+    /// 并行无共享冲突；单台失败隔离在各自的 try/catch 中。
+    /// IO 绑定性质（每台 9 指令 × 200ms 串口等待），线程在等待期休眠，并行度设为设备数（上限 64）。
+    /// </summary>
+    public IReadOnlyDictionary<string, WbaTelemetrySnapshot?> ReadAllTelemetry()
+    {
+        var results = new ConcurrentDictionary<string, WbaTelemetrySnapshot?>(StringComparer.OrdinalIgnoreCase);
+        if (_devices.Count == 0)
+            return results;
+
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+
+        Parallel.ForEach(
+            _devices.Values,
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Min(_devices.Count, 64) },
+            ctx =>
+            {
+                try
+                {
+                    if (!ctx.Connected && !TryOpenAndInit(ctx))
+                    {
+                        results[ctx.Settings.DeviceSN] = null;
+                        return;
+                    }
+
+                    var snapshot = ctx.Driver.ReadTelemetry(ctx.Settings.DeviceSN);
+                    if (snapshot == null)
+                        ctx.Connected = false; // 读失败置离线：下周期自动重开串口（对齐 PdDriverManager 语义）
+
+                    results[ctx.Settings.DeviceSN] = snapshot;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "WBA parallel read failed for {DeviceSN} on {ComPort}",
+                        ctx.Settings.DeviceSN, ctx.Settings.ComPort);
+                    ctx.Connected = false;
+                    results[ctx.Settings.DeviceSN] = null;
+                }
+            });
+
+        sw.Stop();
+        _logger.LogInformation(
+            "WBA sweep (parallel): {Total} devices, {Succeeded} read OK, {ElapsedMs} ms wall time",
+            _devices.Count, results.Count(kvp => kvp.Value != null), sw.ElapsedMilliseconds);
+
+        return results;
     }
 
     public void CloseAll()

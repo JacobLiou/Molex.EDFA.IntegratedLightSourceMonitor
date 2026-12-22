@@ -87,3 +87,20 @@ class WBA:  # Bridgewater的WBA
             raise Exception
         Barometric_Pressure = 0.01 * self.toyoufuhao(int(buffer[10:14], 16), 16)
         return Barometric_Pressure
+
+    def read_ModuleInfo(self):  # 读取模块信息（2026-12-22 厂商最新给定）
+        # 组码 06（模块信息组，区别于遥测组 96/97/98）；等待 1s（长响应）
+        # 响应负载为 ASCII 文本（[10:-6]，分号分隔）：vendor; PN; SN; 固件版本; 硬件版本
+        self.dev.write(bytes.fromhex("dd 01 01 05 02 06 01 00 01 dd 02"))
+        time.sleep(1)
+        n = self.dev.inWaiting()
+        buffer = self.dev.read(n).hex().upper()
+        if buffer[8:10] != "00":
+            raise Exception
+        total = self.to_ascii(buffer[10:-6]).split(";")
+        vendor = total[0]
+        pn = total[1]
+        sn = total[2]
+        fw_ver = total[3]
+        hw_ver = total[4]
+        return vendor, pn, sn, fw_ver, hw_ver

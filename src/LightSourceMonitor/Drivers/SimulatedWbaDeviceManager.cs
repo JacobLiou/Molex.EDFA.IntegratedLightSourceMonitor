@@ -54,6 +54,15 @@ public class SimulatedWbaDeviceManager : IWbaDeviceManager
 
     public bool TryReconnect(string deviceSn) => _devices.ContainsKey(deviceSn);
 
+    /// <summary>模拟版批量读取：串行即可（无真实串口等待，并行无收益；Random 亦非线程安全）。</summary>
+    public IReadOnlyDictionary<string, WbaTelemetrySnapshot?> ReadAllTelemetry()
+    {
+        var results = new Dictionary<string, WbaTelemetrySnapshot?>(StringComparer.OrdinalIgnoreCase);
+        foreach (var sn in _devices.Keys)
+            results[sn] = TryReadTelemetry(sn, out var snapshot) ? snapshot : null;
+        return results;
+    }
+
     public void CloseAll() { }
 
     public void Dispose() { GC.SuppressFinalize(this); }

@@ -117,4 +117,84 @@ public class WbaDeviceManagerTests
         Assert.Empty(manager.ConnectionStates);
         Assert.False(manager.TryReadTelemetry("WBA-A", out _));
     }
+
+    // ── 并行批量读取（ReadAllTelemetry，规模适配：独立串口天然可并行）──────────
+
+    [Fact]
+    public void ReadAllTelemetry_MultipleDevices_AllReturnedWithOwnData()
+    {
+        var driverA = new FakeWbaDriver { TelemetryTag = 111 };
+        var driverB = new FakeWbaDriver { TelemetryTag = 222 };
+        var driverC = new FakeWbaDriver { TelemetryTag = 333 };
+        var queue = new Queue<FakeWbaDriver>([driverA, driverB, driverC]);
+        using var manager = new WbaDeviceManager(() => queue.Dequeue(), NullLogger<WbaDeviceManager>.Instance);
+
+        manager.ConfigureDevices([Settings("WBA-A", "COM3"), Settings("WBA-B", "COM4"), Settings("WBA-C", "COM5")]);
+
+        var results = manager.ReadAllTelemetry();
+
+        Assert.Equal(3, results.Count);
+        Assert.Equal(111, results["WBA-A"]!.AtmospherePressure);
+        Assert.Equal(222, results["WBA-B"]!.AtmospherePressure);
+        Assert.Equal(333, results["WBA-C"]!.AtmospherePressure);
+
+        // 并行多轮：每台永远读自己的驱动（无互串），已连接不重复 Open
+        var again = manager.ReadAllTelemetry();
+        Assert.Equal(111, again["WBA-A"]!.AtmospherePressure);
+        Assert.Equal(222, again["WBA-B"]!.AtmospherePressure);
+        Assert.All(new[] { driverA, driverB, driverC }, d => Assert.Equal(1, d.OpenCallCount));
+    }
+
+    [Fact]
+    public void ReadAllTelemetry_SingleDeviceFails_OthersStillRead()
+    {
+        var driverOk1 = new FakeWbaDriver { TelemetryTag = 111 };
+        var driverFails = new FakeWbaDriver { ReadFails = true };
+        var driverOk2 = new FakeWbaDriver { TelemetryTag = 333 };
+        var queue = new Queue<FakeWbaDriver>([driverOk1, driverFails, driverOk2]);
+        using var manager = new WbaDeviceManager(() => queue.Dequeue(), NullLogger<WbaDeviceManager>.Instance);
+
+        manager.ConfigureDevices([Settings("WBA-A", "COM3"), Settings("WBA-B", "COM4"), Settings("WBA-C", "COM5")]);
+
+        var results = manager.ReadAllTelemetry();
+
+        // 单台失败不影响其他台，失败台值为 null 且置离线
+        Assert.Null(results["WBA-B"]);
+        Assert.Equal(111, results["WBA-A"]!.AtmospherePressure);
+        Assert.Equal(333, results["WBA-C"]!.AtmospherePressure);
+        Assert.False(manager.ConnectionStates["WBA-B"]);
+
+        // 下一轮：失败台恢复读数并自动重开串口，正常台不受影响
+        driverFails.ReadFails = false;
+        var again = manager.ReadAllTelemetry();
+        Assert.NotNull(again["WBA-B"]);
+        Assert.Equal(2, driverFails.OpenCallCount); // 置离线后重开
+        Assert.Equal(1, driverOk1.OpenCallCount);   // 正常台不重复 Open
+    }
+
+    [Fact]
+    public void ReadAllTelemetry_OpenFailure_IsolatedAsNull()
+    {
+        var driverOk = new FakeWbaDriver { TelemetryTag = 111 };
+        var driverNoPort = new FakeWbaDriver { OpenResult = false };
+        var queue = new Queue<FakeWbaDriver>([driverOk, driverNoPort]);
+        using var manager = new WbaDeviceManager(() => queue.Dequeue(), NullLogger<WbaDeviceManager>.Instance);
+
+        manager.ConfigureDevices([Settings("WBA-A", "COM3"), Settings("WBA-B", "COM40")]);
+
+        var results = manager.ReadAllTelemetry();
+
+        Assert.Equal(111, results["WBA-A"]!.AtmospherePressure);
+        Assert.Null(results["WBA-B"]);
+        Assert.False(manager.ConnectionStates["WBA-B"]);
+    }
+
+    [Fact]
+    public void ReadAllTelemetry_NoDevices_EmptyResult()
+    {
+        using var manager = new WbaDeviceManager(() => new FakeWbaDriver(), NullLogger<WbaDeviceManager>.Instance);
+        manager.ConfigureDevices([]);
+
+        Assert.Empty(manager.ReadAllTelemetry());
+    }
 }

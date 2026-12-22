@@ -36,7 +36,6 @@ public class AcquisitionService : IAcquisitionService
     private bool _pdConnected;
     private readonly Dictionary<string, int> _deviceReconnectCounters = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, bool> _deviceStates = new(StringComparer.OrdinalIgnoreCase);
-    private List<string> _wbaDeviceSns = new();
 
     public bool IsRunning { get; private set; }
     public bool IsPdConnected => _pdConnected;
@@ -111,7 +110,6 @@ public class AcquisitionService : IAcquisitionService
 
         var effectiveWbaDevices = _driverSettings.GetEffectiveWbaDevices();
         _wbaDeviceManager.ConfigureDevices(effectiveWbaDevices);
-        _wbaDeviceSns = effectiveWbaDevices.Select(d => d.DeviceSN).ToList();
 
         _deviceReconnectCounters.Clear();
         _deviceStates.Clear();
@@ -295,9 +293,11 @@ public class AcquisitionService : IAcquisitionService
 
                 if (doWbaSweep)
                 {
-                    foreach (var wbaSn in _wbaDeviceSns)
+                    // 并行读取全部 WBA（独立串口，单台失败隔离）——墙钟由最慢一台决定，
+                    // 串行版在 30+ 台时会把 5s PD 采样拖垮（规模适配，TASK-005）
+                    foreach (var (wbaSn, wbaTelemetry) in _wbaDeviceManager.ReadAllTelemetry())
                     {
-                        if (_wbaDeviceManager.TryReadTelemetry(wbaSn, out var wbaTelemetry) && wbaTelemetry != null)
+                        if (wbaTelemetry != null)
                             wbaBatch[wbaSn] = wbaTelemetry;
                     }
                 }

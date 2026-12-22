@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- WBA 指令验证工具（独立工程，不加入 src/LightSourceMonitor.sln）：
+       WBA 直连电脑时，配置串口号/波特率后逐条或一键验证全部 DD 帧指令。
+       协议依据 knowledge/domain/WBA指令.txt，行为对齐 src/LightSourceMonitor/Drivers/WbaDriver.cs。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>WbaCommandTester</RootNamespace>
+    <AssemblyName>WbaCommandTester</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.IO.Ports" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>

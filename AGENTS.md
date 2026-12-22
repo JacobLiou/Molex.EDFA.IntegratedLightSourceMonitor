@@ -25,6 +25,7 @@
 | 硬件协议 / 领域知识 / 监控方法论 | [knowledge/](knowledge/)（domain / references；方法论见 [监控的本质](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md)） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
+| WBA 真机指令验证工具（独立工程） | [tools/WbaCommandTester/](tools/WbaCommandTester/)（WPF，串口可配，逐条/一键验证全部 DD 帧指令，含 0x06 模块信息；不加入主 sln） |
 | 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |
 | 运行时临时上下文（不入库） | `.agent/`（见其 README） |
 
@@ -61,6 +62,12 @@ LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生�
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # -NoZip 只出目录；-CleanAll 清历史 zip
+```
+
+WBA 指令验证工具（独立工程，不进主 sln；WBA 直连电脑时用，需 .NET 8 桌面运行时）：
+
+```bash
+dotnet run --project tools/WbaCommandTester   # WPF 窗口：配置串口 → 逐条/一键验证全部 DD 帧指令（含 0x06 模块信息）
 ```
 
 - 单实例保护（Mutex）覆盖 GUI 与 CLI 全模式：主程序已在运行时 CLI 以退出码 3 退出（防 USB/串口并发访问）；运行守护（自启/看门狗）见 [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)。
