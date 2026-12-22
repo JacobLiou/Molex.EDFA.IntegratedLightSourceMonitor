@@ -118,8 +118,7 @@
         <!-- 设备节点卡（物理详情 / 光路视图 / 未放置区共用） -->
         <DataTemplate x:Key="DeviceNodeCard" DataType="{x:Type vm:TopologyNodeViewModel}">
             <Border Width="{Binding Width, Mode=OneWay}" Margin="0,0,8,8" Padding="10" CornerRadius="6"
-                    Background="#1B1B2F" BorderThickness="1"
-                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}">
+                    Background="#1B1B2F" BorderThickness="1">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="BorderBrush" Value="#334466"/>
@@ -193,8 +192,7 @@
         <!-- 分光器节点（纯拓扑实体，状态由下游通道推断；多通道同超限 → 疑似公共源橙色脉冲） -->
         <DataTemplate x:Key="SplitterNode" DataType="{x:Type vm:TopologyNodeViewModel}">
             <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}"
-                    CornerRadius="10" Background="#2A2A44" BorderThickness="2"
-                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}">
+                    CornerRadius="10" Background="#2A2A44" BorderThickness="2">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="BorderBrush" Value="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}"/>
@@ -237,8 +235,7 @@
         <!-- 工位节点（光的消费端，状态由上游通道推断） -->
         <DataTemplate x:Key="StationNode" DataType="{x:Type vm:TopologyNodeViewModel}">
             <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}"
-                    CornerRadius="6" Background="#1B1B2F" BorderThickness="2"
-                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}">
+                    CornerRadius="6" Background="#1B1B2F" BorderThickness="2">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="BorderBrush" Value="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}"/>
@@ -259,29 +256,6 @@
             </Border>
         </DataTemplate>
 
-        <!-- ══ 编辑器模板（工程态）══ -->
-        <Style x:Key="EditNodeCard" TargetType="Border">
-            <Setter Property="Background" Value="#1B1B2F"/>
-            <Setter Property="BorderBrush" Value="#334466"/>
-            <Setter Property="BorderThickness" Value="1.5"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="10"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding Kind}" Value="Rack">
-                    <Setter Property="BorderBrush" Value="#4A4A6A"/>
-                    <Setter Property="BorderThickness" Value="2"/>
-                    <Setter Property="Background" Value="#20203A"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                    <Setter Property="BorderBrush" Value="#FFFFFF"/>
-                    <Setter Property="BorderThickness" Value="2.5"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding IsLinkSource}" Value="True">
-                    <Setter Property="BorderBrush" Value="#448AFF"/>
-                    <Setter Property="BorderThickness" Value="2.5"/>
-                </DataTrigger>
-            </Style.Triggers>
-        </Style>
     </UserControl.Resources>
 
     <Grid Margin="12">
@@ -323,9 +297,9 @@
                                     Content="{DynamicResource Topology.ViewOptical}" Style="{StaticResource {x:Type RadioButton}}"/>
                     </StackPanel>
                 </Border>
-                <Button Command="{Binding EnterEditCommand}" Content="{DynamicResource Topology.EditLayout}"
-                        Margin="0,0,16,0" Padding="10,2" Cursor="Hand"
-                        Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}"/>
+                <Button Command="{Binding ReloadLayoutCommand}" Content="{DynamicResource Topology.ReloadLayout}"
+                        ToolTip="{DynamicResource Topology.ReloadLayoutHint}"
+                        Margin="0,0,16,0" Padding="10,2" Cursor="Hand"/>
                 <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
                 <TextBlock Text="{DynamicResource Topology.LegendNormal}" Foreground="#9898B0" FontSize="11" Margin="0,0,12,0"/>
                 <Ellipse Width="9" Height="9" Fill="#FFAB00" Margin="0,0,4,0"/>
@@ -406,6 +380,14 @@
                                         <Canvas/>
                                     </ItemsPanelTemplate>
                                 </ItemsControl.ItemsPanel>
+                                <!-- Canvas.Left/Top 必须设在 ItemContainer（ContentPresenter）上，
+                                     写在 DataTemplate 内部元素上会被忽略（节点全部堆叠在原点） -->
+                                <ItemsControl.ItemContainerStyle>
+                                    <Style TargetType="ContentPresenter">
+                                        <Setter Property="Canvas.Left" Value="{Binding OpticalX, Mode=OneWay}"/>
+                                        <Setter Property="Canvas.Top" Value="{Binding OpticalY, Mode=OneWay}"/>
+                                    </Style>
+                                </ItemsControl.ItemContainerStyle>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
                                         <ContentControl Content="{Binding}">
@@ -456,11 +438,16 @@
                                 <Canvas/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding X, Mode=OneWay}"/>
+                                <Setter Property="Canvas.Top" Value="{Binding Y, Mode=OneWay}"/>
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
                                 <Button Command="{Binding DataContext.SelectRackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}"
-                                        Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}"
                                         Focusable="False" Cursor="Hand">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
@@ -675,289 +662,6 @@
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
             </StackPanel>
-        </Border>
-        <!-- ══════ 场站设计器（工程态，覆盖整个页面）══════ -->
-        <Border Grid.Row="0" Grid.RowSpan="3" Background="#151525"
-                Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
-            <Grid Margin="12">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto"/>
-                    <RowDefinition Height="*"/>
-                    <RowDefinition Height="Auto"/>
-                </Grid.RowDefinitions>
-
-                <!-- 工具栏 -->
-                <DockPanel Grid.Row="0" Margin="4,2,4,10">
-                    <TextBlock Text="{Binding SiteName}" FontSize="16" FontWeight="SemiBold"
-                               Foreground="#E8E8F0" VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <TextBlock Text="{DynamicResource Topology.EditModeBadge}" Foreground="#448AFF" FontWeight="Bold"
-                               VerticalAlignment="Center" Margin="0,0,16,0"/>
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right">
-                        <Button Command="{Binding Editor.SaveCommand}" Content="{DynamicResource Topology.EditSave}"
-                                FontWeight="Bold" Padding="14,4" Margin="0,0,8,0" Cursor="Hand"/>
-                        <Button Command="{Binding Editor.CancelCommand}" Content="{DynamicResource Topology.EditCancel}"
-                                Padding="12,4" Margin="0,0,8,0" Cursor="Hand"/>
-                    </StackPanel>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ToggleButton IsChecked="{Binding Editor.IsLinkMode, Mode=TwoWay}" Content="{DynamicResource Topology.EditLinkMode}"
-                                      Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
-                        <Button Command="{Binding Editor.DeleteSelectionCommand}" Content="{DynamicResource Topology.EditDelete}"
-                                Padding="10,3" Margin="0,0,12,0" Cursor="Hand"/>
-                        <TextBlock VerticalAlignment="Center" Foreground="#9898B0" FontSize="11">
-                            <Run Text="{DynamicResource Topology.EditValidation}"/>
-                            <Run Text="{Binding Editor.ValidationSummary, Mode=OneWay}"/>
-                        </TextBlock>
-                        <TextBlock x:Name="TxtValidation" VerticalAlignment="Center" FontSize="11" Margin="6,0,0,0">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock">
-                                    <Setter Property="Foreground" Value="#00E676"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding Editor.HasValidationErrors}" Value="True">
-                                            <Setter Property="Foreground" Value="#FF1744"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                    </StackPanel>
-                </DockPanel>
-
-                <!-- 主区：元件面板 | 画布 | 属性面板 -->
-                <Grid Grid.Row="1">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="8"/>
-                        <ColumnDefinition Width="*"/>
-                        <ColumnDefinition Width="8"/>
-                        <ColumnDefinition Width="240"/>
-                    </Grid.ColumnDefinitions>
-
-                    <!-- 元件面板 -->
-                    <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="10" Width="118">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Topology.EditPalette}" Foreground="#9898B0" FontSize="12" Margin="2,0,0,8"/>
-                            <Button Command="{Binding Editor.AddNodeCommand}" CommandParameter="Rack"
-                                    Content="{DynamicResource Topology.EditAddRack}" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                            <Button Command="{Binding Editor.AddNodeCommand}" CommandParameter="Device"
-                                    Content="{DynamicResource Topology.EditAddDevice}" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                            <Button Command="{Binding Editor.AddNodeCommand}" CommandParameter="Splitter"
-                                    Content="{DynamicResource Topology.EditAddSplitter}" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                            <Button Command="{Binding Editor.AddNodeCommand}" CommandParameter="Station"
-                                    Content="{DynamicResource Topology.EditAddStation}" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                            <TextBlock Text="{DynamicResource Topology.EditSelectHint}" Foreground="#55556A" FontSize="10"
-                                       TextWrapping="Wrap" Margin="2,10,0,0"/>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- 画布：连线层 + 节点层（Thumb 拖动） -->
-                    <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                            <Grid Width="{Binding Editor.GraphWidth, Mode=OneWay}" Height="{Binding Editor.GraphHeight, Mode=OneWay}">
-                                <!-- 连线层（先线后节点：节点在上层） -->
-                                <ItemsControl ItemsSource="{Binding Editor.Links}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <Canvas/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:TopologyLinkEditViewModel}">
-                                            <!-- 命中加宽的透明线 + 可见线 -->
-                                            <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                                  X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                                  Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
-                                                  MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
-                                                <Line.ToolTip>
-                                                    <TextBlock Text="{Binding ToolTipText, Mode=OneWay}"/>
-                                                </Line.ToolTip>
-                                            </Line>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <ItemsControl ItemsSource="{Binding Editor.Links}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <Canvas/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:TopologyLinkEditViewModel}">
-                                            <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                                  X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                                  StrokeThickness="2" StrokeDashArray="4 2" IsHitTestVisible="False">
-                                                <Line.Style>
-                                                    <Style TargetType="Line">
-                                                        <Setter Property="Stroke" Value="#7C4DFF"/>
-                                                        <Style.Triggers>
-                                                            <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                                <Setter Property="Stroke" Value="#FFFFFF"/>
-                                                                <Setter Property="StrokeThickness" Value="3"/>
-                                                            </DataTrigger>
-                                                        </Style.Triggers>
-                                                    </Style>
-                                                </Line.Style>
-                                            </Line>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <!-- 节点层 -->
-                                <ItemsControl ItemsSource="{Binding Editor.Nodes}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <Canvas/>
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate DataType="{x:Type vm:TopologyNodeEditViewModel}">
-                                            <Thumb Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}"
-                                                   DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
-                                                   Cursor="SizeAll">
-                                                <Thumb.InputBindings>
-                                                    <MouseBinding Gesture="LeftClick"
-                                                                  Command="{Binding DataContext.Editor.NodeClickCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                                  CommandParameter="{Binding}"/>
-                                                </Thumb.InputBindings>
-                                                <Thumb.Template>
-                                                    <ControlTemplate TargetType="Thumb">
-                                                        <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
-                                                            <StackPanel VerticalAlignment="Center">
-                                                                <DockPanel Margin="0,0,0,4">
-                                                                    <Border DockPanel.Dock="Left" Background="#151525" CornerRadius="4" Padding="6,1" Margin="0,0,8,0">
-                                                                        <TextBlock FontFamily="Consolas" Foreground="#9898B0" FontSize="11" Text="{Binding KindText, Mode=OneWay}"/>
-                                                                    </Border>
-                                                                    <TextBlock Text="{Binding Label}" Foreground="#9898B0" FontSize="11" VerticalAlignment="Center"/>
-                                                                </DockPanel>
-                                                                <TextBlock Text="{Binding DeviceSn}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="13"/>
-                                                                <TextBlock Foreground="#55556A" FontSize="10" Margin="0,3,0,0">
-                                                                    <Run Text="{DynamicResource Topology.EditNodeChannels}"/>
-                                                                    <Run Text="{Binding ChannelCount, Mode=OneWay}"/>
-                                                                </TextBlock>
-                                                            </StackPanel>
-                                                        </Border>
-                                                    </ControlTemplate>
-                                                </Thumb.Template>
-                                            </Thumb>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </Grid>
-                        </ScrollViewer>
-                    </Border>
-
-                    <!-- 属性面板 -->
-                    <Border Grid.Column="4" Background="#23233D" CornerRadius="8" Padding="12">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto">
-                            <StackPanel DataContext="{Binding Editor}">
-                                <TextBlock Text="{DynamicResource Topology.EditProps}" Foreground="#9898B0" FontSize="12" Margin="2,0,0,10"/>
-
-                                <!-- 选中节点属性 -->
-                                <StackPanel DataContext="{Binding SelectedNode}">
-                                    <TextBlock Text="{DynamicResource Topology.EditLabel}" Foreground="#9898B0" FontSize="11" Margin="0,6,0,2"/>
-                                    <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" Padding="4"/>
-
-                                    <TextBlock Text="{DynamicResource Topology.EditDeviceSn}" Foreground="#9898B0" FontSize="11" Margin="0,10,0,2">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Rack">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Splitter">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Station">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <ComboBox ItemsSource="{Binding DataContext.DeviceSnCandidates, RelativeSource={RelativeSource AncestorType=StackPanel, AncestorLevel=2}}"
-                                              SelectedItem="{Binding DeviceSn, UpdateSourceTrigger=PropertyChanged}">
-                                        <ComboBox.Style>
-                                            <Style TargetType="ComboBox">
-                                                <Setter Property="Visibility" Value="Visible"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Rack">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Splitter">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Station">
-                                                        <Setter Property="Visibility" Value="Collapsed"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </ComboBox.Style>
-                                    </ComboBox>
-
-                                    <TextBlock Text="{DynamicResource Topology.EditPortCount}" Foreground="#9898B0" FontSize="11" Margin="0,10,0,2">
-                                        <TextBlock.Style>
-                                            <Style TargetType="TextBlock">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Splitter">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBlock.Style>
-                                    </TextBlock>
-                                    <TextBox Text="{Binding PortCount, UpdateSourceTrigger=PropertyChanged}" Padding="4">
-                                        <TextBox.Style>
-                                            <Style TargetType="TextBox">
-                                                <Setter Property="Visibility" Value="Collapsed"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Kind}" Value="Splitter">
-                                                        <Setter Property="Visibility" Value="Visible"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </TextBox.Style>
-                                    </TextBox>
-
-                                    <TextBlock Foreground="#55556A" FontSize="10" Margin="0,14,0,0">
-                                        <Run Text="{DynamicResource Topology.EditPosition}"/>
-                                        <Run Text="{Binding X, Mode=OneWay, StringFormat={}{0:F0}}"/>
-                                        <Run Text=", "/>
-                                        <Run Text="{Binding Y, Mode=OneWay, StringFormat={}{0:F0}}"/>
-                                    </TextBlock>
-                                </StackPanel>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Border>
-                </Grid>
-
-                <!-- 状态栏：连线提示 + 通道源选择面板 -->
-                <DockPanel Grid.Row="2" Margin="0,8,0,0">
-                    <TextBlock Text="{Binding Editor.LinkHint, Mode=OneWay}" Foreground="#448AFF" FontSize="12"
-                               VerticalAlignment="Center"/>
-                    <Border DockPanel.Dock="Right" Background="#1B1B2F" CornerRadius="6" Padding="8"
-                            HorizontalAlignment="Right"
-                            Visibility="{Binding Editor.IsChooseChannelVisible, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Text="{DynamicResource Topology.EditLinkHintChannel}" Foreground="#9898B0" FontSize="11" Margin="0,0,0,4"/>
-                            <ItemsControl ItemsSource="{Binding Editor.LinkCandidateChannels}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <WrapPanel/>
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <Button Command="{Binding DataContext.Editor.ChooseLinkChannelCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                                CommandParameter="{Binding}" Content="{Binding}"
-                                                Margin="0,0,4,4" Padding="8,2" FontFamily="Consolas" Cursor="Hand"/>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                </DockPanel>
-            </Grid>
         </Border>
     </Grid>
 </UserControl>

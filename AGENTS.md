@@ -26,6 +26,7 @@
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
 | WBA 真机指令验证工具（独立工程） | [tools/WbaCommandTester/](tools/WbaCommandTester/)（WPF，串口可配，逐条/一键验证全部 DD 帧指令，含 0x06 模块信息；不加入主 sln） |
+| 场站设计器（独立拓扑编辑工具） | [tools/TopologyDesigner/](tools/TopologyDesigner/)（WPF，编辑 config/TopologyConfig.json 的可视化工具：拖放布局/连线/校验/原子写盘；模型为主工程的**刻意复制**，防漂移契约见工具 Contract/TopologyContract.cs 头注；不加入主 sln） |
 | 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |
 | 运行时临时上下文（不入库） | `.agent/`（见其 README） |
 
@@ -68,6 +69,7 @@ WBA 指令验证工具（独立工程，不进主 sln；WBA 直连电脑时用�
 
 ```bash
 dotnet run --project tools/WbaCommandTester   # WPF 窗口：配置串口 → 逐条/一键验证全部 DD 帧指令（含 0x06 模块信息）
+dotnet run --project tools/TopologyDesigner -- src/LightSourceMonitor/config/TopologyConfig.json   # 场站设计器：可视化编辑拓扑布局（也可窗口内「打开布局…」），产出 camelCase v2 JSON
 ```
 
 - 单实例保护（Mutex）覆盖 GUI 与 CLI 全模式：主程序已在运行时 CLI 以退出码 3 退出（防 USB/串口并发访问）；运行守护（自启/看门狗）见 [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)。

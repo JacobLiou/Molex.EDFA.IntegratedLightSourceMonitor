@@ -60,8 +60,14 @@ public partial class TopologyNodeViewModel : ObservableObject
 
     public string Id { get; init; } = "";
     public TopologyNodeKind Kind { get; init; }
+
+    /// <summary>物理画布坐标（配置存储值）：机房俯视图机柜摆放 / 编辑器拖动位置。</summary>
     public double X { get; init; }
     public double Y { get; init; }
+
+    /// <summary>光路视图坐标：由 <see cref="TopologyViewModel.AssignOpticalLayout"/> 按图深度自动分列派生，不读取存储值。</summary>
+    public double OpticalX { get; set; }
+    public double OpticalY { get; set; }
     public string Label { get; init; } = "";
     public string DeviceSn { get; init; } = "";
     public int PortCount { get; init; }
@@ -117,14 +123,14 @@ public partial class TopologyLinkViewModel : ObservableObject
     /// <summary>影响面高亮：该边处于当前溯源通道的下游路径上。</summary>
     [ObservableProperty] private bool _isInImpactPath;
 
-    /// <summary>边起点（源设备右边缘，按通道序号纵向错开，避免多边重叠）。</summary>
-    public double X1 => FromNode.X + FromNode.Width;
-    public double Y1 => FromNode.Y + TopologyNodeViewModel.DeviceHeaderHeight / 2
+    /// <summary>边起点（源设备右边缘，按通道序号纵向错开，避免多边重叠）。坐标取光路视图派生值。</summary>
+    public double X1 => FromNode.OpticalX + FromNode.Width;
+    public double Y1 => FromNode.OpticalY + TopologyNodeViewModel.DeviceHeaderHeight / 2
         + (FromChip?.DisplayIndex ?? 0) * TopologyNodeViewModel.DeviceChipRowHeight / 8;
 
     /// <summary>边终点（目标节点左边缘中心）。</summary>
-    public double X2 => ToNode.X;
-    public double Y2 => ToNode.Y + ToNode.Height / 2;
+    public double X2 => ToNode.OpticalX;
+    public double Y2 => ToNode.OpticalY + ToNode.Height / 2;
 
     public string ToolTipText => FromChip is { } chip
         ? $"{chip.Device?.DeviceSn} {chip.ChannelName} → {ToNode.Label}"
@@ -163,18 +169,9 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     [ObservableProperty] private TopologyNodeViewModel? _selectedRack;
     [ObservableProperty] private double _graphWidth = 800;
     [ObservableProperty] private double _graphHeight = 600;
-    [ObservableProperty] private bool _isEditing;
-    private TopologyEditorViewModel? _editor;
 
     /// <summary>影响面高亮激活中（点击告警通道触发，其余图元淡化）。</summary>
     [ObservableProperty] private bool _isImpactActive;
-
-    /// <summary>场站设计器（工程态）：编辑配置工作副本，保存后热重建运行视图。</summary>
-    public TopologyEditorViewModel? Editor
-    {
-        get => _editor;
-        private set => SetProperty(ref _editor, value);
-    }
 
     /// <summary>光路视图选中态（视图切换 RadioButton 双向绑定；UIA/键盘路径不触发 Command，绑定才可靠）。</summary>
     public bool IsOpticalView
@@ -255,8 +252,9 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
         BuildTopology(settings, _driverSettings, _channelCatalog);
         IsConfigured = RackNodes.Count > 0 || GraphNodes.Count > 0;
-        GraphWidth = Math.Max(800, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.X + n.Width) + 60);
-        GraphHeight = Math.Max(600, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.Y + n.Height) + 60);
+        var visualNodes = GraphNodes.Where(n => n.Kind != TopologyNodeKind.Rack).ToList();
+        GraphWidth = Math.Max(800, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.OpticalX + n.Width) + 60);
+        GraphHeight = Math.Max(600, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.OpticalY + n.Height) + 60);
     }
 
     // ── 拓扑组装（v2 图模型）────────────────────────────────────
@@ -327,6 +325,58 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         // 3) 未放置设备收纳区：采集域存在但拓扑未摆放
         foreach (var sn in pdSns.Concat(wbaSns).Where(sn => !occupiedSns.Contains(sn)))
             UnplacedDevices.Add(CreateDeviceNode(sn, 0, 0, "", TopologyDeviceKind.Unknown, channelsBySn, pdSns, wbaSns));
+
+        AssignOpticalLayout();
+    }
+
+    /// <summary>
+    /// 光路视图坐标自动派生：存储 X/Y 只服务物理俯视与编辑器，光路是逻辑投影——
+    /// 按图深度分列（设备=0，沿 link 取最长路径传播；不连通节点归入末尾列），列内纵向堆叠。
+    /// 任何配置下光路视图都自动呈「设备 → 分光 → 工位」左到右流向，无需手摆第二套坐标。
+    /// </summary>
+    private void AssignOpticalLayout()
+    {
+        const double margin = 30;
+        const double columnGap = 170;
+        const double rowGap = 46;
+
+        var visual = GraphNodes.Where(n => n.Kind != TopologyNodeKind.Rack).ToList();
+        if (visual.Count == 0)
+            return;
+
+        var depth = visual.ToDictionary(n => n, n => n.Kind == TopologyNodeKind.Device ? 0 : -1);
+        for (var pass = 0; pass < visual.Count; pass++)
+        {
+            var changed = false;
+            foreach (var link in Links)
+            {
+                if (depth.TryGetValue(link.FromNode, out var fromDepth) && fromDepth >= 0
+                    && depth.TryGetValue(link.ToNode, out var toDepth) && toDepth < fromDepth + 1)
+                {
+                    depth[link.ToNode] = fromDepth + 1;
+                    changed = true;
+                }
+            }
+            if (!changed)
+                break;
+        }
+
+        var orphanDepth = depth.Values.Where(d => d >= 0).DefaultIfEmpty(0).Max() + 1;
+        foreach (var node in visual.Where(n => depth[n] < 0))
+            depth[node] = orphanDepth;
+
+        var x = margin;
+        foreach (var column in visual.GroupBy(n => depth[n]).OrderBy(g => g.Key))
+        {
+            var y = margin;
+            foreach (var node in column)
+            {
+                node.OpticalX = x;
+                node.OpticalY = y;
+                y += node.Height + rowGap;
+            }
+            x += column.Max(n => n.Width) + columnGap;
+        }
     }
 
     private TopologyNodeViewModel CreateNode(
@@ -685,70 +735,30 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
             node.IsFlashing = false;
     }
 
-    // ── 视图切换 / 下钻 / 工程态 ────────────────────────────────
+    // ── 视图切换 / 下钻 / 布局重载 ──────────────────────────────
 
     /// <summary>机柜下钻：点击机房俯视中的机柜色块，右侧显示其槽位/设备/通道详情。</summary>
     [RelayCommand]
     private void SelectRack(TopologyNodeViewModel rack) => SelectedRack = rack;
 
-    /// <summary>进入工程态（场站设计器）：克隆当前配置为可变工作副本。</summary>
+    /// <summary>
+    /// 重新加载布局：布局由独立设计器工具（tools/TopologyDesigner）编辑落盘后，
+    /// 运行态无需重启即可热应用（复用 Rebuild 热重建路径，事件订阅不重复）。
+    /// </summary>
     [RelayCommand]
-    private void EnterEdit()
+    private async Task ReloadLayoutAsync()
     {
-        if (IsEditing)
-            return;
-
-        Editor = new TopologyEditorViewModel(
-            ExportCurrentSettings(),
-            Microsoft.Extensions.Options.Options.Create(_driverSettings),
-            _channelCatalog,
-            _configService,
-            OnEditorSaved,
-            OnEditorCancelled);
-        IsEditing = true;
-    }
-
-    private void OnEditorSaved(TopologySettings settings)
-    {
-        Editor = null;
-        IsEditing = false;
-        Rebuild(settings);
-        RefreshZones();
-    }
-
-    private void OnEditorCancelled()
-    {
-        Editor = null;
-        IsEditing = false;
-    }
-
-    /// <summary>导出当前运行配置（编辑器工作副本的来源）。</summary>
-    private TopologySettings ExportCurrentSettings() => new()
-    {
-        Version = 2,
-        SiteName = SiteName,
-        Nodes = GraphNodes.Concat(UnplacedDevices).Select(n => new TopologyNodeSettings
+        try
         {
-            Id = n.Id,
-            Kind = n.Kind,
-            X = n.X,
-            Y = n.Y,
-            Label = n.Label,
-            DeviceSn = n.DeviceSn,
-            ContainerId = n.Kind == TopologyNodeKind.Device ? ContainerIdOf(n) : "",
-            PortCount = n.PortCount
-        }).ToList(),
-        Links = Links.Select(l => new TopologyLinkSettings
+            var settings = await _configService.LoadTopologyAsync();
+            Rebuild(settings);
+            RefreshZones();
+        }
+        catch (Exception ex)
         {
-            FromDeviceSn = l.FromChip?.Device?.DeviceSn ?? "",
-            FromChannelIndex = l.FromChip?.DisplayIndex ?? 0,
-            FromNodeId = l.FromChip is null ? l.FromNode.Id : "",
-            ToNodeId = l.ToNode.Id
-        }).ToList()
-    };
-
-    private string ContainerIdOf(TopologyNodeViewModel device) =>
-        RackNodes.FirstOrDefault(r => r.ContainedDevices.Contains(device))?.Id ?? "";
+            Log.Error(ex, "Failed to reload topology layout");
+        }
+    }
 
     public void Dispose()
     {
