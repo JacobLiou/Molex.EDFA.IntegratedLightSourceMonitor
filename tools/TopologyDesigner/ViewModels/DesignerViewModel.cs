@@ -68,6 +68,20 @@ public partial class DesignerNodeViewModel : ObservableObject
         TopologyNodeKind.Station => StationHeight,
         _ => RackHeight
     };
+
+    // ── 机柜包围框（派生渲染几何）：Frame = 子项包围盒 + 边距 + 标题条，由 VM.RefreshRackFrames 计算 ──
+
+    [ObservableProperty] private double _frameX;
+    [ObservableProperty] private double _frameY;
+    [ObservableProperty] private double _frameW;
+    [ObservableProperty] private double _frameH;
+    [ObservableProperty] private int _containedCount;
+    /// <summary>拖拽中设备悬停的候选机柜（包围框高亮预览）。</summary>
+    [ObservableProperty] private bool _isDropTarget;
+
+    /// <summary>设备中心点是否落在某矩形内（拖入归属判定）。</summary>
+    public bool ContainsPoint(double px, double py) =>
+        px >= FrameX && px < FrameX + FrameW && py >= FrameY && py < FrameY + FrameH;
 }
 
 /// <summary>编辑器光路边（对象引用保证拖动时端点跟随）。</summary>
@@ -117,6 +131,8 @@ public partial class DesignerViewModel : ObservableObject
 {
     private const double GridSnap = 10;
     private const double CanvasMargin = 60;
+    private const double RackPad = 16;
+    private const double RackHeaderHeight = 34;
     private const int SupportedSchemaVersion = 2;
 
     private readonly Dictionary<string, int> _channelCountBySn = new(StringComparer.OrdinalIgnoreCase);
@@ -127,6 +143,12 @@ public partial class DesignerViewModel : ObservableObject
 
     public ObservableCollection<DesignerNodeViewModel> Nodes { get; } = new();
     public ObservableCollection<DesignerLinkViewModel> Links { get; } = new();
+
+    /// <summary>机柜层（画布底层渲染包围框，与设备层分离保证 z-order）。</summary>
+    public ObservableCollection<DesignerNodeViewModel> RackNodes { get; } = new();
+
+    /// <summary>设备层（Device/Splitter/Station——非机柜图元）。</summary>
+    public ObservableCollection<DesignerNodeViewModel> FreeNodes { get; } = new();
 
     /// <summary>设备 SN 候选（属性面板下拉——从源头杜绝悬空引用；未加载设备清单时为空）。</summary>
     public List<string> DeviceSnCandidates { get; private set; } = new();
@@ -154,10 +176,85 @@ public partial class DesignerViewModel : ObservableObject
 
     public DesignerViewModel()
     {
-        Nodes.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); };
+        Nodes.CollectionChanged += (_, _) => { SyncNodeLayers(); RecomputeCanvasExtent(); MarkDirty(); };
         Links.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); };
         RefreshRackCandidates();
         RefreshValidation();
+    }
+
+    // ── 节点分层（机柜包围框在底层，设备/分光器/工位在上层）──
+
+    private void SyncNodeLayers()
+    {
+        RackNodes.Clear();
+        foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            RackNodes.Add(rack);
+        FreeNodes.Clear();
+        foreach (var node in Nodes.Where(n => n.Kind != TopologyNodeKind.Rack))
+            FreeNodes.Add(node);
+        RefreshRackFrames();
+    }
+
+    // ── 机柜包围框（父子从属可视化）──────────────────────────
+    // 空间 = 结构（WYSIWYG）：设备拖进机柜框自动归属（ContainerId），拖出自动解除；
+    // 机柜框尺寸自适应子项（用户诉求：机柜里是 WBA → 框就大一些）；
+    // 拖动机柜 = 组移动（子项跟随）。数据模型不变，ContainerId 仍是唯一事实源（v2 契约兼容）。
+
+    private bool _refreshingFrames;
+
+    private void RefreshRackFrames()
+    {
+        if (_refreshingFrames)
+            return;
+        _refreshingFrames = true;
+        try
+        {
+            foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            {
+                var children = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
+                    && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+
+                if (children.Count == 0)
+                {
+                    rack.FrameX = rack.X;
+                    rack.FrameY = rack.Y;
+                    rack.FrameW = 220;
+                    rack.FrameH = 160;
+                    rack.ContainedCount = 0;
+                    continue;
+                }
+
+                var minX = children.Min(c => c.X) - RackPad;
+                var minY = children.Min(c => c.Y) - RackPad - RackHeaderHeight;
+                var maxRight = children.Max(c => c.X + c.Width) + RackPad;
+                var maxBottom = children.Max(c => c.Y + c.Height) + RackPad;
+
+                rack.FrameX = minX;
+                rack.FrameY = minY;
+                rack.FrameW = Math.Max(220, maxRight - minX);
+                rack.FrameH = Math.Max(160, maxBottom - minY);
+                rack.ContainedCount = children.Count;
+                rack.X = minX; // 派生原点回写（持久化时机柜位置 = 框位置）
+                rack.Y = minY;
+            }
+        }
+        finally
+        {
+            _refreshingFrames = false;
+        }
+    }
+
+    /// <summary>设备拖拽中/结束时按中心点判定归属：在机柜框内 → ContainerId=该机柜；否则清除。</summary>
+    private void UpdateMembershipByPosition(DesignerNodeViewModel device)
+    {
+        var cx = device.X + device.Width / 2;
+        var cy = device.Y + device.Height / 2;
+        var hit = Nodes.FirstOrDefault(r => r.Kind == TopologyNodeKind.Rack && r.ContainsPoint(cx, cy));
+        var newContainer = hit?.Id ?? "";
+        if (!string.Equals(device.ContainerId, newContainer, StringComparison.OrdinalIgnoreCase))
+            device.ContainerId = newContainer; // 触发校验刷新 + 框架重算（OnNodePropertyChanged）
+        else
+            RefreshRackFrames();
     }
 
     // ── 文件工作流 ─────────────────────────────────────────────
@@ -439,8 +536,16 @@ public partial class DesignerViewModel : ObservableObject
 
     private void RecomputeCanvasExtent()
     {
-        GraphWidth = Math.Max(800, Nodes.Count == 0 ? 0 : Nodes.Max(n => n.X + n.Width) + CanvasMargin);
-        GraphHeight = Math.Max(600, Nodes.Count == 0 ? 0 : Nodes.Max(n => n.Y + n.Height) + CanvasMargin);
+        var rackExtent = RackNodes.Count == 0
+            ? 0
+            : RackNodes.Max(r => Math.Max(r.FrameX + r.FrameW, r.X + r.Width));
+        var rackExtentY = RackNodes.Count == 0
+            ? 0
+            : RackNodes.Max(r => Math.Max(r.FrameY + r.FrameH, r.Y + r.Height));
+        var nodeExtent = Nodes.Count == 0 ? 0 : Nodes.Max(n => n.X + n.Width);
+        var nodeExtentY = Nodes.Count == 0 ? 0 : Nodes.Max(n => n.Y + n.Height);
+        GraphWidth = Math.Max(800, Math.Max(rackExtent, nodeExtent) + CanvasMargin);
+        GraphHeight = Math.Max(600, Math.Max(rackExtentY, nodeExtentY) + CanvasMargin);
     }
 
     private void RefreshValidation()
@@ -524,6 +629,34 @@ public partial class DesignerViewModel : ObservableObject
     {
         node.X = Math.Max(0, Snap(node.X + deltaX));
         node.Y = Math.Max(0, Snap(node.Y + deltaY));
+        if (node.Kind == TopologyNodeKind.Device)
+            UpdateMembershipByPosition(node);
+        else
+            RefreshRackFrames();
+        RecomputeCanvasExtent();
+    }
+
+    /// <summary>拖动机柜 = 组移动：子项跟随（框几何随子项派生）；空机柜移动自身原点。</summary>
+    public void DragRack(DesignerNodeViewModel rack, double deltaX, double deltaY)
+    {
+        var children = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
+            && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase)).ToList();
+
+        if (children.Count > 0)
+        {
+            foreach (var child in children)
+            {
+                child.X = Math.Max(0, Snap(child.X + deltaX));
+                child.Y = Math.Max(0, Snap(child.Y + deltaY));
+            }
+        }
+        else
+        {
+            rack.X = Math.Max(0, Snap(rack.X + deltaX));
+            rack.Y = Math.Max(0, Snap(rack.Y + deltaY));
+        }
+
+        RefreshRackFrames();
         RecomputeCanvasExtent();
     }
 
@@ -667,11 +800,13 @@ public partial class DesignerViewModel : ObservableObject
             or nameof(DesignerNodeViewModel.PortCount) or nameof(DesignerNodeViewModel.ContainerId))
         {
             MarkDirty();
+            RefreshRackFrames();
             RefreshValidation();
         }
         else if (e.PropertyName is nameof(DesignerNodeViewModel.X) or nameof(DesignerNodeViewModel.Y))
         {
             MarkDirty();
+            RefreshRackFrames();
         }
     }
 }

@@ -1,8 +1,11 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using TopologyDesigner.ViewModels;
+using TopologyDesigner.Contract;
 
 namespace TopologyDesigner;
 
@@ -10,17 +13,22 @@ public partial class MainWindow : Window
 {
     private readonly DesignerViewModel _viewModel = new();
 
+    /// <summary>自测模式：关闭时不弹未保存确认（合成拖拽必然置脏）。</summary>
+    internal bool SelfTestMode { get; set; }
+
     public MainWindow(string[] args)
     {
         InitializeComponent();
         DataContext = _viewModel;
 
-        // 启动参数：[布局JSON路径]（可选）——直接打开指定布局
-        if (args.Length > 0 && File.Exists(args[0]))
-            _viewModel.OpenFile(args[0]);
+        // 启动参数：[布局JSON路径]（可选，-- 开头的是模式开关如 --selftest）——直接打开指定布局
+        var layoutPath = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
+        App.Log($"layout arg: '{layoutPath}' exists={layoutPath is not null && File.Exists(layoutPath)} cwd={Environment.CurrentDirectory}");
+        if (layoutPath is not null && File.Exists(layoutPath))
+            _viewModel.OpenFile(layoutPath);
     }
 
-    /// <summary>Delete 删除所选；ESC 取消连线。Thumb 拖动的标准事件转发（非命令可表达）。</summary>
+    /// <summary>Delete 删除所选；ESC 取消连线；Ctrl+S 保存。</summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key == Key.Delete)
@@ -40,17 +48,36 @@ public partial class MainWindow : Window
         }
     }
 
+    // ── 节点交互（Thumb 拖动转发）──────────────────────────────
+    // 实现契约：不能给 Thumb 挂 MouseBinding LeftClick——InputBinding 匹配会把事件标记 Handled，
+    // Thumb 类处理器收不到 MouseLeftButtonDown，拖拽永不启动。点击语义统一由 DragStarted 承担
+    // （Thumb 在鼠标按下即触发 DragStarted）：普通模式 = 选中并可拖；连线模式 = 驱动连线状态机。
+
     private void EditNode_DragStarted(object sender, DragStartedEventArgs e)
     {
-        App.Log($"DragStarted fired (sender={sender?.GetType().Name}, delta=({e.HorizontalChange},{e.VerticalChange}))");
-        if (sender is Thumb { DataContext: DesignerNodeViewModel node })
-            _viewModel.BeginDrag(node);
+        if (sender is not Thumb { DataContext: DesignerNodeViewModel node })
+            return;
+
+        if (_viewModel.IsLinkMode)
+        {
+            _viewModel.NodeClickCommand.Execute(node);
+            return;
+        }
+
+        _viewModel.BeginDrag(node);
     }
 
     private void EditNode_DragDelta(object sender, DragDeltaEventArgs e)
     {
-        App.Log($"DragDelta fired (delta=({e.HorizontalChange},{e.VerticalChange}))");
-        if (sender is Thumb { DataContext: DesignerNodeViewModel node })
+        if (_viewModel.IsLinkMode)
+            return;
+
+        if (sender is not Thumb { DataContext: DesignerNodeViewModel node })
+            return;
+
+        if (node.Kind == TopologyNodeKind.Rack)
+            _viewModel.DragRack(node, e.HorizontalChange, e.VerticalChange);
+        else
             _viewModel.Drag(node, e.HorizontalChange, e.VerticalChange);
     }
 
@@ -62,6 +89,9 @@ public partial class MainWindow : Window
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        if (SelfTestMode)
+            return;
+
         if (_viewModel.IsDirty)
         {
             var result = MessageBox.Show(
@@ -69,6 +99,112 @@ public partial class MainWindow : Window
                 MessageBoxButton.YesNo, MessageBoxImage.Warning);
             if (result != MessageBoxResult.Yes)
                 e.Cancel = true;
+        }
+    }
+
+    // ── 自测模式（--selftest）：合成路由事件验证拖拽全链路，无需真实鼠标 ──
+    // 背景：自动化环境的桌面可能锁定（LockApp 前台），SendInput 不可达窗口；
+    // DragStarted/DragDelta 是可编程触发的路由事件，等效验证 XAML 事件接线 + VM 拖拽逻辑。
+
+    public int RunSelfTest()
+    {
+        var failures = new List<string>();
+        App.Log($"SELFTEST state: nodes={_viewModel.Nodes.Count} free={_viewModel.FreeNodes.Count} racks={_viewModel.RackNodes.Count} filePath={_viewModel.TopologyFilePath} status='{_viewModel.StatusText}'");
+
+        // 1) 设备拖拽：位置按增量移动（网格吸附）
+        var device = _viewModel.FreeNodes.FirstOrDefault(n => n.Kind == TopologyNodeKind.Device)
+            ?? throw new InvalidOperationException("selftest: no device node");
+        var deviceThumb = FindThumbOf(device);
+        if (deviceThumb is null)
+            throw new InvalidOperationException("selftest: device thumb not found in visual tree");
+
+        var beforeX = device.X;
+        var beforeY = device.Y;
+        deviceThumb.RaiseEvent(new DragStartedEventArgs(0, 0));
+        deviceThumb.RaiseEvent(new DragDeltaEventArgs(100, 60));
+        deviceThumb.RaiseEvent(new DragCompletedEventArgs(0, 0, false));
+
+        // 网格吸附（10px）允许 ±1 格偏差：+100 拖动可能吸附为 +90~+110
+        if (Math.Abs(device.X - beforeX - 100) > 10 || Math.Abs(device.Y - beforeY - 60) > 10)
+            failures.Add($"device drag: ({beforeX},{beforeY}) → ({device.X},{device.Y}), expected ~+100,+60 (±snap)");
+        App.Log($"SELFTEST device-drag: ({beforeX},{beforeY}) → ({device.X},{device.Y})");
+
+        // 2) 拖入归属：设备中心在机柜框内 → ContainerId 非空
+        if (string.IsNullOrEmpty(device.ContainerId))
+            failures.Add($"membership: containerId empty after drag to ({device.X},{device.Y})");
+        App.Log($"SELFTEST membership: containerId='{device.ContainerId}' (rack frame contains device center)");
+
+        // 3) 机柜框自适应：包含该设备的机柜框应把设备包进 Frame 几何
+        var rack = _viewModel.RackNodes.FirstOrDefault(r => string.Equals(r.Id, device.ContainerId, StringComparison.OrdinalIgnoreCase));
+        if (rack is null)
+            failures.Add("rack frame: owning rack not found");
+        else
+        {
+            var inside = device.X >= rack.FrameX && device.Y >= rack.FrameY
+                && device.X + device.Width <= rack.FrameX + rack.FrameW
+                && device.Y + device.Height <= rack.FrameY + rack.FrameH;
+            if (!inside)
+                failures.Add($"rack frame: device not inside frame (frame=({rack.FrameX},{rack.FrameY},{rack.FrameW},{rack.FrameH}) device=({device.X},{device.Y},{device.Width},{device.Height}))");
+            App.Log($"SELFTEST rack-frame: frame=({rack.FrameX},{rack.FrameY},{rack.FrameW},{rack.FrameH}) contains={inside}");
+        }
+
+        // 4) 组移动：拖机柜 → 子项跟随
+        if (rack is not null)
+        {
+            var rackThumb = FindThumbOf(rack);
+            if (rackThumb is null)
+                failures.Add("rack thumb not found in visual tree");
+            else
+            {
+                var childBeforeX = device.X;
+                rackThumb.RaiseEvent(new DragStartedEventArgs(0, 0));
+                rackThumb.RaiseEvent(new DragDeltaEventArgs(50, 0));
+                rackThumb.RaiseEvent(new DragCompletedEventArgs(0, 0, false));
+                if (Math.Abs(device.X - (childBeforeX + 50)) > 1)
+                    failures.Add($"group drag: child ({childBeforeX}) → ({device.X}), expected +50");
+                App.Log($"SELFTEST group-drag: child {childBeforeX} → {device.X}");
+            }
+        }
+
+        foreach (var failure in failures)
+            App.Log($"SELFTEST FAIL: {failure}");
+        App.Log(failures.Count == 0
+            ? "SELFTEST PASS"
+            : $"SELFTEST FAILED ({failures.Count} failures)");
+        return failures.Count;
+    }
+
+    private Thumb? FindThumbOf(DesignerNodeViewModel node)
+    {
+        var rackItems = FindVisualDescendants<ItemsControl>(this)
+            .FirstOrDefault(ic => ReferenceEquals(ic.ItemsSource, _viewModel.RackNodes));
+        return FindThumb(rackItems, node) ?? FindThumb(
+            FindVisualDescendants<ItemsControl>(this)
+                .FirstOrDefault(ic => ReferenceEquals(ic.ItemsSource, _viewModel.FreeNodes)), node);
+    }
+
+    private static Thumb? FindThumb(DependencyObject? root, DesignerNodeViewModel node)
+    {
+        if (root is null)
+            return null;
+        foreach (var thumb in FindVisualDescendants<Thumb>(root))
+        {
+            if (ReferenceEquals(thumb.DataContext, node))
+                return thumb;
+        }
+        return null;
+    }
+
+    private static IEnumerable<T> FindVisualDescendants<T>(DependencyObject root) where T : DependencyObject
+    {
+        var count = VisualTreeHelper.GetChildrenCount(root);
+        for (var i = 0; i < count; i++)
+        {
+            var child = VisualTreeHelper.GetChild(root, i);
+            if (child is T matched)
+                yield return matched;
+            foreach (var descendant in FindVisualDescendants<T>(child))
+                yield return descendant;
         }
     }
 }

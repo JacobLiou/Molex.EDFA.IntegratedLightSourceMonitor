@@ -22,6 +22,12 @@ public sealed class TopologyDeviceDirectory
     public static TopologyDeviceDirectory Load(string? driverConfigPath, string? appSettingsPath)
     {
         var options = new JsonSerializerOptions { PropertyNameCaseInsensitive = true };
+        // appsettings.json 常含注释与尾随逗号（.NET 配置系统容忍）——原始 JsonDocument 默认不容忍，必须显式开启
+        var docOptions = new JsonDocumentOptions
+        {
+            CommentHandling = JsonCommentHandling.Skip,
+            AllowTrailingCommas = true
+        };
 
         if (!string.IsNullOrWhiteSpace(driverConfigPath) && File.Exists(driverConfigPath))
         {
@@ -32,12 +38,19 @@ public sealed class TopologyDeviceDirectory
 
         if (!string.IsNullOrWhiteSpace(appSettingsPath) && File.Exists(appSettingsPath))
         {
-            using var doc = JsonDocument.Parse(File.ReadAllText(appSettingsPath));
-            if (doc.RootElement.TryGetProperty("Driver", out var driverSection))
+            try
             {
-                var loaded = TryLoad(driverSection.GetRawText(), options);
-                if (loaded is not null)
-                    return loaded.WithSource(appSettingsPath);
+                using var doc = JsonDocument.Parse(File.ReadAllText(appSettingsPath), docOptions);
+                if (doc.RootElement.TryGetProperty("Driver", out var driverSection))
+                {
+                    var loaded = TryLoad(driverSection.GetRawText(), options);
+                    if (loaded is not null)
+                        return loaded.WithSource(appSettingsPath);
+                }
+            }
+            catch (Exception)
+            {
+                // 解析失败 → 视为未提供设备清单（SN 自由输入 + 引用校验降级警告）
             }
         }
 

@@ -34,5 +34,14 @@ public partial class App : Application
         var window = new MainWindow(e.Args);
         window.Show();
         Log("main window shown");
+
+        // --selftest：合成路由事件验证拖拽/容器交互（自动化环境桌面可能锁定，无法真实鼠标）
+        if (e.Args.Contains("--selftest", StringComparer.OrdinalIgnoreCase))
+        {
+            window.SelfTestMode = true;
+            var failures = window.RunSelfTest();
+            Log($"selftest exit code: {failures}");
+            Shutdown(failures == 0 ? 0 : 1);
+        }
     }
 }

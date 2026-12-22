@@ -106,12 +106,12 @@
                             Content="+ 分光器" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
                     <Button Command="{Binding AddNodeCommand}" CommandParameter="Station"
                             Content="+ 工位" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                    <TextBlock Text="拖动网格吸附 10px；Delete 删除所选；ESC 取消连线" Foreground="#55556A" FontSize="10"
+                    <TextBlock Text="拖动网格吸附 10px；设备拖入机柜框 = 自动归属（拖出解除）；拖机柜 = 整组移动；Delete 删除；ESC 取消连线" Foreground="#55556A" FontSize="10"
                                TextWrapping="Wrap" Margin="2,10,0,0"/>
                 </StackPanel>
             </Border>
 
-            <!-- 画布：连线层（命中 + 可见）+ 节点层 -->
+            <!-- 画布：连线层（命中 + 可见）→ 机柜包围框层（底层）→ 设备层（顶层） -->
             <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <Grid Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}">
@@ -161,8 +161,70 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
 
-                        <!-- 节点层：Canvas.Left/Top 必须设在 ItemContainer（ContentPresenter）上 -->
-                        <ItemsControl ItemsSource="{Binding Nodes}">
+                        <!-- 机柜包围框层：父子从属可视化——框尺寸自适应子项，拖机柜 = 组移动 -->
+                        <ItemsControl ItemsSource="{Binding RackNodes}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemContainerStyle>
+                                <Style TargetType="ContentPresenter">
+                                    <Setter Property="Canvas.Left" Value="{Binding FrameX, Mode=OneWay}"/>
+                                    <Setter Property="Canvas.Top" Value="{Binding FrameY, Mode=OneWay}"/>
+                                </Style>
+                            </ItemsControl.ItemContainerStyle>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DesignerNodeViewModel}">
+                                    <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
+                                           Cursor="SizeAll">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Border Width="{Binding FrameW, Mode=OneWay}" Height="{Binding FrameH, Mode=OneWay}"
+                                                        CornerRadius="10" BorderThickness="2"
+                                                        Background="#1E1E36" Padding="0">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Setter Property="BorderBrush" Value="#4A4A6A"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="#FFFFFF"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding IsDropTarget}" Value="True">
+                                                                    <Setter Property="BorderBrush" Value="#00E676"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                    <DockPanel>
+                                                        <!-- 机柜标题条：名称 + 子项计数 -->
+                                                        <Border DockPanel.Dock="Top" Background="#15152599" CornerRadius="8,8,0,0"
+                                                                Padding="10,6" Margin="0">
+                                                            <DockPanel>
+                                                                <TextBlock Text="▦" Foreground="#448AFF" FontSize="14" Margin="0,0,8,0"
+                                                                           VerticalAlignment="Center"/>
+                                                                <TextBlock Text="{Binding Label, Mode=OneWay}" Foreground="#B0B0C8"
+                                                                           FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"/>
+                                                                <TextBlock Foreground="#55556A" FontSize="11" HorizontalAlignment="Right"
+                                                                           VerticalAlignment="Center">
+                                                                    <Run Text="机柜 · 子项 "/>
+                                                                    <Run Text="{Binding ContainedCount, Mode=OneWay}"/>
+                                                                </TextBlock>
+                                                            </DockPanel>
+                                                        </Border>
+                                                    </DockPanel>
+                                                </Border>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- 设备层（Device/Splitter/Station；Canvas.Left/Top 必须设在 ItemContainer 上）
+                             注意：不能给 Thumb 挂 MouseBinding LeftClick——InputBinding 匹配会把事件标记 Handled，
+                             Thumb 的类处理器收不到 MouseLeftButtonDown，拖拽将永不启动（真实踩坑，见设计文档 §17） -->
+                        <ItemsControl ItemsSource="{Binding FreeNodes}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <Canvas/>
@@ -178,11 +240,6 @@
                                 <DataTemplate DataType="{x:Type vm:DesignerNodeViewModel}">
                                     <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
                                            Cursor="SizeAll">
-                                        <Thumb.InputBindings>
-                                            <MouseBinding Gesture="LeftClick"
-                                                          Command="{Binding DataContext.NodeClickCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                          CommandParameter="{Binding}"/>
-                                        </Thumb.InputBindings>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
