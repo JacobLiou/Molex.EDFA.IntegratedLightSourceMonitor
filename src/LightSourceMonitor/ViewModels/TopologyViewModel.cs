@@ -26,57 +26,103 @@ public partial class TopologyChannelChipViewModel : ObservableObject
 {
     public int ChannelId { get; init; }
     public string ChannelName { get; init; } = "";
+    /// <summary>拓扑边端点计算用：通道在设备卡内的显示序号。</summary>
+    public int DisplayIndex { get; init; }
 
     [ObservableProperty] private string _valueDisplay = "---";
     [ObservableProperty] private string _lastUpdate = "--";
     [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
     [ObservableProperty] private bool _isFlashing;
 
-    internal TopologyDeviceViewModel? Device { get; set; }
+    internal TopologyNodeViewModel? Device { get; set; }
 }
 
-/// <summary>槽位上的设备（PD：通道聚合区带；WBA：在线性 + 环境角标；Unknown：采集配置缺失，黄警示）。</summary>
-public partial class TopologyDeviceViewModel : ObservableObject
+/// <summary>
+/// 统一拓扑节点 VM（v2 图模型）：Rack（容器）/ Device / Splitter / Station 四类共用，
+/// 物理布局与光路拓扑两个视图共享同一批节点实例（同一数据的两个投影）。
+/// </summary>
+public partial class TopologyNodeViewModel : ObservableObject
 {
+    // 节点渲染尺寸常量（连线端点计算与 XAML 模板保持一致）
+    public const double DeviceWidth = 300;
+    public const double DeviceHeaderHeight = 48;
+    public const double DeviceChipRowHeight = 34;
+    public const double SplitterWidth = 120;
+    public const double SplitterHeight = 64;
+    public const double StationWidth = 150;
+    public const double StationHeight = 48;
+    public const double RackWidth = 176;
+    public const double RackHeight = 196;
+
+    public string Id { get; init; } = "";
+    public TopologyNodeKind Kind { get; init; }
+    public double X { get; init; }
+    public double Y { get; init; }
+    public string Label { get; init; } = "";
     public string DeviceSn { get; init; } = "";
-    public string SlotLabel { get; init; } = "";
-    public int SlotPosition { get; init; }
-    public TopologyDeviceKind Kind { get; init; }
+    public int PortCount { get; init; }
+    public TopologyDeviceKind DeviceKind { get; init; }
+
+    /// <summary>设备节点在采集域的归类（PD/WBA/未知）。</summary>
+    public string KindText => Kind == TopologyNodeKind.Device ? DeviceKind.ToString() : "";
 
     [ObservableProperty] private bool _isOnline;
     [ObservableProperty] private string _environmentText = "";
     [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
     [ObservableProperty] private bool _isFlashing;
-
-    public ObservableCollection<TopologyChannelChipViewModel> Channels { get; } = new();
-}
-
-/// <summary>机柜：状态 = 其下设备最坏区带（最坏优先传播）。</summary>
-public partial class TopologyRackViewModel : ObservableObject
-{
-    /// <summary>机房俯视 Canvas 的机柜格尺寸（含间隙，画布定位与页面尺寸换算共用）。</summary>
-    public const double RackCellWidth = 176;
-    public const double RackCellHeight = 196;
-
-    public string RackId { get; init; } = "";
-    public string Name { get; init; } = "";
-    public int Row { get; init; }
-    public int Column { get; init; }
-
-    /// <summary>Canvas 定位（机房俯视图）。</summary>
-    public double CanvasX => Column * RackCellWidth;
-    public double CanvasY => Row * RackCellHeight;
-
-    [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
-    [ObservableProperty] private bool _isFlashing;
     [ObservableProperty] private string _summaryText = "";
 
-    public ObservableCollection<TopologyDeviceViewModel> Devices { get; } = new();
+    public ObservableCollection<TopologyChannelChipViewModel> Channels { get; } = new();
+    public ObservableCollection<TopologyNodeViewModel> ContainedDevices { get; } = new();
+
+    /// <summary>渲染尺寸（连线端点计算；设备高度随通道行数扩展）。</summary>
+    public double Width => Kind switch
+    {
+        TopologyNodeKind.Device => DeviceWidth,
+        TopologyNodeKind.Splitter => SplitterWidth,
+        TopologyNodeKind.Station => StationWidth,
+        _ => RackWidth
+    };
+
+    public double Height => Kind switch
+    {
+        TopologyNodeKind.Device => DeviceHeaderHeight + DeviceChipRowHeight * ((Channels.Count + 7) / 8),
+        TopologyNodeKind.Splitter => SplitterHeight,
+        TopologyNodeKind.Station => StationHeight,
+        _ => RackHeight
+    };
+}
+
+/// <summary>光路边：通道→节点 或 节点→节点（区带 = 源通道/源节点状态）。</summary>
+public partial class TopologyLinkViewModel : ObservableObject
+{
+    /// <summary>通道源（与 <see cref="FromNode"/> 组合：FromNode 为承载该通道的设备节点）。</summary>
+    public TopologyChannelChipViewModel? FromChip { get; init; }
+
+    /// <summary>源节点（通道源 = 设备节点；节点源 = 上游图元如分光器）。</summary>
+    public TopologyNodeViewModel FromNode { get; init; } = null!;
+
+    public TopologyNodeViewModel ToNode { get; init; } = null!;
+
+    [ObservableProperty] private TopologyZone _zone = TopologyZone.None;
+
+    /// <summary>边起点（源设备右边缘，按通道序号纵向错开，避免多边重叠）。</summary>
+    public double X1 => FromNode.X + FromNode.Width;
+    public double Y1 => FromNode.Y + TopologyNodeViewModel.DeviceHeaderHeight / 2
+        + (FromChip?.DisplayIndex ?? 0) * TopologyNodeViewModel.DeviceChipRowHeight / 8;
+
+    /// <summary>边终点（目标节点左边缘中心）。</summary>
+    public double X2 => ToNode.X;
+    public double Y2 => ToNode.Y + ToNode.Height / 2;
+
+    public string ToolTipText => FromChip is { } chip
+        ? $"{chip.Device?.DeviceSn} {chip.ChannelName} → {ToNode.Label}"
+        : $"{FromNode.Label} → {ToNode.Label}";
 }
 
 /// <summary>
-/// 机房物理拓扑页 ViewModel（Phase A：只读渲染 + 告警联动）。
-/// 纯订阅：采集/告警/在线事件均来自单例服务，本 VM 不产生任何反向控制流（Intension §7.6）。
+/// 机房物理拓扑页 ViewModel（v2 统一图模型：物理布局 + 光路拓扑双视图，纯订阅）。
+/// 采集/告警/在线事件均来自单例服务，本 VM 不产生任何反向控制流（Intension §7.6）。
 /// </summary>
 public partial class TopologyViewModel : ObservableObject, IDisposable
 {
@@ -86,8 +132,9 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     private readonly ILocalizationService _localization;
     private readonly TimeSpan _staleAfter;
     private readonly Dictionary<int, TopologyChannelChipViewModel> _chipMap = new();
-    private readonly Dictionary<string, List<TopologyDeviceViewModel>> _devicesBySn = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, List<TopologyNodeViewModel>> _devicesBySn = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, DateTime> _wbaLastSeen = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Dictionary<string, TopologyNodeViewModel> _nodeById = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>新告警闪烁兜底停止（无 ack 机制的简化：闪 30s 后常亮，恢复后随区带转绿）。</summary>
     private readonly DispatcherTimer _flashStopTimer;
@@ -96,16 +143,26 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _siteName = "";
     [ObservableProperty] private bool _isConfigured;
+    [ObservableProperty] private bool _isPhysicalView = true;
     [ObservableProperty] private string _headerStatusText = "";
     [ObservableProperty] private TopologyZone _headerZone = TopologyZone.None;
-    [ObservableProperty] private TopologyRackViewModel? _selectedRack;
+    [ObservableProperty] private TopologyNodeViewModel? _selectedRack;
+    [ObservableProperty] private double _graphWidth = 800;
+    [ObservableProperty] private double _graphHeight = 600;
 
-    /// <summary>机柜下钻：点击机房俯视中的机柜色块，右侧显示其槽位/设备/通道详情。</summary>
-    [RelayCommand]
-    private void SelectRack(TopologyRackViewModel rack) => SelectedRack = rack;
+    /// <summary>光路视图选中态（视图切换 RadioButton 双向绑定；UIA/键盘路径不触发 Command，绑定才可靠）。</summary>
+    public bool IsOpticalView => !IsPhysicalView;
 
-    public ObservableCollection<TopologyRackViewModel> Racks { get; } = new();
-    public ObservableCollection<TopologyDeviceViewModel> UnplacedDevices { get; } = new();
+    partial void OnIsPhysicalViewChanged(bool value) => OnPropertyChanged(nameof(IsOpticalView));
+
+    /// <summary>物理布局视图：机柜（容器）节点集合（点击下钻）。</summary>
+    public ObservableCollection<TopologyNodeViewModel> RackNodes { get; } = new();
+
+    /// <summary>光路拓扑视图：全部图元节点平铺（绝对坐标）。</summary>
+    public ObservableCollection<TopologyNodeViewModel> GraphNodes { get; } = new();
+
+    public ObservableCollection<TopologyLinkViewModel> Links { get; } = new();
+    public ObservableCollection<TopologyNodeViewModel> UnplacedDevices { get; } = new();
 
     public TopologyViewModel(
         IOptions<TopologySettings> topologyOptions,
@@ -127,7 +184,9 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
             : settings.SiteName;
 
         BuildTopology(settings, driver, channelCatalog);
-        IsConfigured = Racks.Count > 0;
+        IsConfigured = RackNodes.Count > 0 || GraphNodes.Count > 0;
+        GraphWidth = Math.Max(800, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.X + n.Width) + 60);
+        GraphHeight = Math.Max(600, GraphNodes.Count == 0 ? 0 : GraphNodes.Max(n => n.Y + n.Height) + 60);
 
         _acquisitionService.DataAcquired += OnDataAcquired;
         _acquisitionService.WbaTelemetryAcquired += OnWbaTelemetryAcquired;
@@ -146,7 +205,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         RefreshZones();
     }
 
-    // ── 拓扑组装 ────────────────────────────────────────────────
+    // ── 拓扑组装（v2 图模型）────────────────────────────────────
 
     private void BuildTopology(TopologySettings settings, DriverSettings driver, IChannelCatalog channelCatalog)
     {
@@ -160,63 +219,121 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         var wbaSns = driver.GetEffectiveWbaDevices().Select(d => d.DeviceSN).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var channelsBySn = channelCatalog.GetAllChannels()
             .GroupBy(c => c.DeviceSN, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.OrdinalIgnoreCase);
-        var occupied = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            .ToDictionary(g => g.Key, g => g.OrderBy(c => c.ChannelIndex).ToList(), StringComparer.OrdinalIgnoreCase);
+        var occupiedSns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-        foreach (var rackSettings in settings.Racks)
+        // 1) 节点：Rack（容器）/ Device / Splitter / Station
+        foreach (var nodeSettings in settings.Nodes)
         {
-            var rack = new TopologyRackViewModel
-            {
-                RackId = rackSettings.RackId,
-                Name = string.IsNullOrWhiteSpace(rackSettings.Name) ? rackSettings.RackId : rackSettings.Name,
-                Row = rackSettings.Row,
-                Column = rackSettings.Column
-            };
+            var node = CreateNode(nodeSettings, pdSns, wbaSns, channelsBySn);
+            GraphNodes.Add(node);
+            _nodeById[node.Id] = node;
 
-            foreach (var slot in rackSettings.Slots.OrderBy(s => s.Position))
+            if (node.Kind == TopologyNodeKind.Rack)
+                RackNodes.Add(node);
+
+            if (node.Kind == TopologyNodeKind.Device && !string.IsNullOrWhiteSpace(node.DeviceSn))
             {
-                var device = CreateDevice(slot.DeviceSn, slot.Position, slot.Label, pdSns, wbaSns, channelsBySn);
-                rack.Devices.Add(device);
-                occupied.Add(slot.DeviceSn);
+                occupiedSns.Add(node.DeviceSn);
+                var rack = !string.IsNullOrWhiteSpace(nodeSettings.ContainerId)
+                    && _nodeById.TryGetValue(nodeSettings.ContainerId, out var container)
+                    && container.Kind == TopologyNodeKind.Rack
+                    ? container
+                    : null;
+                rack?.ContainedDevices.Add(node);
             }
-
-            Racks.Add(rack);
         }
 
-        // 未放置设备收纳区：采集域存在但拓扑未摆放（同样订阅事件、显示状态）
-        foreach (var sn in pdSns.Concat(wbaSns).Where(sn => !occupied.Contains(sn)))
-            UnplacedDevices.Add(CreateDevice(sn, 0, "", pdSns, wbaSns, channelsBySn));
+        // 2) 边：通道源（SN+Index 解析为 chip）/ 节点源
+        foreach (var linkSettings in settings.Links)
+        {
+            if (!_nodeById.TryGetValue(linkSettings.ToNodeId, out var toNode))
+                continue;
+
+            TopologyChannelChipViewModel? fromChip = null;
+            TopologyNodeViewModel? fromNode = null;
+
+            if (!string.IsNullOrWhiteSpace(linkSettings.FromDeviceSn)
+                && _devicesBySn.TryGetValue(linkSettings.FromDeviceSn, out var candidates))
+            {
+                var device = candidates.FirstOrDefault(d => d.Kind == TopologyNodeKind.Device);
+                fromChip = device?.Channels.FirstOrDefault(c => c.DisplayIndex == linkSettings.FromChannelIndex);
+                fromNode = device;
+            }
+
+            if (fromNode is null && !string.IsNullOrWhiteSpace(linkSettings.FromNodeId))
+                _nodeById.TryGetValue(linkSettings.FromNodeId, out fromNode);
+
+            if (fromNode is null)
+                continue;
+
+            Links.Add(new TopologyLinkViewModel { FromChip = fromChip, FromNode = fromNode, ToNode = toNode });
+        }
+
+        // 3) 未放置设备收纳区：采集域存在但拓扑未摆放
+        foreach (var sn in pdSns.Concat(wbaSns).Where(sn => !occupiedSns.Contains(sn)))
+            UnplacedDevices.Add(CreateDeviceNode(sn, 0, 0, "", TopologyDeviceKind.Unknown, channelsBySn, pdSns, wbaSns));
     }
 
-    private TopologyDeviceViewModel CreateDevice(
-        string deviceSn,
-        int slotPosition,
-        string slotLabel,
+    private TopologyNodeViewModel CreateNode(
+        TopologyNodeSettings nodeSettings,
         HashSet<string> pdSns,
         HashSet<string> wbaSns,
         Dictionary<string, List<LaserChannel>> channelsBySn)
     {
-        var kind = pdSns.Contains(deviceSn) ? TopologyDeviceKind.Pd
-            : wbaSns.Contains(deviceSn) ? TopologyDeviceKind.Wba
-            : TopologyDeviceKind.Unknown;
-
-        var device = new TopologyDeviceViewModel
+        if (nodeSettings.Kind == TopologyNodeKind.Device)
         {
+            return CreateDeviceNode(
+                nodeSettings.DeviceSn, nodeSettings.X, nodeSettings.Y, nodeSettings.Label,
+                TopologyDeviceKind.Unknown, channelsBySn, pdSns, wbaSns);
+        }
+
+        return new TopologyNodeViewModel
+        {
+            Id = nodeSettings.Id,
+            Kind = nodeSettings.Kind,
+            X = nodeSettings.X,
+            Y = nodeSettings.Y,
+            Label = nodeSettings.Label,
+            PortCount = nodeSettings.PortCount
+        };
+    }
+
+    private TopologyNodeViewModel CreateDeviceNode(
+        string deviceSn,
+        double x,
+        double y,
+        string label,
+        TopologyDeviceKind kindFallback,
+        Dictionary<string, List<LaserChannel>> channelsBySn,
+        HashSet<string>? pdSns,
+        HashSet<string>? wbaSns)
+    {
+        var kind = pdSns != null && pdSns.Contains(deviceSn) ? TopologyDeviceKind.Pd
+            : wbaSns != null && wbaSns.Contains(deviceSn) ? TopologyDeviceKind.Wba
+            : kindFallback;
+
+        var device = new TopologyNodeViewModel
+        {
+            Id = $"dev-{deviceSn}",
+            Kind = TopologyNodeKind.Device,
+            X = x,
+            Y = y,
+            Label = label,
             DeviceSn = deviceSn,
-            SlotPosition = slotPosition,
-            SlotLabel = slotLabel,
-            Kind = kind
+            DeviceKind = kind
         };
 
         if (kind == TopologyDeviceKind.Pd
             && channelsBySn.TryGetValue(deviceSn, out var channels))
         {
-            foreach (var channel in channels.OrderBy(c => c.ChannelIndex))
+            foreach (var channel in channels)
             {
                 var chip = new TopologyChannelChipViewModel
                 {
                     ChannelId = channel.Id,
                     ChannelName = channel.ChannelName,
+                    DisplayIndex = channel.ChannelIndex,
                     Device = device
                 };
                 device.Channels.Add(chip);
@@ -226,7 +343,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
         if (!_devicesBySn.TryGetValue(deviceSn, out var list))
         {
-            list = new List<TopologyDeviceViewModel>();
+            list = new List<TopologyNodeViewModel>();
             _devicesBySn[deviceSn] = list;
         }
         list.Add(device);
@@ -303,8 +420,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
                 if (chip.Device is { } device)
                 {
                     device.IsFlashing = true;
-                    var rack = Racks.FirstOrDefault(r => r.Devices.Contains(device));
-                    if (rack is not null)
+                    foreach (var rack in RackNodes.Where(r => r.ContainedDevices.Contains(device)))
                         rack.IsFlashing = true;
                 }
             }
@@ -335,7 +451,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         };
     }
 
-    // ── 区带刷新（最坏优先：通道 → 设备 → 机柜）──────────────────
+    // ── 区带刷新（最坏优先：通道 → 设备 → 分光器/工位 → 边 → 机柜）──
 
     private void RefreshZones()
     {
@@ -364,35 +480,64 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         var now = DateTime.Now;
         foreach (var (sn, devices) in _devicesBySn)
         {
-            if (devices.All(d => d.Kind != TopologyDeviceKind.Wba))
+            if (devices.All(d => d.DeviceKind != TopologyDeviceKind.Wba))
                 continue;
 
             var online = _wbaLastSeen.TryGetValue(sn, out var lastSeen) && now - lastSeen <= _staleAfter;
-            foreach (var device in devices.Where(d => d.Kind == TopologyDeviceKind.Wba))
+            foreach (var device in devices.Where(d => d.DeviceKind == TopologyDeviceKind.Wba))
                 device.IsOnline = online;
         }
     }
 
     private void RecomputeAggregates()
     {
-        foreach (var device in Racks.SelectMany(r => r.Devices).Concat(UnplacedDevices))
+        // 设备区带（PD：通道最坏；WBA：在线性；未知 SN：按 Unknown 黄警示由 XAML 承担）
+        foreach (var node in GraphNodes.Where(n => n.Kind == TopologyNodeKind.Device).Concat(UnplacedDevices))
         {
-            device.Zone = TopologyProjection.DeviceZone(
-                device.Channels.Select(c => c.Zone),
-                device.IsOnline || device.Kind == TopologyDeviceKind.Unknown);
-            if (device.Zone != TopologyZone.Violation)
-                device.IsFlashing = false;
+            node.Zone = TopologyProjection.DeviceZone(
+                node.Channels.Select(c => c.Zone),
+                node.IsOnline || node.DeviceKind == TopologyDeviceKind.Unknown);
+            if (node.Zone != TopologyZone.Violation)
+                node.IsFlashing = false;
         }
 
-        foreach (var rack in Racks)
+        // 边区带：通道源 = 通道区带；节点源 = 源节点区带
+        foreach (var link in Links)
         {
-            rack.Zone = TopologyProjection.WorstZone(rack.Devices.Select(d => d.Zone));
+            link.Zone = link.FromChip?.Zone ?? link.FromNode.Zone;
+        }
+
+        // 图元区带（Splitter/Station）：入边最坏优先，visited 防环（配置不应成环，防御性）
+        var computed = new HashSet<TopologyNodeViewModel>();
+        foreach (var node in GraphNodes.Where(n => n.Kind is TopologyNodeKind.Splitter or TopologyNodeKind.Station))
+            ComputeGraphNodeZone(node, computed);
+
+        // 机柜区带（物理视图聚合）
+        foreach (var rack in RackNodes)
+        {
+            rack.Zone = TopologyProjection.WorstZone(rack.ContainedDevices.Select(d => d.Zone));
             if (rack.Zone != TopologyZone.Violation)
                 rack.IsFlashing = false;
 
-            var online = rack.Devices.Count(d => d.IsOnline);
-            rack.SummaryText = _localization.GetFormat("Topology.RackSummary", online, rack.Devices.Count);
+            var online = rack.ContainedDevices.Count(d => d.IsOnline);
+            rack.SummaryText = _localization.GetFormat("Topology.RackSummary", online, rack.ContainedDevices.Count);
         }
+    }
+
+    private void ComputeGraphNodeZone(TopologyNodeViewModel node, HashSet<TopologyNodeViewModel> computed)
+    {
+        if (!computed.Add(node))
+            return;
+
+        // 分光器入边 = 通道源边；工位入边 = 通道源边或上游节点源边（上游先递归计算）
+        foreach (var link in Links.Where(l => ReferenceEquals(l.ToNode, node)))
+        {
+            if (link.FromChip is null && !computed.Contains(link.FromNode))
+                ComputeGraphNodeZone(link.FromNode, computed);
+        }
+
+        node.Zone = TopologyProjection.WorstZone(
+            Links.Where(l => ReferenceEquals(l.ToNode, node)).Select(l => l.Zone));
     }
 
     private void StopAllFlashing()
@@ -400,11 +545,15 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         _flashStopTimer.Stop();
         foreach (var chip in _chipMap.Values)
             chip.IsFlashing = false;
-        foreach (var device in Racks.SelectMany(r => r.Devices).Concat(UnplacedDevices))
-            device.IsFlashing = false;
-        foreach (var rack in Racks)
-            rack.IsFlashing = false;
+        foreach (var node in GraphNodes.Concat(UnplacedDevices).Concat(RackNodes))
+            node.IsFlashing = false;
     }
+
+    // ── 视图切换 / 下钻 ─────────────────────────────────────────
+
+    /// <summary>机柜下钻：点击机房俯视中的机柜色块，右侧显示其槽位/设备/通道详情。</summary>
+    [RelayCommand]
+    private void SelectRack(TopologyNodeViewModel rack) => SelectedRack = rack;
 
     public void Dispose()
     {

@@ -5,6 +5,12 @@
              xmlns:topo="clr-namespace:LightSourceMonitor.Services.Topology">
     <UserControl.Resources>
 
+        <!-- 区带 → 边框色（各图元共用） -->
+        <SolidColorBrush x:Key="ZoneNoneBrush" Color="#444455"/>
+        <SolidColorBrush x:Key="ZoneNormalBrush" Color="#2E8B6A"/>
+        <SolidColorBrush x:Key="ZoneApproachBrush" Color="#FFAB00"/>
+        <SolidColorBrush x:Key="ZoneViolationBrush" Color="#FF1744"/>
+
         <!-- 通道小方格：拓扑最小状态单元 -->
         <Style x:Key="ChannelChip" TargetType="Border">
             <Setter Property="Width" Value="26"/>
@@ -65,16 +71,36 @@
             </Style.Triggers>
         </Style>
 
-        <!-- 设备卡（右侧机柜详情 / 底部未放置区共用） -->
-        <DataTemplate x:Key="DeviceCard" DataType="{x:Type vm:TopologyDeviceViewModel}">
-            <Border Width="300" Margin="0,0,8,8" Padding="10" CornerRadius="6"
-                    Background="#1B1B2F" BorderThickness="1">
+        <!-- 通道 chips 容器 -->
+        <DataTemplate x:Key="ChannelChips">
+            <ItemsControl ItemsSource="{Binding Channels}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:TopologyChannelChipViewModel}">
+                        <Border Style="{StaticResource ChannelChip}">
+                            <TextBlock Text="{Binding ChannelName}" FontSize="9" FontFamily="Consolas"
+                                       Foreground="#E8E8F0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DataTemplate>
+
+        <!-- 设备节点卡（物理详情 / 光路视图 / 未放置区共用） -->
+        <DataTemplate x:Key="DeviceNodeCard" DataType="{x:Type vm:TopologyNodeViewModel}">
+            <Border Width="{Binding Width, Mode=OneWay}" Margin="0,0,8,8" Padding="10" CornerRadius="6"
+                    Background="#1B1B2F" BorderThickness="1"
+                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="BorderBrush" Value="#334466"/>
                         <Setter Property="Opacity" Value="1"/>
                         <Style.Triggers>
-                            <DataTrigger Binding="{Binding Kind}" Value="Unknown">
+                            <DataTrigger Binding="{Binding DeviceKind}" Value="Unknown">
                                 <Setter Property="BorderBrush" Value="#FFAB00"/>
                                 <Setter Property="ToolTip" Value="{DynamicResource Topology.UnknownDevice}"/>
                             </DataTrigger>
@@ -108,12 +134,10 @@
                     <DockPanel Margin="0,0,0,6">
                         <Border DockPanel.Dock="Left" Background="#151525" CornerRadius="4" Padding="6,1" Margin="0,0,8,0"
                                 VerticalAlignment="Center">
-                            <TextBlock FontFamily="Consolas" Foreground="#9898B0" FontSize="11">
-                                <Run Text="{Binding SlotPosition, Mode=OneWay, StringFormat='#{0}'}"/>
-                            </TextBlock>
+                            <TextBlock FontFamily="Consolas" Foreground="#9898B0" FontSize="11" Text="{Binding KindText, Mode=OneWay}"/>
                         </Border>
-                        <TextBlock DockPanel.Dock="Left" Text="{Binding SlotLabel}" Foreground="#9898B0"
-                                   FontSize="11" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <TextBlock Text="{Binding Label}" Foreground="#9898B0" FontSize="11"
+                                   VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBlock Text="{Binding EnvironmentText}" Foreground="#9898B0" FontSize="11"
                                    VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -132,21 +156,40 @@
                             <TextBlock Text="{Binding DeviceSn}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="13"/>
                         </StackPanel>
                     </DockPanel>
-                    <ItemsControl ItemsSource="{Binding Channels}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:TopologyChannelChipViewModel}">
-                                <Border Style="{StaticResource ChannelChip}">
-                                    <TextBlock Text="{Binding ChannelName}" FontSize="9" FontFamily="Consolas"
-                                               Foreground="#E8E8F0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChannelChips}"/>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- 分光器节点（纯拓扑实体，状态由下游通道推断） -->
+        <DataTemplate x:Key="SplitterNode" DataType="{x:Type vm:TopologyNodeViewModel}">
+            <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}"
+                    CornerRadius="10" Background="#2A2A44" BorderThickness="2"
+                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}"
+                    BorderBrush="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Label}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="12"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Foreground="#9898B0" FontSize="10" FontFamily="Consolas" HorizontalAlignment="Center"
+                               Margin="0,2,0,0">
+                        <Run Text="{DynamicResource Topology.SplitterPorts}"/>
+                        <Run Text="{Binding PortCount, Mode=OneWay}"/>
+                    </TextBlock>
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+
+        <!-- 工位节点（光的消费端，状态由上游通道推断） -->
+        <DataTemplate x:Key="StationNode" DataType="{x:Type vm:TopologyNodeViewModel}">
+            <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}"
+                    CornerRadius="6" Background="#1B1B2F" BorderThickness="2"
+                    Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}"
+                    BorderBrush="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}">
+                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="{Binding Label}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="13"
+                               HorizontalAlignment="Center"/>
+                    <Ellipse Width="8" Height="8" Fill="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}"
+                             HorizontalAlignment="Center" Margin="0,3,0,0"/>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -159,11 +202,11 @@
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
-        <!-- 页头：机房名 + 全局状态 + 图例 -->
+        <!-- 页头：机房名 + 全局状态 + 视图切换 + 图例 -->
         <DockPanel Grid.Row="0" Margin="4,2,4,10">
             <TextBlock DockPanel.Dock="Left" Text="{Binding SiteName}" FontSize="16" FontWeight="SemiBold"
                        Foreground="#E8E8F0" VerticalAlignment="Center"/>
-            <TextBlock x:Name="HeaderText" Text="{Binding HeaderStatusText}" FontWeight="Bold" FontSize="14"
+            <TextBlock Text="{Binding HeaderStatusText}" FontWeight="Bold" FontSize="14"
                        Margin="16,0,0,0" VerticalAlignment="Center">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
@@ -179,7 +222,18 @@
                     </Style>
                 </TextBlock.Style>
             </TextBlock>
+
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                <Border Background="#1B1B2F" CornerRadius="6" Padding="2" Margin="0,0,16,0">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="RbPhysicalView" GroupName="TopologyView" Margin="8,4"
+                                    IsChecked="{Binding IsPhysicalView, Mode=TwoWay}" Cursor="Hand"
+                                    Content="{DynamicResource Topology.ViewPhysical}" Style="{StaticResource {x:Type RadioButton}}"/>
+                        <RadioButton x:Name="RbOpticalView" GroupName="TopologyView" Margin="8,4"
+                                    IsChecked="{Binding IsOpticalView, Mode=TwoWay}" Cursor="Hand"
+                                    Content="{DynamicResource Topology.ViewOptical}" Style="{StaticResource {x:Type RadioButton}}"/>
+                    </StackPanel>
+                </Border>
                 <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
                 <TextBlock Text="{DynamicResource Topology.LegendNormal}" Foreground="#9898B0" FontSize="11" Margin="0,0,12,0"/>
                 <Ellipse Width="9" Height="9" Fill="#FFAB00" Margin="0,0,4,0"/>
@@ -191,7 +245,7 @@
             </StackPanel>
         </DockPanel>
 
-        <!-- 主体：机房俯视（左） + 机柜详情（右） -->
+        <!-- 主体：双视图（物理布局 / 光路拓扑）+ 右侧详情 -->
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="62*"/>
@@ -199,36 +253,120 @@
                 <ColumnDefinition Width="38*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- 未配置引导 -->
+            <!-- ══ 视图一：光路拓扑（通道→分光器→工位，边=通道区带）══ -->
             <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12"
-                    Visibility="{Binding IsConfigured, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-                <TextBlock Text="{DynamicResource Topology.NotConfigured}" Foreground="#9898B0" FontSize="13"
-                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                           TextAlignment="Center"/>
+                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{DynamicResource Topology.OpticalTitle}" Foreground="#9898B0" FontSize="12"
+                               Margin="4,0,0,8"/>
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                        <Grid Width="{Binding GraphWidth}" Height="{Binding GraphHeight}">
+                            <!-- 连线层（节点之下） -->
+                            <ItemsControl ItemsSource="{Binding Links}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TopologyLinkViewModel}">
+                                        <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
+                                              X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
+                                              StrokeThickness="2" StrokeDashArray="4 2" Cursor="Hand">
+                                            <Line.Style>
+                                                <Style TargetType="Line">
+                                                    <Setter Property="Stroke" Value="#444455"/>
+                                                    <Setter Property="ToolTip" Value="{Binding ToolTipText, Mode=OneWay}"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Zone}" Value="Normal">
+                                                            <Setter Property="Stroke" Value="#2E8B6A"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Zone}" Value="Approach">
+                                                            <Setter Property="Stroke" Value="#FFAB00"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Zone}" Value="Violation">
+                                                            <Setter Property="Stroke" Value="#FF1744"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Line.Style>
+                                        </Line>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <!-- 节点层：Device / Splitter / Station（Rack 在光路视图隐藏） -->
+                            <ItemsControl ItemsSource="{Binding GraphNodes}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <Canvas/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
+                                        <ContentControl Content="{Binding}">
+                                            <ContentControl.Style>
+                                                <Style TargetType="ContentControl">
+                                                    <Setter Property="ContentTemplate" Value="{StaticResource DeviceNodeCard}"/>
+                                                    <Setter Property="Visibility" Value="Visible"/>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Rack">
+                                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Splitter">
+                                                            <Setter Property="ContentTemplate" Value="{StaticResource SplitterNode}"/>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding Kind}" Value="Station">
+                                                            <Setter Property="ContentTemplate" Value="{StaticResource StationNode}"/>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </ContentControl.Style>
+                                        </ContentControl>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Grid>
+                    </ScrollViewer>
+                </Grid>
             </Border>
 
-            <!-- 机房俯视：机柜色块（Canvas 网格定位，点击选中下钻） -->
-            <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12"
-                    Visibility="{Binding IsConfigured, Converter={StaticResource BoolToVisibility}}">
+            <!-- ══ 视图二：机房布局（物理俯视）══
+                 注意：Visibility 全部走 Style 触发器（Local value 会覆盖 Style Setter，导致视图切换失效）；
+                 未配置时 RackNodes 为空 → 空画布，由下方引导面板叠放提示。 -->
+            <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Visible"/>
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsPhysicalView}" Value="False">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <ItemsControl ItemsSource="{Binding Racks}">
+                    <ItemsControl ItemsSource="{Binding RackNodes}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
                                 <Canvas/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:TopologyRackViewModel}">
-                                <!-- Button 仅用于点击选中（ListBox 语义），模板完全自定义 -->
+                            <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
                                 <Button Command="{Binding DataContext.SelectRackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}"
-                                        Canvas.Left="{Binding CanvasX}" Canvas.Top="{Binding CanvasY}"
+                                        Canvas.Left="{Binding X, Mode=OneWay}" Canvas.Top="{Binding Y, Mode=OneWay}"
                                         Focusable="False" Cursor="Hand">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="RackCard" Width="160" Height="180" CornerRadius="8"
                                                     Padding="10" Background="#1B1B2F" BorderThickness="2"
-                                                    BorderBrush="#3A3A55">
+                                                    BorderBrush="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto"/>
@@ -255,12 +393,12 @@
                                                                 </Style>
                                                             </Ellipse.Style>
                                                         </Ellipse>
-                                                        <TextBlock Text="{Binding Name}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="14"/>
+                                                        <TextBlock Text="{Binding Label}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="14"/>
                                                     </DockPanel>
                                                     <TextBlock Grid.Row="1" Text="{Binding SummaryText}" Foreground="#9898B0"
                                                                FontSize="11" Margin="0,6,0,0"/>
-                                                    <ItemsControl Grid.Row="2" ItemsSource="{Binding Devices}" Margin="0,8,0,0"
-                                                                   VerticalAlignment="Center">
+                                                    <ItemsControl Grid.Row="2" ItemsSource="{Binding ContainedDevices}" Margin="0,8,0,0"
+                                                                  VerticalAlignment="Center">
                                                         <ItemsControl.ItemsPanel>
                                                             <ItemsPanelTemplate>
                                                                 <WrapPanel/>
@@ -268,15 +406,15 @@
                                                         </ItemsControl.ItemsPanel>
                                                         <ItemsControl.ItemTemplate>
                                                             <DataTemplate>
-                                                                <!-- 机柜内设备微缩块：宽度按设备，颜色随设备 Zone -->
+                                                                <!-- 机柜内设备微缩块：颜色随设备 Zone -->
                                                                 <Border Width="30" Height="18" Margin="0,0,4,4" CornerRadius="3"
-                                                                        BorderThickness="1" ToolTip="{Binding DeviceSn}">
+                                                                        BorderThickness="1" ToolTip="{Binding DeviceSn, Mode=OneWay}">
                                                                     <Border.Style>
                                                                         <Style TargetType="Border">
                                                                             <Setter Property="Background" Value="#2A2A44"/>
                                                                             <Setter Property="BorderBrush" Value="#444455"/>
                                                                             <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding Kind}" Value="Unknown">
+                                                                                <DataTrigger Binding="{Binding DeviceKind}" Value="Unknown">
                                                                                     <Setter Property="BorderBrush" Value="#FFAB00"/>
                                                                                 </DataTrigger>
                                                                                 <DataTrigger Binding="{Binding Zone}" Value="Normal">
@@ -294,7 +432,7 @@
                                                                             </Style.Triggers>
                                                                         </Style>
                                                                     </Border.Style>
-                                                                    <TextBlock Text="{Binding Kind}" FontSize="9" FontFamily="Consolas"
+                                                                    <TextBlock Text="{Binding KindText, Mode=OneWay}" FontSize="9" FontFamily="Consolas"
                                                                                Foreground="#9898B0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                                                 </Border>
                                                             </DataTemplate>
@@ -330,8 +468,30 @@
                 </ScrollViewer>
             </Border>
 
-            <!-- 选中机柜详情 -->
-            <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12">
+            <!-- 未配置引导（物理视图下的空态） -->
+            <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Visibility" Value="Collapsed"/>
+                        <Style.Triggers>
+                            <MultiDataTrigger>
+                                <MultiDataTrigger.Conditions>
+                                    <Condition Binding="{Binding IsConfigured}" Value="False"/>
+                                    <Condition Binding="{Binding IsPhysicalView}" Value="True"/>
+                                </MultiDataTrigger.Conditions>
+                                <Setter Property="Visibility" Value="Visible"/>
+                            </MultiDataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <TextBlock Text="{DynamicResource Topology.NotConfigured}" Foreground="#9898B0" FontSize="13"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                           TextAlignment="Center"/>
+            </Border>
+
+            <!-- 右侧：选中机柜详情（物理视图的物理下钻） -->
+            <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12"
+                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -357,12 +517,11 @@
                                 </Style>
                             </Ellipse.Style>
                         </Ellipse>
-                        <TextBlock Text="{Binding SelectedRack.Name}" Foreground="#E8E8F0" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding SelectedRack.Label}" Foreground="#E8E8F0" FontSize="15" FontWeight="SemiBold"/>
                         <TextBlock Text="{Binding SelectedRack.SummaryText}" Foreground="#9898B0" FontSize="11"
                                    HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     </DockPanel>
 
-                    <!-- 未选中提示（未选机柜时显示，选中后隐藏） -->
                     <TextBlock Grid.Row="1" Text="{DynamicResource Topology.SelectRackHint}" Foreground="#55556A"
                                FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                                TextAlignment="Center">
@@ -380,9 +539,17 @@
 
                     <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                                   HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding SelectedRack.Devices}" ItemTemplate="{StaticResource DeviceCard}"/>
+                        <ItemsControl ItemsSource="{Binding SelectedRack.ContainedDevices}"
+                                      ItemTemplate="{StaticResource DeviceNodeCard}"/>
                     </ScrollViewer>
                 </Grid>
+            </Border>
+
+            <!-- 右侧：光路说明（光路视图时替换详情栏，后续 B2 设计器占位） -->
+            <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12"
+                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                <TextBlock Text="{DynamicResource Topology.OpticalHint}" Foreground="#9898B0" FontSize="12"
+                           VerticalAlignment="Center" TextWrapping="Wrap"/>
             </Border>
         </Grid>
 
@@ -400,7 +567,7 @@
             </Border.Style>
             <StackPanel>
                 <TextBlock Text="{DynamicResource Topology.Unplaced}" Foreground="#9898B0" FontSize="12" Margin="2,0,0,6"/>
-                <ItemsControl ItemsSource="{Binding UnplacedDevices}" ItemTemplate="{StaticResource DeviceCard}">
+                <ItemsControl ItemsSource="{Binding UnplacedDevices}" ItemTemplate="{StaticResource DeviceNodeCard}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
                             <WrapPanel/>

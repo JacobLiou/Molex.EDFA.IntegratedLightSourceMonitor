@@ -95,6 +95,11 @@
     <sys:String x:Key="Topology.Unplaced">未放置设备（采集域存在、拓扑未摆放）</sys:String>
     <sys:String x:Key="Topology.UnknownDevice">采集配置中未找到此设备（检查 Driver 设置或拓扑配置）</sys:String>
     <sys:String x:Key="Topology.NotConfigured">拓扑未配置：在 config/TopologyConfig.json 中定义机房、机柜与槽位（详见 docs/architecture 拓扑说明）</sys:String>
+    <sys:String x:Key="Topology.ViewPhysical">机房布局</sys:String>
+    <sys:String x:Key="Topology.ViewOptical">光路拓扑</sys:String>
+    <sys:String x:Key="Topology.OpticalTitle">光路拓扑：设备通道 → 分光器 → 工位（连线颜色 = 源通道区带）</sys:String>
+    <sys:String x:Key="Topology.OpticalHint">光路拓扑回答"坏了影响谁"：&#10;&#10;· 连线颜色 = 源通道实时区带（绿=正常 / 黄=接近 / 红=超限 / 灰=无数据）&#10;· 分光器/工位边框 = 上游通道最坏状态&#10;· 悬停连线可查看"通道 → 目标"路径&#10;&#10;（机房布局视图回答"哪里坏"，两视图共享同一拓扑数据）</sys:String>
+    <sys:String x:Key="Topology.SplitterPorts">端口: </sys:String>
 
     <!-- ── 总览页 ────────────────────────────────────────────────── -->
     <sys:String x:Key="Overview.PdList">PD 设备列表</sys:String>

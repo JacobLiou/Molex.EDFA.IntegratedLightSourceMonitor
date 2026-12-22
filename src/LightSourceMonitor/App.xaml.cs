@@ -292,7 +292,7 @@ public partial class App : Application
 
     /// <summary>
     /// 加载机房拓扑配置（config/TopologyConfig.json，缺失或损坏时空配置——拓扑页显示引导文案，不阻断启动）。
-    /// 与采集域（DriverSettings）通过 DeviceSN 弱关联，加载顺序上无依赖。
+    /// v1（层级树）自动迁移 v2（统一图模型）；与采集域（DriverSettings）通过 DeviceSN 弱关联。
     /// </summary>
     private static TopologySettings LoadTopologySettings()
     {
@@ -302,12 +302,19 @@ public partial class App : Application
             if (!File.Exists(topologyPath))
                 return new TopologySettings();
 
+            // 枚举以字符串读写（Node Kind 可读 JSON）；与 DriverConfig 的 CliJsonOptions 分离
+            var topologyJsonOptions = new JsonSerializerOptions(CliJsonOptions)
+            {
+                Converters = { new JsonStringEnumConverter() }
+            };
+
             var settings = JsonSerializer.Deserialize<TopologySettings>(
-                File.ReadAllText(topologyPath), CliJsonOptions);
+                File.ReadAllText(topologyPath), topologyJsonOptions);
             if (settings != null)
             {
-                Log.Information("Topology config loaded: site='{SiteName}', racks={RackCount}",
-                    settings.SiteName, settings.Racks.Count);
+                settings.NormalizeToV2();
+                Log.Information("Topology config loaded (v{Version}): site='{SiteName}', nodes={NodeCount}, links={LinkCount}",
+                    settings.Version, settings.SiteName, settings.Nodes.Count, settings.Links.Count);
                 return settings;
             }
         }

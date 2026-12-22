@@ -1,33 +1,22 @@
 {
+  "Version": 2,
   "SiteName": "光源机房 A",
-  "Racks": [
-    {
-      "RackId": "R1",
-      "Name": "机柜 A1",
-      "Row": 0,
-      "Column": 0,
-      "Slots": [
-        { "Position": 1, "DeviceSn": "SIM-PD-001", "Label": "PD 阵列" }
-      ]
-    },
-    {
-      "RackId": "R2",
-      "Name": "机柜 A2",
-      "Row": 0,
-      "Column": 1,
-      "Slots": [
-        { "Position": 1, "DeviceSn": "WBA-001", "Label": "环境监测" }
-      ]
-    },
-    {
-      "RackId": "R3",
-      "Name": "机柜 B1",
-      "Row": 1,
-      "Column": 0,
-      "Slots": [
-        { "Position": 1, "DeviceSn": "SIM-PD-002", "Label": "PD 阵列" },
-        { "Position": 2, "DeviceSn": "WBA-002", "Label": "环境监测" }
-      ]
-    }
+  "Nodes": [
+    { "Id": "rack-r1", "Kind": "Rack", "X": 20, "Y": 20, "Label": "机柜 A1" },
+    { "Id": "dev-sim-pd-001", "Kind": "Device", "X": 36, "Y": 56, "DeviceSn": "SIM-PD-001", "ContainerId": "rack-r1", "Label": "PD 阵列" },
+    { "Id": "rack-r2", "Kind": "Rack", "X": 216, "Y": 20, "Label": "机柜 A2" },
+    { "Id": "dev-wba-001", "Kind": "Device", "X": 232, "Y": 56, "DeviceSn": "WBA-001", "ContainerId": "rack-r2", "Label": "环境监测" },
+    { "Id": "rack-r3", "Kind": "Rack", "X": 20, "Y": 236, "Label": "机柜 B1" },
+    { "Id": "dev-sim-pd-002", "Kind": "Device", "X": 36, "Y": 272, "DeviceSn": "SIM-PD-002", "ContainerId": "rack-r3", "Label": "PD 阵列" },
+    { "Id": "dev-wba-002", "Kind": "Device", "X": 36, "Y": 368, "DeviceSn": "WBA-002", "ContainerId": "rack-r3", "Label": "环境监测" },
+    { "Id": "split-1", "Kind": "Splitter", "X": 520, "Y": 120, "Label": "分光器 A", "PortCount": 8 },
+    { "Id": "station-a12", "Kind": "Station", "X": 820, "Y": 60, "Label": "工位 A12" },
+    { "Id": "station-a13", "Kind": "Station", "X": 820, "Y": 200, "Label": "工位 A13" }
+  ],
+  "Links": [
+    { "FromDeviceSn": "SIM-PD-001", "FromChannelIndex": 0, "ToNodeId": "split-1" },
+    { "FromDeviceSn": "SIM-PD-001", "FromChannelIndex": 1, "ToNodeId": "split-1" },
+    { "FromNodeId": "split-1", "ToNodeId": "station-a12" },
+    { "FromNodeId": "split-1", "ToNodeId": "station-a13" }
   ]
 }
