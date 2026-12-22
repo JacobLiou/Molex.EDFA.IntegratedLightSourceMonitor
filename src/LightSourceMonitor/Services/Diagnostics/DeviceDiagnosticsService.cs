@@ -9,6 +9,7 @@ using LightSourceMonitor.Services.Acquisition;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using L10n = LightSourceMonitor.Services.Localization.L10n;
 
 namespace LightSourceMonitor.Services.Diagnostics;
 
@@ -61,16 +62,16 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             .ToList(), "COM 口枚举");
 
         report.Results.Add(usbPd == null
-            ? Warn("环境", "USB 总线", "枚举", "PD USB 枚举失败（libusbK.dll 缺失或加载异常），PD 探测不可用")
-            : Result("环境", "USB 总线", DiagnosticLevel.Pass, "枚举",
+            ? Warn(L10n.Get("Diag.Cat.Env"), L10n.Get("Diag.UsbBusKey"), L10n.Get("Diag.Stage.Enum"), L10n.Get("Diag.UsbEnumFailed"))
+            : Result(L10n.Get("Diag.Cat.Env"), L10n.Get("Diag.UsbBusKey"), DiagnosticLevel.Pass, L10n.Get("Diag.Stage.Enum"),
                 usbPd.Count == 0
-                    ? "未发现 PD 阵列 (VID 05A6 / PID 49A5)"
-                    : $"发现 {usbPd.Count} 个 PD 阵列：{string.Join(" | ", usbPd)}"));
+                    ? L10n.Get("Diag.NoPdArrays")
+                    : L10n.GetFormat("Diag.FoundPdArrays", usbPd.Count, string.Join(" | ", usbPd))));
 
         report.Results.Add(comPorts == null
-            ? Warn("环境", "串口", "枚举", "COM 口枚举失败（请检查系统串口驱动）")
-            : Result("环境", "串口", DiagnosticLevel.Pass, "枚举",
-                comPorts.Count == 0 ? "系统无可用 COM 口" : $"{comPorts.Count} 个：{string.Join(", ", comPorts)}"));
+            ? Warn(L10n.Get("Diag.Cat.Env"), L10n.Get("Diag.SerialKey"), L10n.Get("Diag.Stage.Enum"), L10n.Get("Diag.ComEnumFailed"))
+            : Result(L10n.Get("Diag.Cat.Env"), L10n.Get("Diag.SerialKey"), DiagnosticLevel.Pass, L10n.Get("Diag.Stage.Enum"),
+                comPorts.Count == 0 ? L10n.Get("Diag.NoComPorts") : L10n.GetFormat("Diag.ComPortCount", comPorts.Count, string.Join(", ", comPorts))));
 
         var usbList = usbPd ?? new List<string>();
         var comList = comPorts ?? new List<string>();
@@ -96,7 +97,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         {
             await acquisition!.StopAsync(cancellationToken);
             report.AcquisitionWasPaused = true;
-            report.Results.Add(Result("互斥", "采集服务", DiagnosticLevel.Pass, "预检", "采集已临时暂停，诊断结束后自动恢复"));
+            report.Results.Add(Result(L10n.Get("Diag.Cat.Mutex"), L10n.Get("Diag.Cat.Pd"), DiagnosticLevel.Pass, L10n.Get("Diag.Stage.Preflight"), L10n.Get("Diag.AcqPaused")));
         }
 
         try
@@ -109,8 +110,8 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             }
             else
             {
-                report.Results.Add(Result("PD", "(全部)", DiagnosticLevel.Skipped, "探测",
-                    "Simulated 模式：PD 配置为模拟占位（SIM-*），跳过真机探测。真实联调请将 Driver.Mode 切换为 Hardware"));
+                report.Results.Add(Result(L10n.Get("Diag.Cat.Pd"), L10n.Get("Diag.AllDevicesKey"), DiagnosticLevel.Skipped, L10n.Get("Diag.Stage.Probe"),
+                    L10n.Get("Diag.SimulatedSkipped")));
             }
 
             // ── 5. WBA 逐设备探测（串口直连，与运行模式无关）──────────────
@@ -128,7 +129,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             if (wasRunning)
             {
                 await acquisition!.StartAsync(cancellationToken);
-                report.Results.Add(Result("互斥", "采集服务", DiagnosticLevel.Pass, "恢复", "采集已恢复运行"));
+                report.Results.Add(Result(L10n.Get("Diag.Cat.Mutex"), L10n.Get("Diag.Cat.Pd"), DiagnosticLevel.Pass, L10n.Get("Diag.Stage.Resume"), L10n.Get("Diag.AcqResumed")));
             }
         }
 
@@ -164,8 +165,8 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                     Kind = DiscoveredDeviceKind.PdUsb,
                     Key = instance,
                     Description = channelCount is int n
-                        ? $"PD 阵列（探测到 {n} 通道）"
-                        : "PD 阵列（通道数未能读取，模板按 8 通道生成）",
+                        ? L10n.GetFormat("Diag.PdDiscoveredWithChannels", n)
+                        : L10n.Get("Diag.PdDiscoveredNoChannels"),
                     UsbInstanceId = instance,
                     PdChannelCount = channelCount
                 });
@@ -190,7 +191,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                     {
                         Kind = DiscoveredDeviceKind.ComPort,
                         Key = port,
-                        Description = isWba ? "已识别为 WBA（响应 DD 帧）" : "无 WBA 响应（其他串口设备）",
+                        Description = isWba ? L10n.Get("Diag.IsWba") : L10n.Get("Diag.NotWba"),
                         IsWba = isWba,
                         IsSelected = isWba
                     });
@@ -245,7 +246,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
 
         if (string.IsNullOrWhiteSpace(driverConfigJson))
         {
-            error = "配置内容为空，请先扫描并生成接入配置";
+            error = L10n.Get("Diag.SnippetEmpty");
             return false;
         }
 
@@ -256,14 +257,14 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         }
         catch (JsonException ex)
         {
-            error = "JSON 解析失败: " + ex.Message;
+            error = L10n.GetFormat("Diag.JsonParseFailed", ex.Message);
             return false;
         }
 
         var validation = driver.ValidateConfiguration();
         if (!validation.IsValid)
         {
-            error = "配置校验未通过：" + string.Join("；", validation.Errors);
+            error = L10n.GetFormat("Diag.ConfigInvalid", string.Join("；", validation.Errors));
             return false;
         }
 
@@ -279,7 +280,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         }
         catch (Exception ex)
         {
-            error = "写入失败: " + ex.Message;
+            error = L10n.GetFormat("Diag.WriteFailed", ex.Message);
             return false;
         }
     }
@@ -291,12 +292,12 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         var path = GetGeneratedConfigPath();
         if (!File.Exists(path))
         {
-            message = "未发现向导生成的配置（config/DriverConfig.json）";
+            message = L10n.Get("Diag.NoWizardConfig");
             return false;
         }
 
         File.Delete(path);
-        message = "已删除 config/DriverConfig.json，重启后恢复 appsettings.json 原配置";
+        message = L10n.Get("Diag.WizardRemoved");
         _logger.LogInformation("Wizard driver config removed: {Path}", path);
         return true;
     }
@@ -331,28 +332,28 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         try
         {
             if (!driver.Open(device.UsbAddress))
-                return Fail("PD", device.DeviceSN, "打开", $"Open({device.UsbAddress}) 失败：未枚举到匹配设备或被其他进程占用");
+                return Fail(L10n.Get("Diag.Cat.Pd"), device.DeviceSN, L10n.Get("Diag.Stage.Open"), L10n.GetFormat("Diag.PdOpenFailed", device.UsbAddress));
 
             if (!driver.Initialize())
-                return Fail("PD", device.DeviceSN, "初始化", "MFG 信息读取 (0xFF01) 失败（详见日志）");
+                return Fail(L10n.Get("Diag.Cat.Pd"), device.DeviceSN, L10n.Get("Diag.Stage.Init"), L10n.Get("Diag.PdInitFailed"));
 
             var powers = driver.GetActualPower();
             if (powers is not { Length: > 0 })
-                return Fail("PD", device.DeviceSN, "读取", "功率快照 (0xFF0A) 读取失败（详见日志）");
+                return Fail(L10n.Get("Diag.Cat.Pd"), device.DeviceSN, L10n.Get("Diag.Stage.Read"), L10n.Get("Diag.PdReadFailed"));
 
             return new DeviceDiagnosticResult
             {
-                Category = "PD",
+                Category = L10n.Get("Diag.Cat.Pd"),
                 DeviceKey = device.DeviceSN,
                 Level = DiagnosticLevel.Pass,
-                Stage = "读取",
+                Stage = L10n.Get("Diag.Stage.Read"),
                 Elapsed = sw.Elapsed,
-                Details = $"读取成功：{powers.Length} 通道，CH1={powers[0]:F2} dBm，CH{powers.Length}={powers[^1]:F2} dBm（MFG 信息见日志）"
+                Details = L10n.GetFormat("Diag.PdReadOk", powers.Length, powers[0].ToString("F2"), powers.Length, powers[^1].ToString("F2"))
             };
         }
         catch (Exception ex)
         {
-            return Fail("PD", device.DeviceSN, "异常", ex.Message);
+            return Fail(L10n.Get("Diag.Cat.Pd"), device.DeviceSN, L10n.Get("Diag.Stage.Error"), ex.Message);
         }
     }
 
@@ -363,27 +364,28 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         try
         {
             if (!driver.Open(device.ComPort))
-                return Fail("WBA", device.DeviceSN, "打开", $"打开 {device.ComPort} 失败：端口不存在或被占用");
+                return Fail(L10n.Get("Diag.Cat.Wba"), device.DeviceSN, L10n.Get("Diag.Stage.Open"), L10n.GetFormat("Diag.WbaOpenFailed", device.ComPort));
 
             var telemetry = driver.ReadTelemetry(device.DeviceSN);
             if (telemetry == null)
-                return Fail("WBA", device.DeviceSN, "读取", $"读取 {device.ComPort} 遥测失败（帧无响应或校验失败，详见日志）");
+                return Fail(L10n.Get("Diag.Cat.Wba"), device.DeviceSN, L10n.Get("Diag.Stage.Read"), L10n.GetFormat("Diag.WbaReadFailed", device.ComPort));
 
             return new DeviceDiagnosticResult
             {
-                Category = "WBA",
+                Category = L10n.Get("Diag.Cat.Wba"),
                 DeviceKey = $"{device.DeviceSN} ({device.ComPort})",
                 Level = DiagnosticLevel.Pass,
-                Stage = "读取",
+                Stage = L10n.Get("Diag.Stage.Read"),
                 Elapsed = sw.Elapsed,
-                Details = $"温度[{string.Join("/", telemetry.Temperatures.Select(v => v.ToString("F1")))}]°C " +
-                          $"电压[{string.Join("/", telemetry.Voltages.Select(v => v.ToString("F2")))}]V " +
-                          $"气压 {telemetry.AtmospherePressure:F1}"
+                Details = L10n.GetFormat("Diag.WbaTelemetry",
+                    string.Join("/", telemetry.Temperatures.Select(v => v.ToString("F1"))),
+                    string.Join("/", telemetry.Voltages.Select(v => v.ToString("F2"))),
+                    telemetry.AtmospherePressure.ToString("F1"))
             };
         }
         catch (Exception ex)
         {
-            return Fail("WBA", device.DeviceSN, "异常", ex.Message);
+            return Fail(L10n.Get("Diag.Cat.Wba"), device.DeviceSN, L10n.Get("Diag.Stage.Error"), ex.Message);
         }
     }
 
@@ -393,18 +395,18 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         var mode = string.IsNullOrWhiteSpace(_wmServiceSettings.Mode) ? "Socket" : _wmServiceSettings.Mode;
 
         if (string.Equals(mode, "SimulatedCom", StringComparison.OrdinalIgnoreCase) || _wmServiceSettings.IsSimulated)
-            return Result("波长服务", mode, DiagnosticLevel.Skipped, "探测",
-                "波长服务为模拟配置（SimulatedCom / IsSimulated），跳过真机探测");
+            return Result(L10n.Get("Diag.Cat.Wm"), mode, DiagnosticLevel.Skipped, L10n.Get("Diag.Stage.Probe"),
+                L10n.Get("Diag.WmSimSkipped"));
 
         var endpoint = $"{_wmServiceSettings.Host}:{_wmServiceSettings.Port}";
         if (string.IsNullOrWhiteSpace(_wmServiceSettings.Host) || _wmServiceSettings.Port <= 0)
-            return Fail("波长服务", endpoint, "配置", "Host/Port 未配置，无法连接波长服务");
+            return Fail(L10n.Get("Diag.Cat.Wm"), endpoint, L10n.Get("Diag.Stage.Config"), L10n.Get("Diag.WmHostMissing"));
 
         using var driver = new WavelengthServiceDriver(_loggerFactory.CreateLogger<WavelengthServiceDriver>(), _wmServiceOptions);
         try
         {
             if (!await driver.ConnectAsync(_wmServiceSettings.Host, _wmServiceSettings.Port))
-                return Fail("波长服务", endpoint, "连接", "Socket 连接失败（服务未启动或网络不通）");
+                return Fail(L10n.Get("Diag.Cat.Wm"), endpoint, L10n.Get("Diag.Stage.Connect"), L10n.Get("Diag.WmConnectFailed"));
 
             var deviceId = string.IsNullOrWhiteSpace(_wmServiceSettings.QueryDeviceId)
                 ? _driverSettings.GetEffectiveDevices().FirstOrDefault()?.DeviceSN ?? ""
@@ -414,26 +416,26 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             return result is { Wavelength: > 0 }
                 ? new DeviceDiagnosticResult
                 {
-                    Category = "波长服务",
+                    Category = L10n.Get("Diag.Cat.Wm"),
                     DeviceKey = endpoint,
                     Level = DiagnosticLevel.Pass,
-                    Stage = "读取",
+                    Stage = L10n.Get("Diag.Stage.Read"),
                     Elapsed = sw.Elapsed,
-                    Details = $"CH0 读取成功：{result.Value.Wavelength:F4} nm / {result.Value.Power:F2} dBm（查询设备 {deviceId}）"
+                    Details = L10n.GetFormat("Diag.WmCh0Read", result.Value.Wavelength.ToString("F4"), result.Value.Power.ToString("F2"), deviceId)
                 }
                 : new DeviceDiagnosticResult
                 {
-                    Category = "波长服务",
+                    Category = L10n.Get("Diag.Cat.Wm"),
                     DeviceKey = endpoint,
                     Level = DiagnosticLevel.Warn,
-                    Stage = "读取",
+                    Stage = L10n.Get("Diag.Stage.Read"),
                     Elapsed = sw.Elapsed,
-                    Details = $"已连接但未读到有效波长（查询设备 {deviceId}，详见日志）"
+                    Details = L10n.GetFormat("Diag.WmNoValidRead", deviceId)
                 };
         }
         catch (Exception ex)
         {
-            return Fail("波长服务", endpoint, "异常", ex.Message);
+            return Fail(L10n.Get("Diag.Cat.Wm"), endpoint, L10n.Get("Diag.Stage.Error"), ex.Message);
         }
     }
 
@@ -450,29 +452,30 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         var udlDirExists = Directory.Exists(@"C:\Public-T\Software\UDL");
 
         var udlText = udlRegistered
-            ? "UDL COM 已注册（ProgID 解析成功）"
-            : $"UDL COM 未注册——检查公司 UDL 安装包（C:\\Public-T\\Software\\UDL 目录{(udlDirExists ? "存在" : "不存在")}）";
+            ? L10n.Get("Diag.UdlRegistered")
+            : L10n.GetFormat("Diag.UdlNotRegistered", udlDirExists ? L10n.Get("Diag.DirExists") : L10n.Get("Diag.DirMissing"));
 
         if (string.IsNullOrWhiteSpace(path))
             return new DeviceDiagnosticResult
             {
-                Category = "波长计COM",
-                DeviceKey = "UDL 引擎",
+                Category = L10n.Get("Diag.Cat.WmCom"),
+                DeviceKey = L10n.Get("Diag.WmComDeviceKey"),
                 Level = DiagnosticLevel.Skipped,
-                Stage = "探测",
+                Stage = L10n.Get("Diag.Stage.Probe"),
                 Elapsed = sw.Elapsed,
-                Details = $"{udlText}；未配置 WmConfigXmlPath"
+                Details = L10n.GetFormat("Diag.UdlNoXml", udlText)
             };
 
         var exists = File.Exists(path) || File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, path));
         return new DeviceDiagnosticResult
         {
-            Category = "波长计COM",
-            DeviceKey = "UDL 引擎",
+            Category = L10n.Get("Diag.Cat.WmCom"),
+            DeviceKey = L10n.Get("Diag.WmComDeviceKey"),
             Level = !udlRegistered || !exists ? DiagnosticLevel.Warn : DiagnosticLevel.Skipped,
-            Stage = "探测",
+            Stage = L10n.Get("Diag.Stage.Probe"),
             Elapsed = sw.Elapsed,
-            Details = $"{udlText}；WmConfigXmlPath {(exists ? $"存在（{path}）" : $"指向的文件不存在：{path}")}。UDL 引擎探测默认跳过，避免干扰正式采集"
+            Details = L10n.GetFormat("Diag.UdlWithXml", udlText,
+                exists ? L10n.GetFormat("Diag.XmlExists", path) : L10n.GetFormat("Diag.XmlMissing", path))
         };
     }
 
@@ -484,13 +487,13 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         foreach (var error in validation.Errors)
         {
             report.ConfigIssues.Add(error);
-            report.Results.Add(Fail("配置", "Driver", "预检", error));
+            report.Results.Add(Fail(L10n.Get("Diag.Cat.Config"), "Driver", L10n.Get("Diag.Stage.Preflight"), error));
         }
 
         foreach (var warning in validation.Warnings)
         {
             report.ConfigIssues.Add(warning);
-            report.Results.Add(Warn("配置", "Driver", "预检", warning));
+            report.Results.Add(Warn(L10n.Get("Diag.Cat.Config"), "Driver", L10n.Get("Diag.Stage.Preflight"), warning));
         }
 
         if (isHardware)
@@ -502,23 +505,23 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                     usb.Contains(device.UsbAddress, StringComparison.OrdinalIgnoreCase) ||
                     device.UsbAddress.Contains(usb, StringComparison.OrdinalIgnoreCase));
                 if (!matched)
-                    report.Results.Add(Warn("配置", device.DeviceSN, "预检",
-                        $"UsbAddress 未在 USB 枚举中匹配到：{device.UsbAddress}（设备未上电 / 未插入 / 地址已过期）"));
+                    report.Results.Add(Warn(L10n.Get("Diag.Cat.Config"), device.DeviceSN, L10n.Get("Diag.Stage.Preflight"),
+                        L10n.GetFormat("Diag.UsbNoMatch", device.UsbAddress)));
             }
         }
 
         foreach (var wba in _driverSettings.GetEffectiveWbaDevices())
         {
             if (!comPorts.Contains(wba.ComPort, StringComparer.OrdinalIgnoreCase))
-                report.Results.Add(Warn("配置", wba.DeviceSN, "预检",
-                    $"配置的 {wba.ComPort} 不在当前系统 COM 口列表中（设备未上电或串口驱动未装）"));
+                report.Results.Add(Warn(L10n.Get("Diag.Cat.Config"), wba.DeviceSN, L10n.Get("Diag.Stage.Preflight"),
+                    L10n.GetFormat("Diag.ComNoMatch", wba.ComPort)));
         }
 
         var wmValidation = _wmServiceSettings.ValidateConfiguration();
         foreach (var error in wmValidation.Errors)
-            report.Results.Add(Fail("配置", "WavelengthService", "预检", error));
+            report.Results.Add(Fail(L10n.Get("Diag.Cat.Config"), "WavelengthService", L10n.Get("Diag.Stage.Preflight"), error));
         foreach (var warning in wmValidation.Warnings)
-            report.Results.Add(Warn("配置", "WavelengthService", "预检", warning));
+            report.Results.Add(Warn(L10n.Get("Diag.Cat.Config"), "WavelengthService", L10n.Get("Diag.Stage.Preflight"), warning));
     }
 
     // ── 辅助 ──────────────────────────────────────────────────────────

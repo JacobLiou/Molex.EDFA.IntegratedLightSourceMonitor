@@ -30,15 +30,16 @@
         <!-- Toolbar -->
         <Border Background="#23233D" CornerRadius="8" Padding="12" Margin="0,0,0,12">
             <WrapPanel VerticalAlignment="Center">
-                <TextBlock Text="时间范围:" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox ItemsSource="{Binding TimeRangeOptions}" SelectedItem="{Binding SelectedTimeRange}"
-                          Width="140" Margin="0,0,16,0" Style="{StaticResource ComboBoxExtend}"/>
+                <TextBlock Text="{DynamicResource Trend.TimeRangeLabel}" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox ItemsSource="{Binding TimeRangeOptions}" SelectedItem="{Binding SelectedTimeRangeOption}"
+                          DisplayMemberPath="Label"
+                          MinWidth="140" Margin="0,0,16,0" Style="{StaticResource ComboBoxExtend}"/>
 
-                <Button Content="🔄 刷新" Command="{Binding LoadDataCommand}" Margin="0,0,8,0"
+                <Button Content="{DynamicResource Trend.Refresh}" Command="{Binding LoadDataCommand}" Margin="0,0,8,0"
                         Style="{StaticResource ButtonPrimary}" Padding="12,4"/>
-                <Button Content="导出 CSV" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0"
+                <Button Content="{DynamicResource Trend.ExportCsv}" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0"
                         Style="{StaticResource ButtonDefault}" Padding="12,4"/>
-                <Button Content="导出 PNG" Click="ExportPng_Click"
+                <Button Content="{DynamicResource Trend.ExportPng}" Click="ExportPng_Click"
                         Style="{StaticResource ButtonDefault}" Padding="12,4"/>
             </WrapPanel>
         </Border>
@@ -72,7 +73,7 @@
                             <RowDefinition Height="Auto"/>
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
-                        <CheckBox Content="相对标称（偏差 nm）"
+                        <CheckBox Content="{DynamicResource Trend.DeviationToggle}"
                                   IsChecked="{Binding WmShowDeviation, Mode=TwoWay}"
                                   Foreground="#E8E8F0"
                                   Margin="0,0,0,12"/>
@@ -93,10 +94,10 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
                         <WrapPanel VerticalAlignment="Center" Margin="0,0,0,12">
-                            <TextBlock Text="指标:" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{DynamicResource Trend.MetricLabel}" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <ComboBox ItemsSource="{Binding WbaMetricOptions}"
                                       SelectedIndex="{Binding WbaTrendMetricIndex, Mode=TwoWay}"
-                                      Width="200"
+                                      MinWidth="160"
                                       Style="{StaticResource ComboBoxExtend}"/>
                         </WrapPanel>
                         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -113,7 +114,7 @@
         <Border Grid.Row="2" Margin="0,8,0,0">
             <DockPanel>
                 <TextBlock Text="{Binding StatusText}" Foreground="#9898B0" VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding DataPointCount, StringFormat='数据点: {0}'}"
+                <TextBlock Text="{Binding DataPointCount, Converter={StaticResource LocFormat}, ConverterParameter=Trend.DataPoints}"
                            Foreground="#55556A" HorizontalAlignment="Right" VerticalAlignment="Center"
                            FontFamily="Consolas"/>
             </DockPanel>

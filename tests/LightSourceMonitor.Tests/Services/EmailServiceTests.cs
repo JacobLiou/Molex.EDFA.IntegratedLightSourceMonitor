@@ -30,7 +30,8 @@ public class EmailServiceTests : IDisposable
             _provider.GetRequiredService<IHttpClientFactory>(),
             NullLogger<EmailService>.Instance,
             _config,
-            _provider.GetRequiredService<IServiceScopeFactory>());
+            _provider.GetRequiredService<IServiceScopeFactory>(),
+            new FakeLocalizationService());
     }
 
     private static AlarmEvent MakeAlarm(AlarmLevel level = AlarmLevel.Critical) => new()
@@ -86,7 +87,7 @@ public class EmailServiceTests : IDisposable
         // 收件人按 ';'/',' 拆分、去空白，全部集结为分号分隔
         Assert.Equal("a@x.com;b@x.com", payload.GetProperty("to").GetString());
         Assert.Contains("严重告警", payload.GetProperty("subject").GetString());
-        Assert.Contains("PowerDrift", payload.GetProperty("subject").GetString());
+        Assert.Contains("功率偏移", payload.GetProperty("subject").GetString());
 
         var body = payload.GetProperty("body").GetString();
         Assert.Contains("等级: 严重告警", body);

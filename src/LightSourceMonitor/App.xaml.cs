@@ -22,6 +22,7 @@ using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
+using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Tms;
@@ -49,6 +50,7 @@ public partial class App : Application
     private string[] _startupArgs = Array.Empty<string>();
     private bool _diagMode;
     private bool _scanMode;
+    private LocalizationService _localization = new();
 
     private Mutex? _singleInstanceMutex;
     private EventWaitHandle? _activateSignal;
@@ -59,6 +61,15 @@ public partial class App : Application
         _startupArgs = e.Args ?? Array.Empty<string>();
         _diagMode = _startupArgs.Contains("--diag", StringComparer.OrdinalIgnoreCase);
         _scanMode = _startupArgs.Contains("--scan", StringComparer.OrdinalIgnoreCase);
+
+        // ── Serilog bootstrap（最早配置：单实例 / 本地化初始化的异常也能留痕）──
+        ConfigureBootstrapLogging();
+        Log.Information("=== LightSourceMonitor starting ===");
+
+        // ── 本地化（先于单实例检测初始化：重复实例提示 / CLI 输出 / 早期异常框都需取词）──
+        // 资源词典在此合并进 Application.Resources，语言选择读取 config/UiConfig.json（缺省跟随 OS）
+        _localization.Initialize();
+        L10n.Configure(_localization);
 
         // ── 单实例保护（全模式互斥：防止 CLI 诊断与 GUI 采集并发访问 USB/串口硬件）──
         var handoff = _startupArgs.Contains("--handoff", StringComparer.OrdinalIgnoreCase);
@@ -83,15 +94,14 @@ public partial class App : Application
         catch (Exception ex)
         {
             Log.Fatal(ex, "Application startup failed");
-            MessageBox.Show($"应用程序启动失败:\n{ex.Message}\n\n详情请查看日志文件。",
-                "启动错误", MessageBoxButton.OK, MessageBoxImage.Error);
+            Views.AppDialog.Alert(L10n.Get("App.StartupFailedTitle"),
+                L10n.GetFormat("App.StartupFailedText", ex.Message));
             Shutdown(1);
         }
     }
 
-    private async Task InitializeApplicationAsync()
+    private static void ConfigureBootstrapLogging()
     {
-        // Serilog bootstrap (before host, so early errors are captured)
         var logDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "logs");
         Directory.CreateDirectory(logDir);
 
@@ -105,9 +115,10 @@ public partial class App : Application
                 retainedFileCountLimit: 30,
                 outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
             .CreateLogger();
+    }
 
-        Log.Information("=== LightSourceMonitor starting ===");
-
+    private async Task InitializeApplicationAsync()
+    {
         LiveCharts.Configure(config => config
             .AddSkiaSharp()
             .AddDarkTheme());
@@ -141,6 +152,7 @@ public partial class App : Application
                 }
 
                 services.AddSingleton<IOptions<DriverSettings>>(Options.Create(driverSettings));
+                services.AddSingleton<ILocalizationService>(_localization);
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
                 services.AddHttpClient(nameof(EmailService));
@@ -170,8 +182,7 @@ public partial class App : Application
                 {
                     if (!_diagMode && !_scanMode)
                     {
-                        throw new InvalidOperationException(
-                            "appsettings Driver 配置无效。请修正重复 DeviceSN、重复 ChannelIndex、空 UsbAddress 等错误后再启动。详细信息见日志。");
+                        throw new InvalidOperationException(L10n.Get("App.DriverConfigInvalid"));
                     }
 
                     // 诊断/扫描模式下不阻断启动：配置问题由诊断报告逐项列出
@@ -325,17 +336,17 @@ public partial class App : Application
         }
 
         var message = _diagMode || _scanMode
-            ? "集成光源监控系统已在运行，CLI 模式（--diag/--scan）不可与主程序并发运行（避免 USB/串口硬件并发访问）。\n请先退出主程序后重试。"
-            : "集成光源监控系统已在运行。";
+            ? L10n.Get("App.DupCliText")
+            : L10n.Get("App.DupGuiText");
 
         if (_diagMode || _scanMode)
         {
             // CLI 模式：写父控制台（无父控制台时静默），不弹窗阻塞脚本
-            WriteLinesToParentConsole(["程序已在运行，退出码 3。", message]);
+            WriteLinesToParentConsole([L10n.Get("App.DupConsole"), message]);
         }
         else
         {
-            MessageBox.Show(message, "已在运行", MessageBoxButton.OK, MessageBoxImage.Information);
+            Views.AppDialog.Alert(L10n.Get("App.DupTitle"), message);
         }
     }
 
@@ -429,11 +440,11 @@ public partial class App : Application
                 return;
 
             Console.WriteLine();
-            Console.WriteLine("=== 设备诊断报告 ===");
+            Console.WriteLine(L10n.Get("Cli.DiagHeader"));
             foreach (var r in report.Results)
                 Console.WriteLine($"[{r.LevelText}] {r.Category} / {r.DeviceKey} / {r.Stage} ({r.ElapsedText}) — {r.Details}");
             Console.WriteLine(report.SummaryText);
-            Console.WriteLine($"报告 JSON: {reportPath}");
+            Console.WriteLine(L10n.GetFormat("Cli.ReportJsonPath", reportPath));
         }
         catch
         {
@@ -466,15 +477,15 @@ public partial class App : Application
         Directory.CreateDirectory(logDir);
         var scanPath = Path.Combine(logDir, $"scan-{DateTime.Now:yyyyMMdd-HHmmss}.json");
         await File.WriteAllTextAsync(scanPath, string.IsNullOrEmpty(snippet)
-            ? "// 未发现可接入设备（无 PD USB 设备且无 WBA 串口响应）"
+            ? L10n.Get("Diag.NoDevicesComment")
             : snippet);
 
         Log.Information("Scan completed: {Count} devices. Driver config snippet written to {Path}", devices.Count, scanPath);
         string[] lines =
         [
-            "=== 设备扫描结果 ===",
+            L10n.Get("Cli.ScanHeader"),
             .. devices.Select(d => $"[{d.KindText}] {d.Key} — {d.Description}"),
-            string.IsNullOrEmpty(snippet) ? "未发现可接入设备" : "接入配置片段: " + scanPath
+            string.IsNullOrEmpty(snippet) ? L10n.Get("Cli.NoDevices") : L10n.GetFormat("Cli.SnippetPath", scanPath)
         ];
         WriteLinesToParentConsole(lines);
 
@@ -512,11 +523,11 @@ public partial class App : Application
 
         try
         {
-            MessageBox.Show(
-                $"发生未处理的错误:\n{e.Exception.Message}\n\n详情请查看日志文件。",
-                "运行时错误", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Views.AppDialog.Alert(
+                L10n.Get("App.RuntimeErrorTitle"),
+                L10n.GetFormat("App.RuntimeErrorText", e.Exception.Message));
         }
-        catch { /* MessageBox itself could fail during shutdown */ }
+        catch { /* dialog itself could fail during shutdown */ }
     }
 
     private static void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)

@@ -6,6 +6,7 @@ using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Channels;
+using LightSourceMonitor.Services.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -157,6 +158,10 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
             RefreshKpi();
         };
         _kpiRefreshTimer.Start();
+
+        // 页面重建（语言切换）时回放最近一次 WM 快照，避免表格空窗到下一次 WM 扫描
+        if (_acquisitionService.LastWavelengthTable is { } lastTable)
+            OnWavelengthTableUpdated(lastTable);
 
         LoadChannelsAsync().SafeFireAndForget("OverviewViewModel.LoadChannels");
     }
@@ -311,7 +316,7 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
         if (!r.IsValid)
         {
             vm.WavelengthForeground = "#616161";
-            vm.WavelengthToolTip = "无有效读数";
+            vm.WavelengthToolTip = L10n.Get("Overview.WmNoReading");
             return;
         }
 
@@ -320,10 +325,10 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
         {
             vm.WavelengthForeground = "#E8E8F0";
             vm.WavelengthToolTip = spec == null
-                ? "未配置该路 WavelengthService.ChannelSpecs"
+                ? L10n.Get("Overview.WmSpecMissing")
                 : !spec.IsEnabled
-                    ? "该路 Spec 已禁用"
-                    : "该路未设置有效标称波长 (SpecWavelengthNm)";
+                    ? L10n.Get("Overview.WmSpecDisabled")
+                    : L10n.Get("Overview.WmSpecInvalid");
             return;
         }
 
@@ -331,14 +336,18 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
         if (deltaNm <= 0)
         {
             vm.WavelengthForeground = "#E8E8F0";
-            vm.WavelengthToolTip = $"标称 {spec.SpecWavelengthNm:F3} nm（容差未启用）";
+            vm.WavelengthToolTip = L10n.GetFormat("Overview.WmSpecNoTol", spec.SpecWavelengthNm.ToString("F3"));
             return;
         }
 
         var dev = Math.Abs(r.WavelengthNm - spec.SpecWavelengthNm);
         vm.WavelengthForeground = dev > deltaNm ? "#FF5252" : "#E8E8F0";
-        vm.WavelengthToolTip =
-            $"标称 {spec.SpecWavelengthNm:F3} nm\n偏差 {dev:F3} nm（相对本路标称）\n容差 ±{deltaNm:F3} nm\n{(dev > deltaNm ? "已超限" : "在容差内")}";
+        vm.WavelengthToolTip = L10n.GetFormat(
+            "Overview.WmTooltip",
+            spec.SpecWavelengthNm.ToString("F3"),
+            dev.ToString("F3"),
+            deltaNm.ToString("F3"),
+            L10n.Get(dev > deltaNm ? "Overview.WmOverTol" : "Overview.WmInTol"));
     }
 
     private void OnWbaTelemetryAcquired(IReadOnlyDictionary<string, WbaTelemetrySnapshot> snapshots)
@@ -384,7 +393,7 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
                 var wmSpec = _wmServiceSettings.ResolveChannelSpec(wmIdx);
                 channelName = wmSpec is { ChannelName: var n } && !string.IsNullOrWhiteSpace(n)
                     ? n.Trim()
-                    : $"路{wmIdx}";
+                    : L10n.GetFormat("Common.ChannelIndex", wmIdx);
             }
             else if (_channelMap.TryGetValue(alarm.ChannelId, out var entry))
             {
@@ -402,8 +411,8 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
                 Timestamp = alarm.OccurredAt,
                 DeviceSn = string.IsNullOrWhiteSpace(deviceSn) ? "—" : deviceSn,
                 ChannelName = channelName,
-                Message = $"{alarm.AlarmType}: {alarm.MeasuredValue:F3} (spec {alarm.SpecValue:F3}, Δ{alarm.Delta:F3})",
-                Level = alarm.Level == AlarmLevel.Critical ? "严重" : "警告",
+                Message = $"{AlarmText.Type(alarm.AlarmType)}: {alarm.MeasuredValue:F3} (spec {alarm.SpecValue:F3}, Δ{alarm.Delta:F3})",
+                Level = AlarmText.Level(alarm.Level),
                 LevelColor = alarm.Level == AlarmLevel.Critical ? "#FF1744" : "#FFAB00"
             };
 
@@ -483,5 +492,5 @@ public partial class AlarmItemViewModel : ObservableObject
     [ObservableProperty] private string _channelName = "";
     [ObservableProperty] private string _message = "";
     [ObservableProperty] private string _levelColor = "#FF1744";
-    [ObservableProperty] private string _level = "严重";
+    [ObservableProperty] private string _level = "";
 }

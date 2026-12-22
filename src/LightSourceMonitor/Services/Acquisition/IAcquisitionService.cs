@@ -7,6 +7,7 @@ public interface IAcquisitionService
     bool IsRunning { get; }
     bool IsPdConnected { get; }
     IReadOnlyDictionary<string, bool> PdDeviceStates { get; }
+    WavelengthTableSnapshot? LastWavelengthTable { get; }
     int SamplingIntervalMs { get; set; }
     int WmSweepEveryN { get; set; }
     int WbaSweepEveryN { get; set; }

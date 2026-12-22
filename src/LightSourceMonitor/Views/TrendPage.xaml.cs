@@ -47,7 +47,7 @@ public partial class TrendPage : UserControl
             var h = target.ActualHeight;
             if (w <= 0 || h <= 0)
             {
-                vm.StatusText = "PNG 导出失败: 图表区域尺寸无效，请先切换到对应 Tab 并等待布局完成";
+                vm.StatusText = Services.Localization.L10n.Get("Trend.PngInvalidArea");
                 return;
             }
 
@@ -71,11 +71,11 @@ public partial class TrendPage : UserControl
             using var fs = new FileStream(dialog.FileName, FileMode.Create);
             encoder.Save(fs);
 
-            vm.StatusText = $"已导出 PNG: {dialog.FileName}";
+            vm.StatusText = Services.Localization.L10n.GetFormat("Trend.PngExported", dialog.FileName);
         }
         catch (Exception ex)
         {
-            vm.StatusText = $"PNG 导出失败: {ex.Message}";
+            vm.StatusText = Services.Localization.L10n.GetFormat("Trend.PngExportFailed", ex.Message);
         }
     }
 }

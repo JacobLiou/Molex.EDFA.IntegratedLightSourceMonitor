@@ -1,0 +1,435 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- ════════════════════════════════════════════════════════════════
+         中文（简体）——基础词典。
+         规则：
+         1. 本文件是回退基线（en-US 缺键时回退到此处）；
+         2. 键名按「区域.条目」分层：App / Nav / Common / Level / TimeRange /
+            Overview / Trend / Alarm / Settings / Diag / Email / Tms / AutoStart；
+         3. 带参数的字符串以 {0}{1}… 占位，用 L10n.GetFormat 取用。
+         ════════════════════════════════════════════════════════════════ -->
+
+    <!-- ── 应用 / 主窗口 ─────────────────────────────────────────── -->
+    <sys:String x:Key="App.Title">集成光源监控系统</sys:String>
+    <sys:String x:Key="App.SimulatedBadge">模拟模式</sys:String>
+    <sys:String x:Key="App.UptimeLabel">运行: </sys:String>
+    <sys:String x:Key="App.LastAcqLabel">最后采集: </sys:String>
+    <sys:String x:Key="App.StatusNormal">正常</sys:String>
+    <sys:String x:Key="App.StatusAlarm">告警</sys:String>
+    <sys:String x:Key="App.ExitConfirmTitle">确认退出</sys:String>
+    <sys:String x:Key="App.ExitConfirmText">确定要退出集成光源监控系统吗？&#10;退出后将停止数据采集和告警监测。</sys:String>
+    <sys:String x:Key="App.StartupFailedTitle">启动错误</sys:String>
+    <sys:String x:Key="App.StartupFailedText">应用程序启动失败:&#10;{0}&#10;&#10;详情请查看日志文件。</sys:String>
+    <sys:String x:Key="App.RuntimeErrorTitle">运行时错误</sys:String>
+    <sys:String x:Key="App.RuntimeErrorText">发生未处理的错误:&#10;{0}&#10;&#10;详情请查看日志文件。</sys:String>
+    <sys:String x:Key="App.DriverConfigInvalid">appsettings Driver 配置无效。请修正重复 DeviceSN、重复 ChannelIndex、空 UsbAddress 等错误后再启动。详细信息见日志。</sys:String>
+    <sys:String x:Key="App.DupCliText">集成光源监控系统已在运行，CLI 模式（--diag/--scan）不可与主程序并发运行（避免 USB/串口硬件并发访问）。&#10;请先退出主程序后重试。</sys:String>
+    <sys:String x:Key="App.DupGuiText">集成光源监控系统已在运行。</sys:String>
+    <sys:String x:Key="App.DupTitle">已在运行</sys:String>
+    <sys:String x:Key="App.DupConsole">程序已在运行，退出码 3。</sys:String>
+    <sys:String x:Key="Dialog.OK">确定</sys:String>
+    <sys:String x:Key="Dialog.Cancel">取消</sys:String>
+
+    <!-- ── 导航 ───────────────────────────────────────────────────── -->
+    <sys:String x:Key="Nav.Overview">总览</sys:String>
+    <sys:String x:Key="Nav.Trend">趋势</sys:String>
+    <sys:String x:Key="Nav.Alarm">告警</sys:String>
+    <sys:String x:Key="Nav.Settings">设置</sys:String>
+
+    <!-- ── CLI 输出 ───────────────────────────────────────────────── -->
+    <sys:String x:Key="Cli.DiagHeader">=== 设备诊断报告 ===</sys:String>
+    <sys:String x:Key="Cli.ReportJsonPath">报告 JSON: {0}</sys:String>
+    <sys:String x:Key="Cli.ScanHeader">=== 设备扫描结果 ===</sys:String>
+    <sys:String x:Key="Cli.NoDevices">未发现可接入设备</sys:String>
+    <sys:String x:Key="Cli.SnippetPath">接入配置片段: {0}</sys:String>
+
+    <!-- ── 通用 ───────────────────────────────────────────────────── -->
+    <sys:String x:Key="Common.NotRun">尚未运行</sys:String>
+    <sys:String x:Key="Common.Online">在线</sys:String>
+    <sys:String x:Key="Common.Offline">离线</sys:String>
+    <sys:String x:Key="Common.Running">运行中</sys:String>
+    <sys:String x:Key="Common.Stopped">已停止</sys:String>
+    <sys:String x:Key="Common.ChannelIndex">路{0}</sys:String>
+    <sys:String x:Key="Common.UnknownChannel">未知通道</sys:String>
+    <sys:String x:Key="Common.UnknownDevice">未知设备</sys:String>
+    <sys:String x:Key="Common.UpdateAt">更新: {0}</sys:String>
+    <sys:String x:Key="Common.LoadFailed">加载失败: {0}</sys:String>
+    <sys:String x:Key="Common.SaveFailed">保存失败: {0}</sys:String>
+    <sys:String x:Key="Common.SendFailed">发送失败: {0}</sys:String>
+    <sys:String x:Key="Common.ConnectFailed">连接失败: {0}</sys:String>
+    <sys:String x:Key="Common.ApplyFailed">应用失败: {0}</sys:String>
+
+    <!-- ── 告警等级 / 类型 ────────────────────────────────────────── -->
+    <sys:String x:Key="Level.Critical">严重</sys:String>
+    <sys:String x:Key="Level.Warning">警告</sys:String>
+    <sys:String x:Key="LevelFilter.All">全部</sys:String>
+    <sys:String x:Key="Alarm.Type.PowerDrift">功率偏移</sys:String>
+    <sys:String x:Key="Alarm.Type.WavelengthDrift">波长偏移</sys:String>
+    <sys:String x:Key="Alarm.Type.DeviceOffline">设备离线</sys:String>
+
+    <!-- ── 时间范围（趋势 / 告警筛选共用）────────────────────────── -->
+    <sys:String x:Key="TimeRange.Hour1">最近1小时</sys:String>
+    <sys:String x:Key="TimeRange.Day1">最近24小时</sys:String>
+    <sys:String x:Key="TimeRange.Day7">最近7天</sys:String>
+    <sys:String x:Key="TimeRange.Day30">最近30天</sys:String>
+    <sys:String x:Key="TimeRange.All">全部</sys:String>
+
+    <!-- ── 总览页 ────────────────────────────────────────────────── -->
+    <sys:String x:Key="Overview.PdList">PD 设备列表</sys:String>
+    <sys:String x:Key="Overview.DeviceCount">设备数: {0}</sys:String>
+    <sys:String x:Key="Overview.ChannelCount">通道: {0}</sys:String>
+    <sys:String x:Key="Overview.WmTitle">波长计（多路）</sys:String>
+    <sys:String x:Key="Overview.WmRowCount">路数: {0}</sys:String>
+    <sys:String x:Key="Overview.WbaList">WBA 设备列表</sys:String>
+    <sys:String x:Key="Overview.ColIndex">序号</sys:String>
+    <sys:String x:Key="Overview.ColWavelength">波长 nm</sys:String>
+    <sys:String x:Key="Overview.ColUpdated">更新时间</sys:String>
+    <sys:String x:Key="Overview.WaitWba">等待 WBA 数据...</sys:String>
+    <sys:String x:Key="Overview.Temperature">温度</sys:String>
+    <sys:String x:Key="Overview.Voltage">电压</sys:String>
+    <sys:String x:Key="Overview.Pressure">气压</sys:String>
+    <sys:String x:Key="Overview.RecentAlarms">最新告警</sys:String>
+    <sys:String x:Key="Overview.ViewAll">查看全部 ></sys:String>
+    <sys:String x:Key="Overview.NoAlarms">暂无告警</sys:String>
+    <sys:String x:Key="Overview.WmNoReading">无有效读数</sys:String>
+    <sys:String x:Key="Overview.WmSpecMissing">未配置该路 WavelengthService.ChannelSpecs</sys:String>
+    <sys:String x:Key="Overview.WmSpecDisabled">该路 Spec 已禁用</sys:String>
+    <sys:String x:Key="Overview.WmSpecInvalid">该路未设置有效标称波长 (SpecWavelengthNm)</sys:String>
+    <sys:String x:Key="Overview.WmSpecNoTol">标称 {0} nm（容差未启用）</sys:String>
+    <sys:String x:Key="Overview.WmTooltip">标称 {0} nm&#10;偏差 {1} nm（相对本路标称）&#10;容差 ±{2} nm&#10;{3}</sys:String>
+    <sys:String x:Key="Overview.WmOverTol">已超限</sys:String>
+    <sys:String x:Key="Overview.WmInTol">在容差内</sys:String>
+
+    <!-- ── 趋势页 ─────────────────────────────────────────────────── -->
+    <sys:String x:Key="Trend.TimeRangeLabel">时间范围: </sys:String>
+    <sys:String x:Key="Trend.Refresh">🔄 刷新</sys:String>
+    <sys:String x:Key="Trend.ExportCsv">导出 CSV</sys:String>
+    <sys:String x:Key="Trend.ExportPng">导出 PNG</sys:String>
+    <sys:String x:Key="Trend.DeviationToggle">相对标称（偏差 nm）</sys:String>
+    <sys:String x:Key="Trend.MetricLabel">指标: </sys:String>
+    <sys:String x:Key="Trend.WbaMetricTemp">温度 (4 路)</sys:String>
+    <sys:String x:Key="Trend.WbaMetricVolt">电压 (4 路)</sys:String>
+    <sys:String x:Key="Trend.WbaMetricPressure">大气压</sys:String>
+    <sys:String x:Key="Trend.DataPoints">数据点: {0}</sys:String>
+    <sys:String x:Key="Trend.Loading">加载中...</sys:String>
+    <sys:String x:Key="Trend.UnknownTab">未知趋势 Tab</sys:String>
+    <sys:String x:Key="Trend.PdLoaded">PD — 共 {0} 通道, {1} 数据点</sys:String>
+    <sys:String x:Key="Trend.PdEmpty">PD — 暂无数据 — 请等待采集后刷新</sys:String>
+    <sys:String x:Key="Trend.WmEmpty">WM — 暂无落库数据。波长计表格读数在每次 WM 扫描时写入数据库，请确认采集已运行并已执行过 WM 扫描。</sys:String>
+    <sys:String x:Key="Trend.WmLoaded">WM — 设备 {0}, {1} 路有数据, {2} 数据点</sys:String>
+    <sys:String x:Key="Trend.WbaNoDevices">WBA — 未配置启用设备（appsettings Driver.WbaDevices）。</sys:String>
+    <sys:String x:Key="Trend.WbaEmpty">WBA — 暂无落库数据。每次 WBA 扫描成功后会写入数据库，请确认采集已运行。</sys:String>
+    <sys:String x:Key="Trend.WbaLoaded">WBA — {0}, {1} 台有数据, {2} 数据点</sys:String>
+    <sys:String x:Key="Trend.CsvExportFailed">CSV 导出失败: {0}</sys:String>
+    <sys:String x:Key="Trend.PngExportFailed">PNG 导出失败: {0}</sys:String>
+    <sys:String x:Key="Trend.PngInvalidArea">PNG 导出失败: 图表区域尺寸无效，请先切换到对应 Tab 并等待布局完成</sys:String>
+    <sys:String x:Key="Trend.PngExported">已导出 PNG: {0}</sys:String>
+    <sys:String x:Key="Trend.PdExported">已导出 PD {0} 条到 {1}</sys:String>
+    <sys:String x:Key="Trend.WmExported">已导出 WM {0} 条到 {1}</sys:String>
+    <sys:String x:Key="Trend.WbaExported">已导出 WBA {0} 条到 {1}</sys:String>
+    <sys:String x:Key="Trend.AxisTime">时间</sys:String>
+    <sys:String x:Key="Trend.AxisPower">功率 (dBm)</sys:String>
+    <sys:String x:Key="Trend.AxisWavelength">波长 (nm)</sys:String>
+    <sys:String x:Key="Trend.AxisDeviation">相对标称 (nm)</sys:String>
+    <sys:String x:Key="Trend.AxisWbaTemp">温度</sys:String>
+    <sys:String x:Key="Trend.AxisWbaVolt">电压</sys:String>
+    <sys:String x:Key="Trend.AxisWbaPressure">大气压</sys:String>
+    <sys:String x:Key="Trend.WmGroupSpecified">标称波段 ~{0} nm</sys:String>
+    <sys:String x:Key="Trend.WmGroupUnspecified">未配置标称 / 其他</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesTemp">温度 CH{0}</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesVolt">电压 CH{0}</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesPressure">大气压</sys:String>
+    <sys:String x:Key="Trend.WbaGroupTitle">WBA — {0}</sys:String>
+    <sys:String x:Key="Trend.CsvPdHeader">时间,通道,功率(dBm),波长(标称,nm)</sys:String>
+    <sys:String x:Key="Trend.CsvWmHeader">时间,QueryDeviceId,ChannelIndex,波长_nm,相对标称_nm,WM功率_dBm,IsValid</sys:String>
+    <sys:String x:Key="Trend.CsvWbaHeader">时间,DeviceSN,Temp0,Temp1,Temp2,Temp3,Volt0,Volt1,Volt2,Volt3,AtmospherePressure</sys:String>
+
+    <!-- ── 告警页 ─────────────────────────────────────────────────── -->
+    <sys:String x:Key="Alarm.FilterLabel">筛选: </sys:String>
+    <sys:String x:Key="Alarm.SearchPlaceholder">搜索通道...</sys:String>
+    <sys:String x:Key="Alarm.Refresh">刷新</sys:String>
+    <sys:String x:Key="Alarm.TotalCount">共 {0} 条</sys:String>
+    <sys:String x:Key="Alarm.Mute">🔇 静音</sys:String>
+    <sys:String x:Key="Alarm.ColTime">时间</sys:String>
+    <sys:String x:Key="Alarm.ColLevel">级别</sys:String>
+    <sys:String x:Key="Alarm.ColChannel">通道</sys:String>
+    <sys:String x:Key="Alarm.ColMeasured">测量值</sys:String>
+    <sys:String x:Key="Alarm.ColSpec">Spec值</sys:String>
+    <sys:String x:Key="Alarm.ColDelta">偏差Δ</sys:String>
+    <sys:String x:Key="Alarm.ColEmail">邮件</sys:String>
+    <sys:String x:Key="Alarm.WmChannelLabel">WM波长服务-路{0}</sys:String>
+
+    <!-- ── 设置页（通用）──────────────────────────────────────────── -->
+    <sys:String x:Key="Settings.TabDevices">设备管理</sys:String>
+    <sys:String x:Key="Settings.TabGeneral">通用设置</sys:String>
+    <sys:String x:Key="Settings.LanguageSection">界面语言</sys:String>
+    <sys:String x:Key="Settings.LanguageLabel">语言: </sys:String>
+    <sys:String x:Key="Settings.LanguageHint">切换立即生效并写入 config/UiConfig.json；首次运行默认跟随操作系统。</sys:String>
+    <sys:String x:Key="Settings.Saved">设置已保存（已写入 config 目录 JSON）</sys:String>
+
+    <!-- ── 设置页（设备诊断向导）──────────────────────────────────── -->
+    <sys:String x:Key="Settings.DiagSection">设备诊断</sys:String>
+    <sys:String x:Key="Settings.RunDiag">▶ 运行诊断</sys:String>
+    <sys:String x:Key="Settings.NoDiagResults">尚无诊断结果 — 点击「运行诊断」开始</sys:String>
+    <sys:String x:Key="Settings.ScanDevices">扫描并识别设备</sys:String>
+    <sys:String x:Key="Settings.GenerateConfig">生成接入配置</sys:String>
+    <sys:String x:Key="Settings.ApplyRestart">应用并重启</sys:String>
+    <sys:String x:Key="Settings.Copy">复制</sys:String>
+    <sys:String x:Key="Settings.UndoWizard">撤销向导配置</sys:String>
+    <sys:String x:Key="Settings.SnippetPlaceholder">扫描识别后点击「生成接入配置」；可直接编辑通道 Spec，再「应用并重启」</sys:String>
+    <sys:String x:Key="Settings.WizardHint">向导配置写入 config/DriverConfig.json（存在时整体覆盖 appsettings.json 的 Driver 节，原文件不动，「撤销向导配置」即回退）。通道模板默认 1310nm / -12~-8 dBm / Δ0.15，请按机柜实际修改；波长服务（WavelengthService 节）仍需在 appsettings.json 中确认。</sys:String>
+    <sys:String x:Key="Settings.ColStatus">状态</sys:String>
+    <sys:String x:Key="Settings.ColCategory">分类</sys:String>
+    <sys:String x:Key="Settings.ColDevice">设备</sys:String>
+    <sys:String x:Key="Settings.ColStage">阶段</sys:String>
+    <sys:String x:Key="Settings.ColElapsed">耗时</sys:String>
+    <sys:String x:Key="Settings.ColDetails">详情</sys:String>
+    <sys:String x:Key="Settings.ColSelect">选用</sys:String>
+    <sys:String x:Key="Settings.ColKind">类别</sys:String>
+    <sys:String x:Key="Settings.ColKey">标识</sys:String>
+    <sys:String x:Key="Settings.ColDescription">说明</sys:String>
+    <sys:String x:Key="Settings.DiagRunning">设备诊断运行中（采集将临时暂停）...</sys:String>
+    <sys:String x:Key="Settings.DiagFailed">诊断失败: {0}</sys:String>
+    <sys:String x:Key="Settings.ScanDone">扫描完成：{0} 个 PD USB 设备，{1} 个串口识别为 WBA（共 {2} 个 COM 口）</sys:String>
+    <sys:String x:Key="Settings.ScanFailed">扫描失败: {0}</sys:String>
+    <sys:String x:Key="Settings.NoDevicesFound">未发现可接入设备：请先「扫描并识别设备」，或勾选发现的 PD / WBA 设备</sys:String>
+    <sys:String x:Key="Settings.SnippetGenerated">接入配置已生成（含通道模板与 WBA 设备），可直接编辑通道 Spec 后「应用并重启」</sys:String>
+    <sys:String x:Key="Settings.SnippetCopied">接入配置已复制到剪贴板</sys:String>
+    <sys:String x:Key="Settings.ApplyRestartTitle">应用接入配置</sys:String>
+    <sys:String x:Key="Settings.ApplyRestartText">接入配置已写入 config/DriverConfig.json（优先级高于 appsettings.json 的 Driver 节，原文件未改动）。&#10;程序需要重启以加载新配置，是否立即重启？</sys:String>
+    <sys:String x:Key="Settings.ConfigWritten">配置已写入，重启程序后生效</sys:String>
+    <sys:String x:Key="Settings.UndoTitle">撤销向导配置</sys:String>
+    <sys:String x:Key="Settings.UndoRestartText">{0}。&#10;是否立即重启以恢复原配置？</sys:String>
+    <sys:String x:Key="Settings.RestartPending">{0}（重启后生效）</sys:String>
+    <sys:String x:Key="Settings.UndoFailed">撤销失败: {0}</sys:String>
+
+    <!-- ── 设置页（驱动状态）──────────────────────────────────────── -->
+    <sys:String x:Key="Settings.DriverStatusSection">驱动状态</sys:String>
+    <sys:String x:Key="Settings.RunModeLabel">运行模式: </sys:String>
+    <sys:String x:Key="Settings.PdDriverLabel">PD阵列驱动: </sys:String>
+    <sys:String x:Key="Settings.WbaDriverLabel">WBA驱动: </sys:String>
+    <sys:String x:Key="Settings.WmDriverLabel">波长计驱动: </sys:String>
+    <sys:String x:Key="Settings.AcqLabel">数据采集: </sys:String>
+    <sys:String x:Key="Settings.NoPdDevices">未配置PD设备</sys:String>
+    <sys:String x:Key="Settings.NoWbaDevices">未配置WBA设备</sys:String>
+    <sys:String x:Key="Settings.ConnectedCount">{0}/{1} 已连接</sys:String>
+    <sys:String x:Key="Settings.Initialized">已初始化</sys:String>
+    <sys:String x:Key="Settings.NotInitialized">未初始化</sys:String>
+
+    <!-- ── 设置页（通道 / WM / WBA 配置表）────────────────────────── -->
+    <sys:String x:Key="Settings.PdChannelsSection">PD 通道配置</sys:String>
+    <sys:String x:Key="Settings.ChannelCountFmt">共 {0} 个通道</sys:String>
+    <sys:String x:Key="Settings.ColDeviceSn">设备SN</sys:String>
+    <sys:String x:Key="Settings.ColChannel">通道</sys:String>
+    <sys:String x:Key="Settings.ColWavelength">波长 (nm)</sys:String>
+    <sys:String x:Key="Settings.ColPowerMin">功率Min</sys:String>
+    <sys:String x:Key="Settings.ColPowerMax">功率Max</sys:String>
+    <sys:String x:Key="Settings.ColAlarmDelta">告警Δ</sys:String>
+    <sys:String x:Key="Settings.ColEnabled">启用</sys:String>
+    <sys:String x:Key="Settings.WmSection">WM 配置</sys:String>
+    <sys:String x:Key="Settings.WmXmlPathLabel">WM XML路径: </sys:String>
+    <sys:String x:Key="Settings.WmModeLabel">服务模式: </sys:String>
+    <sys:String x:Key="Settings.WmSimLabel">模拟开关: </sys:String>
+    <sys:String x:Key="Settings.WmComLabel">模拟COM口: </sys:String>
+    <sys:String x:Key="Settings.WmBaudLabel">波特率: </sys:String>
+    <sys:String x:Key="Settings.WmTableCountLabel">表格通道数: </sys:String>
+    <sys:String x:Key="Settings.WmQueryIdLabel">查询设备ID: </sys:String>
+    <sys:String x:Key="Settings.NotConfigured">(未配置)</sys:String>
+    <sys:String x:Key="Settings.AutoFirstDevice">(自动使用首个设备)</sys:String>
+    <sys:String x:Key="Settings.WmAlarmDeltaHint">默认波长告警容差 (nm)，各路 AlarmDeltaNm 为 0 时采用此值</sys:String>
+    <sys:String x:Key="Settings.WmSpecsHint">WM 各路波长 Spec（与 appsettings.json 中 WavelengthService.ChannelSpecs 一致）</sys:String>
+    <sys:String x:Key="Settings.ColName">名称</sys:String>
+    <sys:String x:Key="Settings.ColNominal">标称波长(nm)</sys:String>
+    <sys:String x:Key="Settings.ColAlarmDeltaNm">告警Δ(nm)</sys:String>
+    <sys:String x:Key="Settings.WbaSection">WBA 设备配置</sys:String>
+    <sys:String x:Key="Settings.WbaCountFmt">共 {0} 个WBA设备</sys:String>
+    <sys:String x:Key="Settings.ColComPort">COM口</sys:String>
+
+    <!-- ── 设置页（采集参数）──────────────────────────────────────── -->
+    <sys:String x:Key="Settings.AcqSection">采集参数</sys:String>
+    <sys:String x:Key="Settings.AcqHint">调整 PD / WM / WBA 扫描节奏与落库频率，修改后点击「应用采集参数」即时生效并写入 config/AcquisitionConfig.json</sys:String>
+    <sys:String x:Key="Settings.PdIntervalTitle">PD采集间隔 (ms)</sys:String>
+    <sys:String x:Key="Settings.PdIntervalHint">每个采集周期内 PD 功率读取的时间间隔</sys:String>
+    <sys:String x:Key="Settings.WmSweepTitle">波长计扫描频率 (每 N 次)</sys:String>
+    <sys:String x:Key="Settings.WmSweepHint">每 N 次 PD 采集执行一次 WM 表格扫描</sys:String>
+    <sys:String x:Key="Settings.WbaSweepTitle">WBA扫描频率 (每 N 次)</sys:String>
+    <sys:String x:Key="Settings.WbaSweepHint">每 N 个采集周期读取一次 WBA 遥测；1 表示与 PD 同频（例如均 5s 一次）</sys:String>
+    <sys:String x:Key="Settings.DbWriteTitle">数据库写入频率 (每 N 次)</sys:String>
+    <sys:String x:Key="Settings.DbWriteHint">每 N 次采集批量写入一次 SQLite（趋势数据）</sys:String>
+    <sys:String x:Key="Settings.ApplyAcqParams">应用采集参数</sys:String>
+    <sys:String x:Key="Settings.AcqApplied">已应用 — PD间隔{0}ms, WM每{1}次, WBA每{2}次, DB每{3}次</sys:String>
+
+    <!-- ── 设置页（邮件）──────────────────────────────────────────── -->
+    <sys:String x:Key="Settings.EmailSection">邮件通知</sys:String>
+    <sys:String x:Key="Settings.EmailHint">通过 HTTP POST 调用企业邮件接口，报文格式为 To / Subject / Body；收件人最多 8 个，配置保存在 config/EmailConfig.json</sys:String>
+    <sys:String x:Key="Settings.EmailApiUrlLabel">API 地址: </sys:String>
+    <sys:String x:Key="Settings.RecipientsLabel">收件人: </sys:String>
+    <sys:String x:Key="Settings.RemoveRecipientTip">移除该收件人</sys:String>
+    <sys:String x:Key="Settings.AddRecipientTip">新增收件人（最多 8 个）</sys:String>
+    <sys:String x:Key="Settings.SaveEmail">保存邮件配置</sys:String>
+    <sys:String x:Key="Settings.SendTestEmail">发送测试邮件</sys:String>
+    <sys:String x:Key="Settings.EmailSaved">邮件配置已保存</sys:String>
+    <sys:String x:Key="Settings.EmailSaveFailed">邮件配置保存失败</sys:String>
+    <sys:String x:Key="Settings.EmailSaveFailedWith">邮件配置保存失败: {0}</sys:String>
+    <sys:String x:Key="Settings.CallingEmailApi">正在调用邮件 API...</sys:String>
+    <sys:String x:Key="Settings.TestRequestSent">测试请求发送成功</sys:String>
+    <sys:String x:Key="Settings.TestEmailSent">测试邮件已通过 API 发送</sys:String>
+    <sys:String x:Key="Settings.TestEmailFailed">测试邮件发送失败</sys:String>
+    <sys:String x:Key="Settings.EmailFailGrowl">邮件发送连续失败，请检查邮件 API 地址、收件人配置和网络连通性。</sys:String>
+    <sys:String x:Key="Settings.ErrEmailUrlRequired">请先填写邮件 API 地址</sys:String>
+    <sys:String x:Key="Settings.ErrEmailUrlInvalid">邮件 API 地址无效</sys:String>
+    <sys:String x:Key="Settings.ErrRecipientRequired">请先填写至少一个收件人</sys:String>
+    <sys:String x:Key="Settings.ErrRecipientMax">收件人最多 {0} 个</sys:String>
+
+    <!-- ── 设置页（TMS）───────────────────────────────────────────── -->
+    <sys:String x:Key="Settings.TmsSection">TMS 对接</sys:String>
+    <sys:String x:Key="Settings.TmsHint">测量数据上报 TMS；配置保存在 config/TmsConfig.json</sys:String>
+    <sys:String x:Key="Settings.ApiKeyLabel">API Key: </sys:String>
+    <sys:String x:Key="Settings.UploadIntervalLabel">上传间隔(s): </sys:String>
+    <sys:String x:Key="Settings.SaveTms">保存 TMS 配置</sys:String>
+    <sys:String x:Key="Settings.TestTms">测试连接</sys:String>
+    <sys:String x:Key="Settings.TestingTms">正在测试TMS连接...</sys:String>
+    <sys:String x:Key="Settings.TmsOk">TMS连接成功</sys:String>
+    <sys:String x:Key="Settings.TmsFail">TMS连接失败</sys:String>
+    <sys:String x:Key="Settings.TmsSaved">TMS 配置已保存（config/TmsConfig.json）</sys:String>
+    <sys:String x:Key="Settings.TmsSaveFailed">TMS 保存失败: {0}</sys:String>
+
+    <!-- ── 设置页（自启 / 看门狗）─────────────────────────────────── -->
+    <sys:String x:Key="Settings.AutoStartSection">开机自启 / 看门狗守护</sys:String>
+    <sys:String x:Key="Settings.AutoStartHint">开启后登录 Windows 即由看门狗守护进程（LightSourceMonitor.Watchdog）自动拉起并守护主程序：崩溃自动重启；挂起（3 分钟无心跳）强制重启；正常退出（退出码 0）不重启；1 小时内重启超 6 次进入 30 分钟冷却。注册方式为当前用户注册表 Run 键（无需管理员权限），关闭开关即停止看门狗并移除注册。</sys:String>
+    <sys:String x:Key="Settings.AutoStartToggleLabel">开机自启动: </sys:String>
+    <sys:String x:Key="Settings.WatchdogRunning">看门狗：运行中</sys:String>
+    <sys:String x:Key="Settings.WatchdogNotRunning">看门狗：未运行</sys:String>
+
+    <!-- ── 诊断（报告 / 设备发现）─────────────────────────────────── -->
+    <sys:String x:Key="Diag.Level.Pass">通过</sys:String>
+    <sys:String x:Key="Diag.Level.Warn">警告</sys:String>
+    <sys:String x:Key="Diag.Level.Fail">失败</sys:String>
+    <sys:String x:Key="Diag.Level.Skipped">跳过</sys:String>
+    <sys:String x:Key="Diag.Summary">共 {0} 项：通过 {1} / 警告 {2} / 失败 {3} / 跳过 {4}，总耗时 {5}s</sys:String>
+    <sys:String x:Key="Diag.KindPd">PD (USB)</sys:String>
+    <sys:String x:Key="Diag.KindCom">COM 口</sys:String>
+    <sys:String x:Key="Diag.Cat.Env">环境</sys:String>
+    <sys:String x:Key="Diag.Cat.Mutex">互斥</sys:String>
+    <sys:String x:Key="Diag.Cat.Pd">PD</sys:String>
+    <sys:String x:Key="Diag.Cat.Wba">WBA</sys:String>
+    <sys:String x:Key="Diag.Cat.Wm">波长服务</sys:String>
+    <sys:String x:Key="Diag.Cat.WmCom">波长计COM</sys:String>
+    <sys:String x:Key="Diag.Cat.Config">配置</sys:String>
+    <sys:String x:Key="Diag.Stage.Enum">枚举</sys:String>
+    <sys:String x:Key="Diag.Stage.Preflight">预检</sys:String>
+    <sys:String x:Key="Diag.Stage.Open">打开</sys:String>
+    <sys:String x:Key="Diag.Stage.Init">初始化</sys:String>
+    <sys:String x:Key="Diag.Stage.Read">读取</sys:String>
+    <sys:String x:Key="Diag.Stage.Probe">探测</sys:String>
+    <sys:String x:Key="Diag.Stage.Connect">连接</sys:String>
+    <sys:String x:Key="Diag.Stage.Config">配置</sys:String>
+    <sys:String x:Key="Diag.Stage.Resume">恢复</sys:String>
+    <sys:String x:Key="Diag.Stage.Error">异常</sys:String>
+    <sys:String x:Key="Diag.UsbBusKey">USB 总线</sys:String>
+    <sys:String x:Key="Diag.SerialKey">串口</sys:String>
+    <sys:String x:Key="Diag.WmComDeviceKey">UDL 引擎</sys:String>
+    <sys:String x:Key="Diag.AllDevicesKey">(全部)</sys:String>
+    <sys:String x:Key="Diag.NoPdArrays">未发现 PD 阵列 (VID 05A6 / PID 49A5)</sys:String>
+    <sys:String x:Key="Diag.FoundPdArrays">发现 {0} 个 PD 阵列：{1}</sys:String>
+    <sys:String x:Key="Diag.UsbEnumFailed">PD USB 枚举失败（libusbK.dll 缺失或加载异常），PD 探测不可用</sys:String>
+    <sys:String x:Key="Diag.ComEnumFailed">COM 口枚举失败（请检查系统串口驱动）</sys:String>
+    <sys:String x:Key="Diag.NoComPorts">系统无可用 COM 口</sys:String>
+    <sys:String x:Key="Diag.ComPortCount">{0} 个：{1}</sys:String>
+    <sys:String x:Key="Diag.AcqPaused">采集已临时暂停，诊断结束后自动恢复</sys:String>
+    <sys:String x:Key="Diag.AcqResumed">采集已恢复运行</sys:String>
+    <sys:String x:Key="Diag.SimulatedSkipped">Simulated 模式：PD 配置为模拟占位（SIM-*），跳过真机探测。真实联调请将 Driver.Mode 切换为 Hardware</sys:String>
+    <sys:String x:Key="Diag.WmSimSkipped">波长服务为模拟配置（SimulatedCom / IsSimulated），跳过真机探测</sys:String>
+    <sys:String x:Key="Diag.WmHostMissing">Host/Port 未配置，无法连接波长服务</sys:String>
+    <sys:String x:Key="Diag.WmConnectFailed">Socket 连接失败（服务未启动或网络不通）</sys:String>
+    <sys:String x:Key="Diag.WmCh0Read">CH0 读取成功：{0} nm / {1} dBm（查询设备 {2}）</sys:String>
+    <sys:String x:Key="Diag.WmNoValidRead">已连接但未读到有效波长（查询设备 {0}，详见日志）</sys:String>
+    <sys:String x:Key="Diag.PdOpenFailed">Open({0}) 失败：未枚举到匹配设备或被其他进程占用</sys:String>
+    <sys:String x:Key="Diag.PdInitFailed">MFG 信息读取 (0xFF01) 失败（详见日志）</sys:String>
+    <sys:String x:Key="Diag.PdReadFailed">功率快照 (0xFF0A) 读取失败（详见日志）</sys:String>
+    <sys:String x:Key="Diag.PdReadOk">读取成功：{0} 通道，CH1={1} dBm，CH{2}={3} dBm（MFG 信息见日志）</sys:String>
+    <sys:String x:Key="Diag.WbaOpenFailed">打开 {0} 失败：端口不存在或被占用</sys:String>
+    <sys:String x:Key="Diag.WbaReadFailed">读取 {0} 遥测失败（帧无响应或校验失败，详见日志）</sys:String>
+    <sys:String x:Key="Diag.WbaTelemetry">温度[{0}]°C 电压[{1}]V 气压 {2}</sys:String>
+    <sys:String x:Key="Diag.UdlRegistered">UDL COM 已注册（ProgID 解析成功）</sys:String>
+    <sys:String x:Key="Diag.UdlNotRegistered">UDL COM 未注册——检查公司 UDL 安装包（C:\Public-T\Software\UDL 目录{0}）</sys:String>
+    <sys:String x:Key="Diag.DirExists">存在</sys:String>
+    <sys:String x:Key="Diag.DirMissing">不存在</sys:String>
+    <sys:String x:Key="Diag.UdlNoXml">{0}；未配置 WmConfigXmlPath</sys:String>
+    <sys:String x:Key="Diag.UdlWithXml">{0}；WmConfigXmlPath {1}。UDL 引擎探测默认跳过，避免干扰正式采集</sys:String>
+    <sys:String x:Key="Diag.XmlExists">存在（{0}）</sys:String>
+    <sys:String x:Key="Diag.XmlMissing">指向的文件不存在：{0}</sys:String>
+    <sys:String x:Key="Diag.UsbNoMatch">UsbAddress 未在 USB 枚举中匹配到：{0}（设备未上电 / 未插入 / 地址已过期）</sys:String>
+    <sys:String x:Key="Diag.ComNoMatch">配置的 {0} 不在当前系统 COM 口列表中（设备未上电或串口驱动未装）</sys:String>
+    <sys:String x:Key="Diag.SnippetEmpty">配置内容为空，请先扫描并生成接入配置</sys:String>
+    <sys:String x:Key="Diag.JsonParseFailed">JSON 解析失败: {0}</sys:String>
+    <sys:String x:Key="Diag.ConfigInvalid">配置校验未通过：{0}</sys:String>
+    <sys:String x:Key="Diag.WriteFailed">写入失败: {0}</sys:String>
+    <sys:String x:Key="Diag.NoWizardConfig">未发现向导生成的配置（config/DriverConfig.json）</sys:String>
+    <sys:String x:Key="Diag.WizardRemoved">已删除 config/DriverConfig.json，重启后恢复 appsettings.json 原配置</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredWithChannels">PD 阵列（探测到 {0} 通道）</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredNoChannels">PD 阵列（通道数未能读取，模板按 8 通道生成）</sys:String>
+    <sys:String x:Key="Diag.IsWba">已识别为 WBA（响应 DD 帧）</sys:String>
+    <sys:String x:Key="Diag.NotWba">无 WBA 响应（其他串口设备）</sys:String>
+    <sys:String x:Key="Diag.NoDevicesComment">// 未发现可接入设备（无 PD USB 设备且无 WBA 串口响应）</sys:String>
+
+    <!-- ── 告警邮件 ───────────────────────────────────────────────── -->
+    <sys:String x:Key="Email.LevelCritical">严重告警</sys:String>
+    <sys:String x:Key="Email.LevelWarning">警告</sys:String>
+    <sys:String x:Key="Email.Subject">[{0}] 集成光源监控 - {1}</sys:String>
+    <sys:String x:Key="Email.Time">时间: {0}</sys:String>
+    <sys:String x:Key="Email.Level">等级: {0}</sys:String>
+    <sys:String x:Key="Email.Type">告警类型: {0}</sys:String>
+    <sys:String x:Key="Email.DeviceSn">设备SN: {0}</sys:String>
+    <sys:String x:Key="Email.ChannelName">通道名称: {0}</sys:String>
+    <sys:String x:Key="Email.Threshold">统一告警阈值: {0}</sys:String>
+    <sys:String x:Key="Email.Measured">测量值: {0}</sys:String>
+    <sys:String x:Key="Email.Spec">Spec值: {0}</sys:String>
+    <sys:String x:Key="Email.Delta">Delta值: {0}</sys:String>
+    <sys:String x:Key="Email.LowerLimit">下限: {0}</sys:String>
+    <sys:String x:Key="Email.UpperLimit">上限: {0}</sys:String>
+    <sys:String x:Key="Email.ApiFailed">邮件 API 调用失败: {0}</sys:String>
+    <sys:String x:Key="Email.TestChannel">测试通道</sys:String>
+    <sys:String x:Key="Email.MetricWl">波长 (nm)</sys:String>
+    <sys:String x:Key="Email.MetricPwr">功率 (dBm)</sys:String>
+    <sys:String x:Key="Email.TrendInsufficient">近1小时趋势: 数据不足（少于 2 个采样点）</sys:String>
+    <sys:String x:Key="Email.TrendLine">近1小时{0}趋势 ({1} 点): 最小 {2} / 平均 {3} / 最大 {4} / 标准差 {5}</sys:String>
+    <sys:String x:Key="Email.DriftLine">漂移方向: {0}（前半程均值 {1} → 后半程均值 {2}，差 {3}）</sys:String>
+    <sys:String x:Key="Email.DriftStable">平稳</sys:String>
+    <sys:String x:Key="Email.DriftUp">上升</sys:String>
+    <sys:String x:Key="Email.DriftDown">下降</sys:String>
+
+    <!-- ── TMS 状态 ───────────────────────────────────────────────── -->
+    <sys:String x:Key="Tms.CycleError">上传周期异常：{0}</sys:String>
+    <sys:String x:Key="Tms.Disabled">未启用（TmsConfig.IsEnabled=false）</sys:String>
+    <sys:String x:Key="Tms.NoBaseUrl">Rest 模式未配置 BaseUrl，跳过本轮</sys:String>
+    <sys:String x:Key="Tms.NoData">{0}：无新数据（游标 PD#{1} / WM#{2} / WBA#{3}）</sys:String>
+    <sys:String x:Key="Tms.Uploaded">{0}：本轮上传 PD {1} / WM {2} / WBA {3} 条（{4}）</sys:String>
+
+    <!-- ── 开机自启 / 看门狗状态 ───────────────────────────────────── -->
+    <sys:String x:Key="AutoStart.WatchdogMissing">未找到看门狗程序：{0}</sys:String>
+    <sys:String x:Key="AutoStart.Enabled">已启用开机自启（登录后由看门狗拉起并守护主程序）</sys:String>
+    <sys:String x:Key="AutoStart.EnableFailed">启用失败: {0}</sys:String>
+    <sys:String x:Key="AutoStart.Disabled">已禁用开机自启并停止看门狗</sys:String>
+    <sys:String x:Key="AutoStart.DisableFailed">禁用失败: {0}</sys:String>
+
+    <!-- ── 配置校验（Driver / WavelengthService，进诊断报告与启动异常）── -->
+    <sys:String x:Key="Driver.ErrNoDevices">Driver.Devices 未配置任何启用设备，且旧版回退配置不可用。</sys:String>
+    <sys:String x:Key="Driver.ErrDupDeviceSn">存在重复 DeviceSN: {0}</sys:String>
+    <sys:String x:Key="Driver.ErrDupUsbAddress">存在重复 UsbAddress: {0}</sys:String>
+    <sys:String x:Key="Driver.ErrEmptyDeviceSn">存在空 DeviceSN 配置。每个设备都必须配置 DeviceSN。</sys:String>
+    <sys:String x:Key="Driver.ErrEmptyUsbAddress">设备 {0} 的 UsbAddress 为空。</sys:String>
+    <sys:String x:Key="Driver.ErrPlaceholderUsbAddress">设备 {0} 的 UsbAddress 仍为占位符（REPLACE_WITH...），请替换为真实 USB 实例路径（可用设置页「设备诊断 → 扫描设备」生成）。</sys:String>
+    <sys:String x:Key="Driver.ErrSampleUsbAddress">设备 {0} 的 UsbAddress 为示例值（{1}），Hardware 模式必须使用真实 USB 实例路径。</sys:String>
+    <sys:String x:Key="Driver.WarnSimPrefixSn">设备 {0} 的 DeviceSN 以 SIM- 开头，疑似模拟配置残留。</sys:String>
+    <sys:String x:Key="Driver.WarnNoChannels">设备 {0} 未配置任何 Channels。该设备不会显示任何通道。</sys:String>
+    <sys:String x:Key="Driver.WarnNoEnabledChannels">设备 {0} 没有启用通道。该设备不会参与采集。</sys:String>
+    <sys:String x:Key="Driver.ErrDupChannelIndex">设备 {0} 存在重复 ChannelIndex: {1}</sys:String>
+    <sys:String x:Key="Driver.ErrNoEnabledChannelsTotal">所有设备的启用通道数为 0，采集无法启动。</sys:String>
+    <sys:String x:Key="WmCfg.ErrNoHost">WavelengthService.Mode=Socket 但 Host 未配置。</sys:String>
+    <sys:String x:Key="WmCfg.ErrBadPort">WavelengthService.Port 未配置或非法。</sys:String>
+    <sys:String x:Key="WmCfg.WarnSimulatedSocket">WavelengthService.IsSimulated=true 且 Mode=Socket：驱动将模拟连接，不会真正访问波长服务。</sys:String>
+    <sys:String x:Key="WmCfg.WarnNoComPort">WavelengthService.Mode=SimulatedCom 但 ComPort 未配置。</sys:String>
+    <sys:String x:Key="WmCfg.WarnUnknownMode">WavelengthService.Mode={0} 非标准值（支持 Socket | SimulatedCom），将按 Socket 驱动处理，请确认 Host/Port 配置正确。</sys:String>
+</ResourceDictionary>

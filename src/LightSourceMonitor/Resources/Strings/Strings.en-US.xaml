@@ -1,0 +1,431 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+    <!-- ════════════════════════════════════════════════════════════════
+         English (US) — target dictionary.
+         Key set MUST match Strings.zh-CN.xaml (missing keys fall back to zh-CN).
+         ════════════════════════════════════════════════════════════════ -->
+
+    <!-- ── App / Main window ─────────────────────────────────────── -->
+    <sys:String x:Key="App.Title">Integrated Light Source Monitor</sys:String>
+    <sys:String x:Key="App.SimulatedBadge">Simulated</sys:String>
+    <sys:String x:Key="App.UptimeLabel">Uptime: </sys:String>
+    <sys:String x:Key="App.LastAcqLabel">Last acquisition: </sys:String>
+    <sys:String x:Key="App.StatusNormal">Normal</sys:String>
+    <sys:String x:Key="App.StatusAlarm">Alarm</sys:String>
+    <sys:String x:Key="App.ExitConfirmTitle">Confirm Exit</sys:String>
+    <sys:String x:Key="App.ExitConfirmText">Exit the light source monitor?&#10;Data acquisition and alarm monitoring will stop.</sys:String>
+    <sys:String x:Key="App.StartupFailedTitle">Startup Error</sys:String>
+    <sys:String x:Key="App.StartupFailedText">Application startup failed:&#10;{0}&#10;&#10;See the log file for details.</sys:String>
+    <sys:String x:Key="App.RuntimeErrorTitle">Runtime Error</sys:String>
+    <sys:String x:Key="App.RuntimeErrorText">An unhandled error occurred:&#10;{0}&#10;&#10;See the log file for details.</sys:String>
+    <sys:String x:Key="App.DriverConfigInvalid">Invalid Driver configuration in appsettings. Fix duplicate DeviceSN / ChannelIndex, empty UsbAddress, etc., then start again. See the log for details.</sys:String>
+    <sys:String x:Key="App.DupCliText">The light source monitor is already running. CLI mode (--diag/--scan) cannot run concurrently with the main program (to avoid concurrent USB/serial access).&#10;Close the main program and try again.</sys:String>
+    <sys:String x:Key="App.DupGuiText">The light source monitor is already running.</sys:String>
+    <sys:String x:Key="App.DupTitle">Already Running</sys:String>
+    <sys:String x:Key="App.DupConsole">Already running, exit code 3.</sys:String>
+    <sys:String x:Key="Dialog.OK">OK</sys:String>
+    <sys:String x:Key="Dialog.Cancel">Cancel</sys:String>
+
+    <!-- ── Navigation ────────────────────────────────────────────── -->
+    <sys:String x:Key="Nav.Overview">Overview</sys:String>
+    <sys:String x:Key="Nav.Trend">Trends</sys:String>
+    <sys:String x:Key="Nav.Alarm">Alarms</sys:String>
+    <sys:String x:Key="Nav.Settings">Settings</sys:String>
+
+    <!-- ── CLI output ────────────────────────────────────────────── -->
+    <sys:String x:Key="Cli.DiagHeader">=== Device Diagnostics Report ===</sys:String>
+    <sys:String x:Key="Cli.ReportJsonPath">Report JSON: {0}</sys:String>
+    <sys:String x:Key="Cli.ScanHeader">=== Device Scan Results ===</sys:String>
+    <sys:String x:Key="Cli.NoDevices">No connectable devices found</sys:String>
+    <sys:String x:Key="Cli.SnippetPath">Driver config snippet: {0}</sys:String>
+
+    <!-- ── Common ────────────────────────────────────────────────── -->
+    <sys:String x:Key="Common.NotRun">Not run yet</sys:String>
+    <sys:String x:Key="Common.Online">Online</sys:String>
+    <sys:String x:Key="Common.Offline">Offline</sys:String>
+    <sys:String x:Key="Common.Running">Running</sys:String>
+    <sys:String x:Key="Common.Stopped">Stopped</sys:String>
+    <sys:String x:Key="Common.ChannelIndex">CH{0}</sys:String>
+    <sys:String x:Key="Common.UnknownChannel">Unknown channel</sys:String>
+    <sys:String x:Key="Common.UnknownDevice">Unknown device</sys:String>
+    <sys:String x:Key="Common.UpdateAt">Updated: {0}</sys:String>
+    <sys:String x:Key="Common.LoadFailed">Load failed: {0}</sys:String>
+    <sys:String x:Key="Common.SaveFailed">Save failed: {0}</sys:String>
+    <sys:String x:Key="Common.SendFailed">Send failed: {0}</sys:String>
+    <sys:String x:Key="Common.ConnectFailed">Connection failed: {0}</sys:String>
+    <sys:String x:Key="Common.ApplyFailed">Apply failed: {0}</sys:String>
+
+    <!-- ── Alarm level / type ────────────────────────────────────── -->
+    <sys:String x:Key="Level.Critical">Critical</sys:String>
+    <sys:String x:Key="Level.Warning">Warning</sys:String>
+    <sys:String x:Key="LevelFilter.All">All</sys:String>
+    <sys:String x:Key="Alarm.Type.PowerDrift">Power drift</sys:String>
+    <sys:String x:Key="Alarm.Type.WavelengthDrift">Wavelength drift</sys:String>
+    <sys:String x:Key="Alarm.Type.DeviceOffline">Device offline</sys:String>
+
+    <!-- ── Time ranges (trend + alarm filters) ──────────────────── -->
+    <sys:String x:Key="TimeRange.Hour1">Last hour</sys:String>
+    <sys:String x:Key="TimeRange.Day1">Last 24 hours</sys:String>
+    <sys:String x:Key="TimeRange.Day7">Last 7 days</sys:String>
+    <sys:String x:Key="TimeRange.Day30">Last 30 days</sys:String>
+    <sys:String x:Key="TimeRange.All">All time</sys:String>
+
+    <!-- ── Overview page ─────────────────────────────────────────── -->
+    <sys:String x:Key="Overview.PdList">PD Devices</sys:String>
+    <sys:String x:Key="Overview.DeviceCount">Devices: {0}</sys:String>
+    <sys:String x:Key="Overview.ChannelCount">Channels: {0}</sys:String>
+    <sys:String x:Key="Overview.WmTitle">Wavelength Meter (Multi-ch)</sys:String>
+    <sys:String x:Key="Overview.WmRowCount">Rows: {0}</sys:String>
+    <sys:String x:Key="Overview.WbaList">WBA Devices</sys:String>
+    <sys:String x:Key="Overview.ColIndex">No.</sys:String>
+    <sys:String x:Key="Overview.ColWavelength">Wavelength (nm)</sys:String>
+    <sys:String x:Key="Overview.ColUpdated">Updated</sys:String>
+    <sys:String x:Key="Overview.WaitWba">Waiting for WBA data...</sys:String>
+    <sys:String x:Key="Overview.Temperature">Temperature</sys:String>
+    <sys:String x:Key="Overview.Voltage">Voltage</sys:String>
+    <sys:String x:Key="Overview.Pressure">Pressure</sys:String>
+    <sys:String x:Key="Overview.RecentAlarms">Recent Alarms</sys:String>
+    <sys:String x:Key="Overview.ViewAll">View all ></sys:String>
+    <sys:String x:Key="Overview.NoAlarms">No alarms</sys:String>
+    <sys:String x:Key="Overview.WmNoReading">No valid reading</sys:String>
+    <sys:String x:Key="Overview.WmSpecMissing">No channel spec (WavelengthService.ChannelSpecs)</sys:String>
+    <sys:String x:Key="Overview.WmSpecDisabled">Channel spec disabled</sys:String>
+    <sys:String x:Key="Overview.WmSpecInvalid">No valid nominal wavelength (SpecWavelengthNm)</sys:String>
+    <sys:String x:Key="Overview.WmSpecNoTol">Nominal {0} nm (tolerance disabled)</sys:String>
+    <sys:String x:Key="Overview.WmTooltip">Nominal {0} nm&#10;Deviation {1} nm (vs nominal)&#10;Tolerance ±{2} nm&#10;{3}</sys:String>
+    <sys:String x:Key="Overview.WmOverTol">Out of tolerance</sys:String>
+    <sys:String x:Key="Overview.WmInTol">Within tolerance</sys:String>
+
+    <!-- ── Trend page ────────────────────────────────────────────── -->
+    <sys:String x:Key="Trend.TimeRangeLabel">Time range: </sys:String>
+    <sys:String x:Key="Trend.Refresh">🔄 Refresh</sys:String>
+    <sys:String x:Key="Trend.ExportCsv">Export CSV</sys:String>
+    <sys:String x:Key="Trend.ExportPng">Export PNG</sys:String>
+    <sys:String x:Key="Trend.DeviationToggle">Deviation from nominal (nm)</sys:String>
+    <sys:String x:Key="Trend.MetricLabel">Metric: </sys:String>
+    <sys:String x:Key="Trend.WbaMetricTemp">Temperature (4 ch)</sys:String>
+    <sys:String x:Key="Trend.WbaMetricVolt">Voltage (4 ch)</sys:String>
+    <sys:String x:Key="Trend.WbaMetricPressure">Pressure</sys:String>
+    <sys:String x:Key="Trend.DataPoints">Data points: {0}</sys:String>
+    <sys:String x:Key="Trend.Loading">Loading...</sys:String>
+    <sys:String x:Key="Trend.UnknownTab">Unknown tab</sys:String>
+    <sys:String x:Key="Trend.PdLoaded">PD — {0} channels, {1} points</sys:String>
+    <sys:String x:Key="Trend.PdEmpty">PD — no data yet — wait for acquisition, then refresh</sys:String>
+    <sys:String x:Key="Trend.WmEmpty">WM — no stored data. Wavelength table readings are written to the database on each WM sweep; make sure acquisition is running and a WM sweep has completed.</sys:String>
+    <sys:String x:Key="Trend.WmLoaded">WM — device {0}, {1} channels with data, {2} points</sys:String>
+    <sys:String x:Key="Trend.WbaNoDevices">WBA — no enabled devices (appsettings Driver.WbaDevices).</sys:String>
+    <sys:String x:Key="Trend.WbaEmpty">WBA — no stored data. Records are written on each successful WBA sweep; make sure acquisition is running.</sys:String>
+    <sys:String x:Key="Trend.WbaLoaded">WBA — {0}, {1} devices with data, {2} points</sys:String>
+    <sys:String x:Key="Trend.CsvExportFailed">CSV export failed: {0}</sys:String>
+    <sys:String x:Key="Trend.PngExportFailed">PNG export failed: {0}</sys:String>
+    <sys:String x:Key="Trend.PngInvalidArea">PNG export failed: invalid chart area. Switch to the tab and wait for layout first</sys:String>
+    <sys:String x:Key="Trend.PngExported">PNG exported: {0}</sys:String>
+    <sys:String x:Key="Trend.PdExported">Exported {0} PD records to {1}</sys:String>
+    <sys:String x:Key="Trend.WmExported">Exported {0} WM records to {1}</sys:String>
+    <sys:String x:Key="Trend.WbaExported">Exported {0} WBA records to {1}</sys:String>
+    <sys:String x:Key="Trend.AxisTime">Time</sys:String>
+    <sys:String x:Key="Trend.AxisPower">Power (dBm)</sys:String>
+    <sys:String x:Key="Trend.AxisWavelength">Wavelength (nm)</sys:String>
+    <sys:String x:Key="Trend.AxisDeviation">Deviation (nm)</sys:String>
+    <sys:String x:Key="Trend.AxisWbaTemp">Temperature</sys:String>
+    <sys:String x:Key="Trend.AxisWbaVolt">Voltage</sys:String>
+    <sys:String x:Key="Trend.AxisWbaPressure">Pressure</sys:String>
+    <sys:String x:Key="Trend.WmGroupSpecified">Nominal band ~{0} nm</sys:String>
+    <sys:String x:Key="Trend.WmGroupUnspecified">No nominal spec / others</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesTemp">Temp CH{0}</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesVolt">Volt CH{0}</sys:String>
+    <sys:String x:Key="Trend.WbaSeriesPressure">Pressure</sys:String>
+    <sys:String x:Key="Trend.WbaGroupTitle">WBA — {0}</sys:String>
+    <sys:String x:Key="Trend.CsvPdHeader">Time,Channel,Power(dBm),Wavelength(nominal,nm)</sys:String>
+    <sys:String x:Key="Trend.CsvWmHeader">Time,QueryDeviceId,ChannelIndex,Wavelength_nm,Deviation_nm,WM_Power_dBm,IsValid</sys:String>
+    <sys:String x:Key="Trend.CsvWbaHeader">Time,DeviceSN,Temp0,Temp1,Temp2,Temp3,Volt0,Volt1,Volt2,Volt3,AtmospherePressure</sys:String>
+
+    <!-- ── Alarm page ────────────────────────────────────────────── -->
+    <sys:String x:Key="Alarm.FilterLabel">Filter: </sys:String>
+    <sys:String x:Key="Alarm.SearchPlaceholder">Search channel...</sys:String>
+    <sys:String x:Key="Alarm.Refresh">Refresh</sys:String>
+    <sys:String x:Key="Alarm.TotalCount">{0} records</sys:String>
+    <sys:String x:Key="Alarm.Mute">🔇 Mute</sys:String>
+    <sys:String x:Key="Alarm.ColTime">Time</sys:String>
+    <sys:String x:Key="Alarm.ColLevel">Level</sys:String>
+    <sys:String x:Key="Alarm.ColChannel">Channel</sys:String>
+    <sys:String x:Key="Alarm.ColMeasured">Measured</sys:String>
+    <sys:String x:Key="Alarm.ColSpec">Spec</sys:String>
+    <sys:String x:Key="Alarm.ColDelta">Dev. Δ</sys:String>
+    <sys:String x:Key="Alarm.ColEmail">Email</sys:String>
+    <sys:String x:Key="Alarm.WmChannelLabel">WM service CH{0}</sys:String>
+
+    <!-- ── Settings (general) ────────────────────────────────────── -->
+    <sys:String x:Key="Settings.TabDevices">Devices</sys:String>
+    <sys:String x:Key="Settings.TabGeneral">General</sys:String>
+    <sys:String x:Key="Settings.LanguageSection">Language</sys:String>
+    <sys:String x:Key="Settings.LanguageLabel">Language: </sys:String>
+    <sys:String x:Key="Settings.LanguageHint">Takes effect immediately and is saved to config/UiConfig.json. First run defaults to the OS language.</sys:String>
+    <sys:String x:Key="Settings.Saved">Settings saved (written to config JSON files)</sys:String>
+
+    <!-- ── Settings (diagnostics wizard) ─────────────────────────── -->
+    <sys:String x:Key="Settings.DiagSection">Device Diagnostics</sys:String>
+    <sys:String x:Key="Settings.RunDiag">▶ Run Diagnostics</sys:String>
+    <sys:String x:Key="Settings.NoDiagResults">No results yet — click "Run Diagnostics" to start</sys:String>
+    <sys:String x:Key="Settings.ScanDevices">Scan Devices</sys:String>
+    <sys:String x:Key="Settings.GenerateConfig">Generate Config</sys:String>
+    <sys:String x:Key="Settings.ApplyRestart">Apply &amp; Restart</sys:String>
+    <sys:String x:Key="Settings.Copy">Copy</sys:String>
+    <sys:String x:Key="Settings.UndoWizard">Undo Wizard Config</sys:String>
+    <sys:String x:Key="Settings.SnippetPlaceholder">After scanning, click "Generate Config"; you can edit channel specs, then "Apply &amp; Restart"</sys:String>
+    <sys:String x:Key="Settings.WizardHint">The wizard config is written to config/DriverConfig.json (when present it overrides the appsettings.json Driver section; the original file is untouched — "Undo Wizard Config" reverts it). The channel template defaults to 1310nm / -12~-8 dBm / Δ0.15 — adjust to your cabinet. The wavelength service (WavelengthService section) still needs to be confirmed in appsettings.json.</sys:String>
+    <sys:String x:Key="Settings.ColStatus">Status</sys:String>
+    <sys:String x:Key="Settings.ColCategory">Category</sys:String>
+    <sys:String x:Key="Settings.ColDevice">Device</sys:String>
+    <sys:String x:Key="Settings.ColStage">Stage</sys:String>
+    <sys:String x:Key="Settings.ColElapsed">Time</sys:String>
+    <sys:String x:Key="Settings.ColDetails">Details</sys:String>
+    <sys:String x:Key="Settings.ColSelect">Use</sys:String>
+    <sys:String x:Key="Settings.ColKind">Kind</sys:String>
+    <sys:String x:Key="Settings.ColKey">Key</sys:String>
+    <sys:String x:Key="Settings.ColDescription">Description</sys:String>
+    <sys:String x:Key="Settings.DiagRunning">Running device diagnostics (acquisition temporarily paused)...</sys:String>
+    <sys:String x:Key="Settings.DiagFailed">Diagnostics failed: {0}</sys:String>
+    <sys:String x:Key="Settings.ScanDone">Scan done: {0} PD USB devices, {1} COM ports identified as WBA (of {2} total)</sys:String>
+    <sys:String x:Key="Settings.ScanFailed">Scan failed: {0}</sys:String>
+    <sys:String x:Key="Settings.NoDevicesFound">No connectable devices: run "Scan Devices" first, or check the discovered PD / WBA devices</sys:String>
+    <sys:String x:Key="Settings.SnippetGenerated">Config snippet generated (with channel template and WBA devices). Edit channel specs, then "Apply &amp; Restart".</sys:String>
+    <sys:String x:Key="Settings.SnippetCopied">Config snippet copied to clipboard</sys:String>
+    <sys:String x:Key="Settings.ApplyRestartTitle">Apply Driver Config</sys:String>
+    <sys:String x:Key="Settings.ApplyRestartText">The driver config was written to config/DriverConfig.json (overrides the appsettings.json Driver section; the original file is untouched).&#10;A restart is required to load it. Restart now?</sys:String>
+    <sys:String x:Key="Settings.ConfigWritten">Config written. It takes effect after restart.</sys:String>
+    <sys:String x:Key="Settings.UndoTitle">Undo Wizard Config</sys:String>
+    <sys:String x:Key="Settings.UndoRestartText">{0}.&#10;Restart now to restore the previous configuration?</sys:String>
+    <sys:String x:Key="Settings.RestartPending">{0} (takes effect after restart)</sys:String>
+    <sys:String x:Key="Settings.UndoFailed">Undo failed: {0}</sys:String>
+
+    <!-- ── Settings (driver status) ─────────────────────────────── -->
+    <sys:String x:Key="Settings.DriverStatusSection">Driver Status</sys:String>
+    <sys:String x:Key="Settings.RunModeLabel">Run mode: </sys:String>
+    <sys:String x:Key="Settings.PdDriverLabel">PD array driver: </sys:String>
+    <sys:String x:Key="Settings.WbaDriverLabel">WBA driver: </sys:String>
+    <sys:String x:Key="Settings.WmDriverLabel">WM driver: </sys:String>
+    <sys:String x:Key="Settings.AcqLabel">Acquisition: </sys:String>
+    <sys:String x:Key="Settings.NoPdDevices">No PD devices configured</sys:String>
+    <sys:String x:Key="Settings.NoWbaDevices">No WBA devices configured</sys:String>
+    <sys:String x:Key="Settings.ConnectedCount">{0}/{1} connected</sys:String>
+    <sys:String x:Key="Settings.Initialized">Initialized</sys:String>
+    <sys:String x:Key="Settings.NotInitialized">Not initialized</sys:String>
+
+    <!-- ── Settings (channel / WM / WBA tables) ─────────────────── -->
+    <sys:String x:Key="Settings.PdChannelsSection">PD Channel Config</sys:String>
+    <sys:String x:Key="Settings.ChannelCountFmt">{0} channels</sys:String>
+    <sys:String x:Key="Settings.ColDeviceSn">Device SN</sys:String>
+    <sys:String x:Key="Settings.ColChannel">Channel</sys:String>
+    <sys:String x:Key="Settings.ColWavelength">Wavelength (nm)</sys:String>
+    <sys:String x:Key="Settings.ColPowerMin">Pwr Min</sys:String>
+    <sys:String x:Key="Settings.ColPowerMax">Pwr Max</sys:String>
+    <sys:String x:Key="Settings.ColAlarmDelta">Alarm Δ</sys:String>
+    <sys:String x:Key="Settings.ColEnabled">Enabled</sys:String>
+    <sys:String x:Key="Settings.WmSection">WM Config</sys:String>
+    <sys:String x:Key="Settings.WmXmlPathLabel">WM XML path: </sys:String>
+    <sys:String x:Key="Settings.WmModeLabel">Service mode: </sys:String>
+    <sys:String x:Key="Settings.WmSimLabel">Simulated: </sys:String>
+    <sys:String x:Key="Settings.WmComLabel">Simulated COM: </sys:String>
+    <sys:String x:Key="Settings.WmBaudLabel">Baud rate: </sys:String>
+    <sys:String x:Key="Settings.WmTableCountLabel">Table channels: </sys:String>
+    <sys:String x:Key="Settings.WmQueryIdLabel">Query device ID: </sys:String>
+    <sys:String x:Key="Settings.NotConfigured">(not configured)</sys:String>
+    <sys:String x:Key="Settings.AutoFirstDevice">(auto: first device)</sys:String>
+    <sys:String x:Key="Settings.WmAlarmDeltaHint">Default wavelength alarm tolerance (nm); used when a channel's AlarmDeltaNm is 0</sys:String>
+    <sys:String x:Key="Settings.WmSpecsHint">WM channel wavelength specs (matches WavelengthService.ChannelSpecs in appsettings.json)</sys:String>
+    <sys:String x:Key="Settings.ColName">Name</sys:String>
+    <sys:String x:Key="Settings.ColNominal">Nominal (nm)</sys:String>
+    <sys:String x:Key="Settings.ColAlarmDeltaNm">Alarm Δ (nm)</sys:String>
+    <sys:String x:Key="Settings.WbaSection">WBA Device Config</sys:String>
+    <sys:String x:Key="Settings.WbaCountFmt">{0} WBA devices</sys:String>
+    <sys:String x:Key="Settings.ColComPort">COM port</sys:String>
+
+    <!-- ── Settings (acquisition parameters) ───────────────────── -->
+    <sys:String x:Key="Settings.AcqSection">Acquisition Parameters</sys:String>
+    <sys:String x:Key="Settings.AcqHint">Tune the PD / WM / WBA sweep rhythm and DB write rate. Click "Apply" for immediate effect and persistence to config/AcquisitionConfig.json</sys:String>
+    <sys:String x:Key="Settings.PdIntervalTitle">PD sampling interval (ms)</sys:String>
+    <sys:String x:Key="Settings.PdIntervalHint">PD power read interval within each acquisition cycle</sys:String>
+    <sys:String x:Key="Settings.WmSweepTitle">WM sweep rate (every N)</sys:String>
+    <sys:String x:Key="Settings.WmSweepHint">Run one WM table scan every N PD acquisitions</sys:String>
+    <sys:String x:Key="Settings.WbaSweepTitle">WBA sweep rate (every N)</sys:String>
+    <sys:String x:Key="Settings.WbaSweepHint">Read WBA telemetry every N acquisition cycles; 1 = same rate as PD (e.g. both every 5s)</sys:String>
+    <sys:String x:Key="Settings.DbWriteTitle">DB write rate (every N)</sys:String>
+    <sys:String x:Key="Settings.DbWriteHint">Write one SQLite batch every N acquisitions (trend data)</sys:String>
+    <sys:String x:Key="Settings.ApplyAcqParams">Apply</sys:String>
+    <sys:String x:Key="Settings.AcqApplied">Applied — PD {0}ms, WM every {1}, WBA every {2}, DB every {3}</sys:String>
+
+    <!-- ── Settings (email) ────────────────────────────────────── -->
+    <sys:String x:Key="Settings.EmailSection">Email Notification</sys:String>
+    <sys:String x:Key="Settings.EmailHint">Calls the corporate email API via HTTP POST (To / Subject / Body); max 8 recipients; stored in config/EmailConfig.json</sys:String>
+    <sys:String x:Key="Settings.EmailApiUrlLabel">API URL: </sys:String>
+    <sys:String x:Key="Settings.RecipientsLabel">Recipients: </sys:String>
+    <sys:String x:Key="Settings.RemoveRecipientTip">Remove this recipient</sys:String>
+    <sys:String x:Key="Settings.AddRecipientTip">Add recipient (max 8)</sys:String>
+    <sys:String x:Key="Settings.SaveEmail">Save Email Config</sys:String>
+    <sys:String x:Key="Settings.SendTestEmail">Send Test Email</sys:String>
+    <sys:String x:Key="Settings.EmailSaved">Email config saved</sys:String>
+    <sys:String x:Key="Settings.EmailSaveFailed">Failed to save email config</sys:String>
+    <sys:String x:Key="Settings.EmailSaveFailedWith">Failed to save email config: {0}</sys:String>
+    <sys:String x:Key="Settings.CallingEmailApi">Calling email API...</sys:String>
+    <sys:String x:Key="Settings.TestRequestSent">Test request sent</sys:String>
+    <sys:String x:Key="Settings.TestEmailSent">Test email sent via API</sys:String>
+    <sys:String x:Key="Settings.TestEmailFailed">Test email failed</sys:String>
+    <sys:String x:Key="Settings.EmailFailGrowl">Repeated email failures. Check the email API URL, recipients, and network connectivity.</sys:String>
+    <sys:String x:Key="Settings.ErrEmailUrlRequired">Enter the email API URL first</sys:String>
+    <sys:String x:Key="Settings.ErrEmailUrlInvalid">Invalid email API URL</sys:String>
+    <sys:String x:Key="Settings.ErrRecipientRequired">Enter at least one recipient</sys:String>
+    <sys:String x:Key="Settings.ErrRecipientMax">At most {0} recipients</sys:String>
+
+    <!-- ── Settings (TMS) ───────────────────────────────────────── -->
+    <sys:String x:Key="Settings.TmsSection">TMS Integration</sys:String>
+    <sys:String x:Key="Settings.TmsHint">Upload measurements to TMS; stored in config/TmsConfig.json</sys:String>
+    <sys:String x:Key="Settings.ApiKeyLabel">API Key: </sys:String>
+    <sys:String x:Key="Settings.UploadIntervalLabel">Upload interval (s): </sys:String>
+    <sys:String x:Key="Settings.SaveTms">Save TMS Config</sys:String>
+    <sys:String x:Key="Settings.TestTms">Test Connection</sys:String>
+    <sys:String x:Key="Settings.TestingTms">Testing TMS connection...</sys:String>
+    <sys:String x:Key="Settings.TmsOk">TMS connection OK</sys:String>
+    <sys:String x:Key="Settings.TmsFail">TMS connection failed</sys:String>
+    <sys:String x:Key="Settings.TmsSaved">TMS config saved (config/TmsConfig.json)</sys:String>
+    <sys:String x:Key="Settings.TmsSaveFailed">TMS save failed: {0}</sys:String>
+
+    <!-- ── Settings (autostart / watchdog) ──────────────────────── -->
+    <sys:String x:Key="Settings.AutoStartSection">Autostart / Watchdog</sys:String>
+    <sys:String x:Key="Settings.AutoStartHint">When enabled, after Windows logon the watchdog process (LightSourceMonitor.Watchdog) launches and guards the app: crash → auto restart; hang (no heartbeat for 3 min) → forced restart; clean exit (exit code 0) → no restart; more than 6 restarts within 1 hour → 30 min cooldown. Registration uses the current user's registry Run key (no admin rights); turning it off stops the watchdog and removes the registration.</sys:String>
+    <sys:String x:Key="Settings.AutoStartToggleLabel">Autostart: </sys:String>
+    <sys:String x:Key="Settings.WatchdogRunning">Watchdog: running</sys:String>
+    <sys:String x:Key="Settings.WatchdogNotRunning">Watchdog: not running</sys:String>
+
+    <!-- ── Diagnostics (report / discovery) ─────────────────────── -->
+    <sys:String x:Key="Diag.Level.Pass">Pass</sys:String>
+    <sys:String x:Key="Diag.Level.Warn">Warn</sys:String>
+    <sys:String x:Key="Diag.Level.Fail">Fail</sys:String>
+    <sys:String x:Key="Diag.Level.Skipped">Skipped</sys:String>
+    <sys:String x:Key="Diag.Summary">{0} items: pass {1} / warn {2} / fail {3} / skipped {4}, total {5}s</sys:String>
+    <sys:String x:Key="Diag.KindPd">PD (USB)</sys:String>
+    <sys:String x:Key="Diag.KindCom">COM port</sys:String>
+    <sys:String x:Key="Diag.Cat.Env">Environment</sys:String>
+    <sys:String x:Key="Diag.Cat.Mutex">Mutex</sys:String>
+    <sys:String x:Key="Diag.Cat.Pd">PD</sys:String>
+    <sys:String x:Key="Diag.Cat.Wba">WBA</sys:String>
+    <sys:String x:Key="Diag.Cat.Wm">Wavelength svc</sys:String>
+    <sys:String x:Key="Diag.Cat.WmCom">WM COM</sys:String>
+    <sys:String x:Key="Diag.Cat.Config">Config</sys:String>
+    <sys:String x:Key="Diag.Stage.Enum">Enumerate</sys:String>
+    <sys:String x:Key="Diag.Stage.Preflight">Preflight</sys:String>
+    <sys:String x:Key="Diag.Stage.Open">Open</sys:String>
+    <sys:String x:Key="Diag.Stage.Init">Init</sys:String>
+    <sys:String x:Key="Diag.Stage.Read">Read</sys:String>
+    <sys:String x:Key="Diag.Stage.Probe">Probe</sys:String>
+    <sys:String x:Key="Diag.Stage.Connect">Connect</sys:String>
+    <sys:String x:Key="Diag.Stage.Config">Config</sys:String>
+    <sys:String x:Key="Diag.Stage.Resume">Resume</sys:String>
+    <sys:String x:Key="Diag.Stage.Error">Error</sys:String>
+    <sys:String x:Key="Diag.UsbBusKey">USB bus</sys:String>
+    <sys:String x:Key="Diag.SerialKey">Serial</sys:String>
+    <sys:String x:Key="Diag.WmComDeviceKey">UDL engine</sys:String>
+    <sys:String x:Key="Diag.AllDevicesKey">(all)</sys:String>
+    <sys:String x:Key="Diag.NoPdArrays">No PD arrays found (VID 05A6 / PID 49A5)</sys:String>
+    <sys:String x:Key="Diag.FoundPdArrays">Found {0} PD arrays: {1}</sys:String>
+    <sys:String x:Key="Diag.UsbEnumFailed">PD USB enumeration failed (libusbK.dll missing or failed to load); PD probing unavailable</sys:String>
+    <sys:String x:Key="Diag.ComEnumFailed">COM port enumeration failed (check serial port drivers)</sys:String>
+    <sys:String x:Key="Diag.NoComPorts">No COM ports available</sys:String>
+    <sys:String x:Key="Diag.ComPortCount">{0} ports: {1}</sys:String>
+    <sys:String x:Key="Diag.AcqPaused">Acquisition temporarily paused; it resumes after diagnostics</sys:String>
+    <sys:String x:Key="Diag.AcqResumed">Acquisition resumed</sys:String>
+    <sys:String x:Key="Diag.SimulatedSkipped">Simulated mode: PD config uses simulated placeholders (SIM-*); hardware probing skipped. Set Driver.Mode to Hardware for real devices.</sys:String>
+    <sys:String x:Key="Diag.WmSimSkipped">Wavelength service is simulated (SimulatedCom / IsSimulated); probing skipped</sys:String>
+    <sys:String x:Key="Diag.WmHostMissing">Host/Port not configured; cannot reach the wavelength service</sys:String>
+    <sys:String x:Key="Diag.WmConnectFailed">Socket connection failed (service down or network unreachable)</sys:String>
+    <sys:String x:Key="Diag.WmCh0Read">CH0 read OK: {0} nm / {1} dBm (query device {2})</sys:String>
+    <sys:String x:Key="Diag.WmNoValidRead">Connected but no valid wavelength (query device {0}; see log)</sys:String>
+    <sys:String x:Key="Diag.PdOpenFailed">Open({0}) failed: no matching device, or in use by another process</sys:String>
+    <sys:String x:Key="Diag.PdInitFailed">MFG info read (0xFF01) failed (see log)</sys:String>
+    <sys:String x:Key="Diag.PdReadFailed">Power snapshot read (0xFF0A) failed (see log)</sys:String>
+    <sys:String x:Key="Diag.PdReadOk">Read OK: {0} channels, CH1={1} dBm, CH{2}={3} dBm (MFG info in log)</sys:String>
+    <sys:String x:Key="Diag.WbaOpenFailed">Open {0} failed: port missing or in use</sys:String>
+    <sys:String x:Key="Diag.WbaReadFailed">Telemetry read from {0} failed (no response or checksum error; see log)</sys:String>
+    <sys:String x:Key="Diag.WbaTelemetry">Temp[{0}]°C Volt[{1}]V Pressure {2}</sys:String>
+    <sys:String x:Key="Diag.UdlRegistered">UDL COM registered (ProgID resolved)</sys:String>
+    <sys:String x:Key="Diag.UdlNotRegistered">UDL COM not registered — check the corporate UDL installer (C:\Public-T\Software\UDL dir {0})</sys:String>
+    <sys:String x:Key="Diag.DirExists">exists</sys:String>
+    <sys:String x:Key="Diag.DirMissing">missing</sys:String>
+    <sys:String x:Key="Diag.UdlNoXml">{0}; WmConfigXmlPath not configured</sys:String>
+    <sys:String x:Key="Diag.UdlWithXml">{0}; WmConfigXmlPath {1}. UDL engine probing skipped by default to avoid disturbing acquisition</sys:String>
+    <sys:String x:Key="Diag.XmlExists">exists ({0})</sys:String>
+    <sys:String x:Key="Diag.XmlMissing">file not found: {0}</sys:String>
+    <sys:String x:Key="Diag.UsbNoMatch">UsbAddress not found in USB enumeration: {0} (unpowered / unplugged / stale address)</sys:String>
+    <sys:String x:Key="Diag.ComNoMatch">Configured {0} not in the current COM port list (unpowered or driver missing)</sys:String>
+    <sys:String x:Key="Diag.SnippetEmpty">Config content is empty; scan and generate the config first</sys:String>
+    <sys:String x:Key="Diag.JsonParseFailed">JSON parse failed: {0}</sys:String>
+    <sys:String x:Key="Diag.ConfigInvalid">Config validation failed: {0}</sys:String>
+    <sys:String x:Key="Diag.WriteFailed">Write failed: {0}</sys:String>
+    <sys:String x:Key="Diag.NoWizardConfig">No wizard config found (config/DriverConfig.json)</sys:String>
+    <sys:String x:Key="Diag.WizardRemoved">Deleted config/DriverConfig.json; appsettings.json restored after restart</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredWithChannels">PD array ({0} channels detected)</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredNoChannels">PD array (channel count unreadable; template uses 8)</sys:String>
+    <sys:String x:Key="Diag.IsWba">Identified as WBA (responds to DD frame)</sys:String>
+    <sys:String x:Key="Diag.NotWba">No WBA response (other serial device)</sys:String>
+    <sys:String x:Key="Diag.NoDevicesComment">// No connectable devices (no PD USB devices and no WBA serial responses)</sys:String>
+
+    <!-- ── Alarm email ──────────────────────────────────────────── -->
+    <sys:String x:Key="Email.LevelCritical">CRITICAL alarm</sys:String>
+    <sys:String x:Key="Email.LevelWarning">WARNING</sys:String>
+    <sys:String x:Key="Email.Subject">[{0}] Light Source Monitor - {1}</sys:String>
+    <sys:String x:Key="Email.Time">Time: {0}</sys:String>
+    <sys:String x:Key="Email.Level">Level: {0}</sys:String>
+    <sys:String x:Key="Email.Type">Alarm type: {0}</sys:String>
+    <sys:String x:Key="Email.DeviceSn">Device SN: {0}</sys:String>
+    <sys:String x:Key="Email.ChannelName">Channel: {0}</sys:String>
+    <sys:String x:Key="Email.Threshold">Alarm threshold: {0}</sys:String>
+    <sys:String x:Key="Email.Measured">Measured: {0}</sys:String>
+    <sys:String x:Key="Email.Spec">Spec: {0}</sys:String>
+    <sys:String x:Key="Email.Delta">Delta: {0}</sys:String>
+    <sys:String x:Key="Email.LowerLimit">Lower limit: {0}</sys:String>
+    <sys:String x:Key="Email.UpperLimit">Upper limit: {0}</sys:String>
+    <sys:String x:Key="Email.ApiFailed">Email API call failed: {0}</sys:String>
+    <sys:String x:Key="Email.TestChannel">Test channel</sys:String>
+    <sys:String x:Key="Email.MetricWl">wavelength (nm)</sys:String>
+    <sys:String x:Key="Email.MetricPwr">power (dBm)</sys:String>
+    <sys:String x:Key="Email.TrendInsufficient">Last-hour trend: insufficient data (fewer than 2 samples)</sys:String>
+    <sys:String x:Key="Email.TrendLine">Last-hour {0} trend ({1} pts): min {2} / mean {3} / max {4} / std {5}</sys:String>
+    <sys:String x:Key="Email.DriftLine">Drift: {0} (first-half mean {1} → second-half mean {2}, diff {3})</sys:String>
+    <sys:String x:Key="Email.DriftStable">stable</sys:String>
+    <sys:String x:Key="Email.DriftUp">rising</sys:String>
+    <sys:String x:Key="Email.DriftDown">falling</sys:String>
+
+    <!-- ── TMS status ────────────────────────────────────────────── -->
+    <sys:String x:Key="Tms.CycleError">Upload cycle error: {0}</sys:String>
+    <sys:String x:Key="Tms.Disabled">Disabled (TmsConfig.IsEnabled=false)</sys:String>
+    <sys:String x:Key="Tms.NoBaseUrl">Rest mode without BaseUrl; skipped</sys:String>
+    <sys:String x:Key="Tms.NoData">{0}: no new data (cursors PD#{1} / WM#{2} / WBA#{3})</sys:String>
+    <sys:String x:Key="Tms.Uploaded">{0}: uploaded PD {1} / WM {2} / WBA {3} records ({4})</sys:String>
+
+    <!-- ── Autostart / watchdog status ──────────────────────────── -->
+    <sys:String x:Key="AutoStart.WatchdogMissing">Watchdog executable not found: {0}</sys:String>
+    <sys:String x:Key="AutoStart.Enabled">Autostart enabled (the watchdog launches and guards the app after logon)</sys:String>
+    <sys:String x:Key="AutoStart.EnableFailed">Enable failed: {0}</sys:String>
+    <sys:String x:Key="AutoStart.Disabled">Autostart disabled and watchdog stopped</sys:String>
+    <sys:String x:Key="AutoStart.DisableFailed">Disable failed: {0}</sys:String>
+
+    <!-- ── Config validation (Driver / WavelengthService, shown in diagnostics & startup errors) ── -->
+    <sys:String x:Key="Driver.ErrNoDevices">Driver.Devices has no enabled devices and the legacy fallback is unavailable.</sys:String>
+    <sys:String x:Key="Driver.ErrDupDeviceSn">Duplicate DeviceSN: {0}</sys:String>
+    <sys:String x:Key="Driver.ErrDupUsbAddress">Duplicate UsbAddress: {0}</sys:String>
+    <sys:String x:Key="Driver.ErrEmptyDeviceSn">Empty DeviceSN found. Every device must have a DeviceSN.</sys:String>
+    <sys:String x:Key="Driver.ErrEmptyUsbAddress">UsbAddress of device {0} is empty.</sys:String>
+    <sys:String x:Key="Driver.ErrPlaceholderUsbAddress">UsbAddress of device {0} is still a placeholder (REPLACE_WITH...). Replace it with a real USB instance path (Settings → Device Diagnostics → Scan Devices can generate it).</sys:String>
+    <sys:String x:Key="Driver.ErrSampleUsbAddress">UsbAddress of device {0} is a sample value ({1}); Hardware mode requires a real USB instance path.</sys:String>
+    <sys:String x:Key="Driver.WarnSimPrefixSn">DeviceSN of device {0} starts with SIM- — leftover from simulated config?</sys:String>
+    <sys:String x:Key="Driver.WarnNoChannels">Device {0} has no Channels configured; it will show no channels.</sys:String>
+    <sys:String x:Key="Driver.WarnNoEnabledChannels">Device {0} has no enabled channels; it will not participate in acquisition.</sys:String>
+    <sys:String x:Key="Driver.ErrDupChannelIndex">Device {0} has duplicate ChannelIndex: {1}</sys:String>
+    <sys:String x:Key="Driver.ErrNoEnabledChannelsTotal">No enabled channels across all devices; acquisition cannot start.</sys:String>
+    <sys:String x:Key="WmCfg.ErrNoHost">WavelengthService.Mode=Socket but Host is not configured.</sys:String>
+    <sys:String x:Key="WmCfg.ErrBadPort">WavelengthService.Port is missing or invalid.</sys:String>
+    <sys:String x:Key="WmCfg.WarnSimulatedSocket">WavelengthService.IsSimulated=true with Mode=Socket: the driver will simulate the connection and not access the wavelength service.</sys:String>
+    <sys:String x:Key="WmCfg.WarnNoComPort">WavelengthService.Mode=SimulatedCom but ComPort is not configured.</sys:String>
+    <sys:String x:Key="WmCfg.WarnUnknownMode">WavelengthService.Mode={0} is non-standard (supported: Socket | SimulatedCom); it will be treated as Socket. Verify Host/Port.</sys:String>
+</ResourceDictionary>

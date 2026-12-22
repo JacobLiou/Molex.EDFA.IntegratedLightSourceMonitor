@@ -21,11 +21,11 @@
             </TabControl.ItemContainerStyle>
 
             <!-- Device Management Tab -->
-            <TabItem Header="设备管理">
+            <TabItem Header="{DynamicResource Settings.TabDevices}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <Border Background="#23233D" CornerRadius="8" Padding="14" Margin="0,12,0,0">
                         <StackPanel Margin="0,10,0,0">
-                            <Expander Header="设备诊断"
+                            <Expander Header="{DynamicResource Settings.DiagSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -35,7 +35,7 @@
                                         Margin="0,8,0,8">
                                     <StackPanel>
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Button Content="▶ 运行诊断"
+                                            <Button Content="{DynamicResource Settings.RunDiag}"
                                                     Command="{Binding RunDiagnosticsCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
@@ -81,7 +81,7 @@
                                                   MaxHeight="280"
                                                   Visibility="{Binding HasDiagnosticsResults, Converter={StaticResource BoolToVisibilityConverter}}">
                                             <DataGrid.Columns>
-                                                <DataGridTemplateColumn Header="状态" Width="56">
+                                                <DataGridTemplateColumn Header="{DynamicResource Settings.ColStatus}" Width="64">
                                                     <DataGridTemplateColumn.CellTemplate>
                                                         <DataTemplate>
                                                             <Ellipse Width="10"
@@ -108,11 +108,11 @@
                                                         </DataTemplate>
                                                     </DataGridTemplateColumn.CellTemplate>
                                                 </DataGridTemplateColumn>
-                                                <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="90" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="设备" Binding="{Binding DeviceKey}" Width="170" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="阶段" Binding="{Binding Stage}" Width="60" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="耗时" Binding="{Binding ElapsedText}" Width="70" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="详情" Binding="{Binding Details}" Width="*" IsReadOnly="True">
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColCategory}" Binding="{Binding Category}" MinWidth="90" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColDevice}" Binding="{Binding DeviceKey}" MinWidth="170" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColStage}" Binding="{Binding Stage}" MinWidth="70" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColElapsed}" Binding="{Binding ElapsedText}" MinWidth="70" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColDetails}" Binding="{Binding Details}" Width="*" IsReadOnly="True">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="TextWrapping" Value="Wrap" />
@@ -122,7 +122,7 @@
                                             </DataGrid.Columns>
                                         </DataGrid>
 
-                                        <TextBlock Text="尚无诊断结果 — 点击「运行诊断」开始"
+                                        <TextBlock Text="{DynamicResource Settings.NoDiagResults}"
                                                    Foreground="#55556A"
                                                    FontSize="12"
                                                    Margin="0,4,0,0">
@@ -141,12 +141,12 @@
                                         <Separator Background="#2A2A3E" Margin="0,12,0,12" />
 
                                         <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                            <Button Content="扫描并识别设备"
+                                            <Button Content="{DynamicResource Settings.ScanDevices}"
                                                     Command="{Binding ScanDevicesCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6" />
-                                            <Button Content="生成接入配置"
+                                            <Button Content="{DynamicResource Settings.GenerateConfig}"
                                                     Command="{Binding GenerateConfigSnippetCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     Background="#334466"
@@ -154,7 +154,7 @@
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="8,0,0,0" />
-                                            <Button Content="应用并重启"
+                                            <Button Content="{DynamicResource Settings.ApplyRestart}"
                                                     Command="{Binding ApplyDiscoveredConfigCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     Background="#334466"
@@ -162,13 +162,13 @@
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="8,0,0,0" />
-                                            <Button Content="复制"
+                                            <Button Content="{DynamicResource Settings.Copy}"
                                                     Command="{Binding CopyConfigSnippetCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="8,0,0,0" />
-                                            <Button Content="撤销向导配置"
+                                            <Button Content="{DynamicResource Settings.UndoWizard}"
                                                     Command="{Binding UndoGeneratedConfigCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
@@ -191,10 +191,10 @@
                                                   FontSize="12"
                                                   MaxHeight="160">
                                             <DataGrid.Columns>
-                                                <DataGridCheckBoxColumn Header="选用" Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="50" />
-                                                <DataGridTextColumn Header="类别" Binding="{Binding KindText}" Width="80" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="标识" Binding="{Binding Key}" Width="*" IsReadOnly="True" />
-                                                <DataGridTextColumn Header="说明" Binding="{Binding Description}" Width="260" IsReadOnly="True" />
+                                                <DataGridCheckBoxColumn Header="{DynamicResource Settings.ColSelect}" Binding="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" Width="56" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColKind}" Binding="{Binding KindText}" MinWidth="90" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColKey}" Binding="{Binding Key}" Width="*" IsReadOnly="True" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColDescription}" Binding="{Binding Description}" MinWidth="260" IsReadOnly="True" />
                                             </DataGrid.Columns>
                                         </DataGrid>
 
@@ -211,9 +211,9 @@
                                                  Background="#151525"
                                                  Foreground="#E8E8F0"
                                                  BorderBrush="#2A2A3E"
-                                                 hc:InfoElement.Placeholder="扫描识别后点击「生成接入配置」；可直接编辑通道 Spec，再「应用并重启」" />
+                                                 hc:InfoElement.Placeholder="{DynamicResource Settings.SnippetPlaceholder}" />
 
-                                        <TextBlock Text="向导配置写入 config/DriverConfig.json（存在时整体覆盖 appsettings.json 的 Driver 节，原文件不动，「撤销向导配置」即回退）。通道模板默认 1310nm / -12~-8 dBm / Δ0.15，请按机柜实际修改；波长服务（WavelengthService 节）仍需在 appsettings.json 中确认。"
+                                        <TextBlock Text="{DynamicResource Settings.WizardHint}"
                                                    Foreground="#9898B0"
                                                    FontSize="11"
                                                    Margin="0,6,0,0"
@@ -221,7 +221,7 @@
                                     </StackPanel>
                                 </Border>
                             </Expander>
-                            <Expander Header="驱动状态"
+                            <Expander Header="{DynamicResource Settings.DriverStatusSection}"
                                       IsExpanded="True"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -241,7 +241,7 @@
                                             <RowDefinition Height="Auto" />
                                             <RowDefinition Height="Auto" />
                                         </Grid.RowDefinitions>
-                                        <TextBlock Text="运行模式:"
+                                        <TextBlock Text="{DynamicResource Settings.RunModeLabel}"
                                                    Foreground="#9898B0"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,0,6" />
@@ -251,7 +251,7 @@
                                                    FontWeight="SemiBold"
                                                    Margin="0,0,0,6" />
                                         <TextBlock Grid.Row="1"
-                                                   Text="PD阵列驱动:"
+                                                   Text="{DynamicResource Settings.PdDriverLabel}"
                                                    Foreground="#9898B0"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,0,6" />
@@ -261,7 +261,7 @@
                                                    Foreground="#00E676"
                                                    Margin="0,0,0,6" />
                                         <TextBlock Grid.Row="2"
-                                                   Text="WBA驱动:"
+                                                   Text="{DynamicResource Settings.WbaDriverLabel}"
                                                    Foreground="#9898B0"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,0,6" />
@@ -271,7 +271,7 @@
                                                    Foreground="#00E676"
                                                    Margin="0,0,0,6" />
                                         <TextBlock Grid.Row="3"
-                                                   Text="波长计驱动:"
+                                                   Text="{DynamicResource Settings.WmDriverLabel}"
                                                    Foreground="#9898B0"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,0,6" />
@@ -281,7 +281,7 @@
                                                    Foreground="#00E676"
                                                    Margin="0,0,0,6" />
                                         <TextBlock Grid.Row="4"
-                                                   Text="数据采集:"
+                                                   Text="{DynamicResource Settings.AcqLabel}"
                                                    Foreground="#9898B0"
                                                    VerticalAlignment="Center"
                                                    Margin="0,0,0,6" />
@@ -311,12 +311,12 @@
                                                 <TextBlock.Style>
                                                     <Style TargetType="TextBlock">
                                                         <Setter Property="Text"
-                                                                Value="已停止" />
+                                                                Value="{DynamicResource Common.Stopped}" />
                                                         <Style.Triggers>
                                                             <DataTrigger Binding="{Binding IsAcquisitionRunning}"
                                                                          Value="True">
                                                                 <Setter Property="Text"
-                                                                        Value="运行中" />
+                                                                        Value="{DynamicResource Common.Running}" />
                                                             </DataTrigger>
                                                         </Style.Triggers>
                                                     </Style>
@@ -325,7 +325,7 @@
                                     </Grid>
                                 </Border>
                             </Expander>
-                            <Expander Header="PD 通道配置"
+                            <Expander Header="{DynamicResource Settings.PdChannelsSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -334,7 +334,7 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Channels.Count, StringFormat='共 {0} 个通道'}"
+                                        <TextBlock Text="{Binding Channels.Count, Converter={StaticResource LocFormat}, ConverterParameter=Settings.ChannelCountFmt}"
                                                    Foreground="#9898B0"
                                                    Margin="0,0,0,12" />
                                         <DataGrid ItemsSource="{Binding Channels}"
@@ -367,9 +367,9 @@
                                                 </Style>
                                             </DataGrid.ColumnHeaderStyle>
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="设备SN"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColDeviceSn}"
                                                                     Binding="{Binding DeviceSN}"
-                                                                    Width="120">
+                                                                    MinWidth="120">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -377,12 +377,12 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridTextColumn Header="通道"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColChannel}"
                                                                     Binding="{Binding ChannelName}"
-                                                                    Width="100" />
-                                                <DataGridTextColumn Header="波长 (nm)"
+                                                                    MinWidth="100" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColWavelength}"
                                                                     Binding="{Binding SpecWavelength, StringFormat='{}{0:F1}'}"
-                                                                    Width="90">
+                                                                    MinWidth="100">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -390,9 +390,9 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridTextColumn Header="功率Min"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColPowerMin}"
                                                                     Binding="{Binding SpecPowerMin, StringFormat='{}{0:F1}'}"
-                                                                    Width="80">
+                                                                    MinWidth="80">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -400,9 +400,9 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridTextColumn Header="功率Max"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColPowerMax}"
                                                                     Binding="{Binding SpecPowerMax, StringFormat='{}{0:F1}'}"
-                                                                    Width="80">
+                                                                    MinWidth="80">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -410,9 +410,9 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridTextColumn Header="告警Δ"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColAlarmDelta}"
                                                                     Binding="{Binding AlarmDelta, StringFormat='{}{0:F2}'}"
-                                                                    Width="70">
+                                                                    MinWidth="80">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -420,15 +420,15 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridCheckBoxColumn Header="启用"
+                                                <DataGridCheckBoxColumn Header="{DynamicResource Settings.ColEnabled}"
                                                                         Binding="{Binding IsEnabled}"
-                                                                        Width="50" />
+                                                                        MinWidth="60" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </StackPanel>
                                 </Border>
                             </Expander>
-                            <Expander Header="WM 配置"
+                            <Expander Header="{DynamicResource Settings.WmSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -451,7 +451,7 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Text="WM XML路径:"
+                                            <TextBlock Text="{DynamicResource Settings.WmXmlPathLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Column="1"
@@ -460,7 +460,7 @@
                                                        Margin="0,0,0,6"
                                                        FontFamily="Consolas" />
                                             <TextBlock Grid.Row="1"
-                                                       Text="服务模式:"
+                                                       Text="{DynamicResource Settings.WmModeLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="1"
@@ -470,7 +470,7 @@
                                                        Margin="0,0,0,6"
                                                        FontWeight="SemiBold" />
                                             <TextBlock Grid.Row="2"
-                                                       Text="模拟开关:"
+                                                       Text="{DynamicResource Settings.WmSimLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="2"
@@ -479,7 +479,7 @@
                                                        Foreground="#E8E8F0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="3"
-                                                       Text="模拟COM口:"
+                                                       Text="{DynamicResource Settings.WmComLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="3"
@@ -489,7 +489,7 @@
                                                        Margin="0,0,0,6"
                                                        FontFamily="Consolas" />
                                             <TextBlock Grid.Row="4"
-                                                       Text="波特率:"
+                                                       Text="{DynamicResource Settings.WmBaudLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="4"
@@ -499,7 +499,7 @@
                                                        Margin="0,0,0,6"
                                                        FontFamily="Consolas" />
                                             <TextBlock Grid.Row="5"
-                                                       Text="表格通道数:"
+                                                       Text="{DynamicResource Settings.WmTableCountLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="5"
@@ -509,7 +509,7 @@
                                                        Margin="0,0,0,6"
                                                        FontFamily="Consolas" />
                                             <TextBlock Grid.Row="6"
-                                                       Text="查询设备ID:"
+                                                       Text="{DynamicResource Settings.WmQueryIdLabel}"
                                                        Foreground="#9898B0"
                                                        Margin="0,0,0,6" />
                                             <TextBlock Grid.Row="6"
@@ -519,14 +519,14 @@
                                                        Margin="0,0,0,6"
                                                        FontFamily="Consolas" />
                                         </Grid>
-                                        <TextBlock Text="默认波长告警容差 (nm)，各路 AlarmDeltaNm 为 0 时采用此值"
+                                        <TextBlock Text="{DynamicResource Settings.WmAlarmDeltaHint}"
                                                    Foreground="#9898B0"
                                                    Margin="0,14,0,4" />
                                         <TextBlock Text="{Binding WmAlarmDelta, StringFormat={}{0:F3}}"
                                                    Foreground="#7C4DFF"
                                                    FontFamily="Consolas"
                                                    Margin="0,0,0,10" />
-                                        <TextBlock Text="WM 各路波长 Spec（与 appsettings.json 中 WavelengthService.ChannelSpecs 一致）"
+                                        <TextBlock Text="{DynamicResource Settings.WmSpecsHint}"
                                                    Foreground="#9898B0"
                                                    Margin="0,0,0,8" />
                                         <DataGrid ItemsSource="{Binding WmServiceChannelSpecs}"
@@ -553,27 +553,27 @@
                                                 </Style>
                                             </DataGrid.ColumnHeaderStyle>
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="序号"
+                                                <DataGridTextColumn Header="{DynamicResource Overview.ColIndex}"
                                                                     Binding="{Binding ChannelIndex}"
-                                                                    Width="56" />
-                                                <DataGridTextColumn Header="名称"
+                                                                    MinWidth="56" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColName}"
                                                                     Binding="{Binding ChannelName}"
-                                                                    Width="120" />
-                                                <DataGridTextColumn Header="标称波长(nm)"
+                                                                    MinWidth="120" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColNominal}"
                                                                     Binding="{Binding SpecWavelengthNm, StringFormat='{}{0:F3}'}"
-                                                                    Width="110" />
-                                                <DataGridTextColumn Header="告警Δ(nm)"
+                                                                    MinWidth="110" />
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColAlarmDeltaNm}"
                                                                     Binding="{Binding AlarmDeltaNm, StringFormat='{}{0:F3}'}"
-                                                                    Width="90" />
-                                                <DataGridCheckBoxColumn Header="启用"
+                                                                    MinWidth="100" />
+                                                <DataGridCheckBoxColumn Header="{DynamicResource Settings.ColEnabled}"
                                                                         Binding="{Binding IsEnabled}"
-                                                                        Width="56" />
+                                                                        MinWidth="60" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </StackPanel>
                                 </Border>
                             </Expander>
-                            <Expander Header="WBA 设备配置"
+                            <Expander Header="{DynamicResource Settings.WbaSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -582,7 +582,7 @@
                                         Padding="16"
                                         Margin="0,8,0,0">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding WbaDevices.Count, StringFormat='共 {0} 个WBA设备'}"
+                                        <TextBlock Text="{Binding WbaDevices.Count, Converter={StaticResource LocFormat}, ConverterParameter=Settings.WbaCountFmt}"
                                                    Foreground="#9898B0"
                                                    Margin="0,0,0,12" />
                                         <DataGrid ItemsSource="{Binding WbaDevices}"
@@ -615,7 +615,7 @@
                                                 </Style>
                                             </DataGrid.ColumnHeaderStyle>
                                             <DataGrid.Columns>
-                                                <DataGridTextColumn Header="设备SN"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColDeviceSn}"
                                                                     Binding="{Binding DeviceSN}"
                                                                     Width="*">
                                                     <DataGridTextColumn.ElementStyle>
@@ -625,9 +625,9 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridTextColumn Header="COM口"
+                                                <DataGridTextColumn Header="{DynamicResource Settings.ColComPort}"
                                                                     Binding="{Binding ComPort}"
-                                                                    Width="130">
+                                                                    MinWidth="130">
                                                     <DataGridTextColumn.ElementStyle>
                                                         <Style TargetType="TextBlock">
                                                             <Setter Property="FontFamily"
@@ -635,9 +635,9 @@
                                                         </Style>
                                                     </DataGridTextColumn.ElementStyle>
                                                 </DataGridTextColumn>
-                                                <DataGridCheckBoxColumn Header="启用"
+                                                <DataGridCheckBoxColumn Header="{DynamicResource Settings.ColEnabled}"
                                                                         Binding="{Binding Enabled}"
-                                                                        Width="70" />
+                                                                        MinWidth="70" />
                                             </DataGrid.Columns>
                                         </DataGrid>
                                     </StackPanel>
@@ -648,12 +648,12 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- 通用设置：采集 / 邮件 / TMS -->
-            <TabItem Header="通用设置">
+            <!-- 通用设置：语言 / 采集 / 邮件 / TMS -->
+            <TabItem Header="{DynamicResource Settings.TabGeneral}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <Border Background="#23233D" CornerRadius="8" Padding="14" Margin="0,12,0,0">
                         <StackPanel Margin="0,10,0,0">
-                            <Expander Header="采集参数"
+                            <Expander Header="{DynamicResource Settings.LanguageSection}"
                                       IsExpanded="True"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -662,7 +662,35 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
-                                        <TextBlock Text="调整 PD / WM / WBA 扫描节奏与落库频率，修改后点击「应用采集参数」即时生效并写入 config/AcquisitionConfig.json"
+                                        <TextBlock Text="{DynamicResource Settings.LanguageHint}"
+                                                   Foreground="#9898B0"
+                                                   TextWrapping="Wrap"
+                                                   Margin="0,0,0,14" />
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="{DynamicResource Settings.LanguageLabel}"
+                                                       Foreground="#E8E8F0"
+                                                       FontWeight="SemiBold"
+                                                       VerticalAlignment="Center"
+                                                       Margin="0,0,16,0" />
+                                            <ComboBox ItemsSource="{Binding LanguageOptions}"
+                                                      SelectedItem="{Binding SelectedLanguage}"
+                                                      DisplayMemberPath="DisplayName"
+                                                      MinWidth="180"
+                                                      Style="{StaticResource ComboBoxExtend}" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </Border>
+                            </Expander>
+                            <Expander Header="{DynamicResource Settings.AcqSection}"
+                                      IsExpanded="True"
+                                      Foreground="#E8E8F0"
+                                      Background="Transparent">
+                                <Border Background="#1B1B2F"
+                                        CornerRadius="8"
+                                        Padding="16"
+                                        Margin="0,8,0,8">
+                                    <StackPanel MaxWidth="720" HorizontalAlignment="Left">
+                                        <TextBlock Text="{DynamicResource Settings.AcqHint}"
                                                    Foreground="#9898B0"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,14" />
@@ -679,8 +707,8 @@
                                             </Grid.RowDefinitions>
 
                                             <StackPanel Margin="0,0,0,12">
-                                                <TextBlock Text="PD采集间隔 (ms)" Foreground="#E8E8F0" FontWeight="SemiBold" />
-                                                <TextBlock Text="每个采集周期内 PD 功率读取的时间间隔" Foreground="#55556A" FontSize="11" />
+                                                <TextBlock Text="{DynamicResource Settings.PdIntervalTitle}" Foreground="#E8E8F0" FontWeight="SemiBold" />
+                                                <TextBlock Text="{DynamicResource Settings.PdIntervalHint}" Foreground="#55556A" FontSize="11" />
                                             </StackPanel>
                                             <hc:NumericUpDown Grid.Column="1"
                                                                 Value="{Binding SamplingIntervalMs}"
@@ -693,8 +721,8 @@
                                                                 Margin="10,0,0,12" />
 
                                             <StackPanel Grid.Row="1" Margin="0,0,0,12">
-                                                <TextBlock Text="波长计扫描频率 (每 N 次)" Foreground="#E8E8F0" FontWeight="SemiBold" />
-                                                <TextBlock Text="每 N 次 PD 采集执行一次 WM 表格扫描" Foreground="#55556A" FontSize="11" />
+                                                <TextBlock Text="{DynamicResource Settings.WmSweepTitle}" Foreground="#E8E8F0" FontWeight="SemiBold" />
+                                                <TextBlock Text="{DynamicResource Settings.WmSweepHint}" Foreground="#55556A" FontSize="11" />
                                             </StackPanel>
                                             <hc:NumericUpDown Grid.Row="1"
                                                                 Grid.Column="1"
@@ -708,8 +736,8 @@
                                                                 Margin="10,0,0,12" />
 
                                             <StackPanel Grid.Row="2" Margin="0,0,0,12">
-                                                <TextBlock Text="WBA扫描频率 (每 N 次)" Foreground="#E8E8F0" FontWeight="SemiBold" />
-                                                <TextBlock Text="每 N 个采集周期读取一次 WBA 遥测；1 表示与 PD 同频（例如均 5s 一次）" Foreground="#55556A" FontSize="11" />
+                                                <TextBlock Text="{DynamicResource Settings.WbaSweepTitle}" Foreground="#E8E8F0" FontWeight="SemiBold" />
+                                                <TextBlock Text="{DynamicResource Settings.WbaSweepHint}" Foreground="#55556A" FontSize="11" />
                                             </StackPanel>
                                             <hc:NumericUpDown Grid.Row="2"
                                                                 Grid.Column="1"
@@ -723,8 +751,8 @@
                                                                 Margin="10,0,0,12" />
 
                                             <StackPanel Grid.Row="3" Margin="0,0,0,12">
-                                                <TextBlock Text="数据库写入频率 (每 N 次)" Foreground="#E8E8F0" FontWeight="SemiBold" />
-                                                <TextBlock Text="每 N 次采集批量写入一次 SQLite（趋势数据）" Foreground="#55556A" FontSize="11" />
+                                                <TextBlock Text="{DynamicResource Settings.DbWriteTitle}" Foreground="#E8E8F0" FontWeight="SemiBold" />
+                                                <TextBlock Text="{DynamicResource Settings.DbWriteHint}" Foreground="#55556A" FontSize="11" />
                                             </StackPanel>
                                             <hc:NumericUpDown Grid.Row="3"
                                                                 Grid.Column="1"
@@ -738,7 +766,7 @@
                                                                 Margin="10,0,0,12" />
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                                            <Button Content="应用采集参数"
+                                            <Button Content="{DynamicResource Settings.ApplyAcqParams}"
                                                     Command="{Binding ApplyAcquisitionParamsCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
@@ -753,7 +781,7 @@
                                 </Border>
                             </Expander>
 
-                            <Expander Header="邮件通知"
+                            <Expander Header="{DynamicResource Settings.EmailSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -762,7 +790,7 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
-                                        <TextBlock Text="通过 HTTP POST 调用企业邮件接口，报文格式为 To / Subject / Body；收件人最多 8 个，配置保存在 config/EmailConfig.json"
+                                        <TextBlock Text="{DynamicResource Settings.EmailHint}"
                                                    Foreground="#9898B0"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,14" />
@@ -776,14 +804,14 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
 
-                                            <TextBlock Text="API 地址:" Foreground="#9898B0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Settings.EmailApiUrlLabel}" Foreground="#9898B0" VerticalAlignment="Center" />
                                             <TextBox Grid.Column="1"
                                                      Text="{Binding EmailApiUrl}"
                                                      hc:InfoElement.Placeholder="http://zh-tms-srv1.oplink.com.cn:8800/api/email"
                                                      Style="{StaticResource TextBoxExtend}"
                                                      Margin="0,0,0,8" />
 
-                                            <TextBlock Grid.Row="1" Text="收件人:" Foreground="#9898B0" VerticalAlignment="Top" Margin="0,6,0,0" />
+                                            <TextBlock Grid.Row="1" Text="{DynamicResource Settings.RecipientsLabel}" Foreground="#9898B0" VerticalAlignment="Top" Margin="0,6,0,0" />
                                             <StackPanel Grid.Row="1" Grid.Column="1">
                                                 <ItemsControl ItemsSource="{Binding Recipients}">
                                                     <ItemsControl.ItemTemplate>
@@ -803,7 +831,7 @@
                                                                         Width="34"
                                                                         Margin="8,0,0,0"
                                                                         VerticalAlignment="Center"
-                                                                        ToolTip="移除该收件人" />
+                                                                        ToolTip="{DynamicResource Settings.RemoveRecipientTip}" />
                                                             </Grid>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
@@ -814,11 +842,11 @@
                                                         Style="{StaticResource ButtonPrimary}"
                                                         Width="34"
                                                         HorizontalAlignment="Left"
-                                                        ToolTip="新增收件人（最多 8 个）" />
+                                                        ToolTip="{DynamicResource Settings.AddRecipientTip}" />
                                             </StackPanel>
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                                            <Button Content="保存邮件配置"
+                                            <Button Content="{DynamicResource Settings.SaveEmail}"
                                                     Command="{Binding SaveEmailSettingsCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     Background="#334466"
@@ -826,7 +854,7 @@
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="0,0,8,0" />
-                                            <Button Content="发送测试邮件"
+                                            <Button Content="{DynamicResource Settings.SendTestEmail}"
                                                     Command="{Binding TestEmailApiCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
@@ -849,7 +877,7 @@
                                 </Border>
                             </Expander>
 
-                            <Expander Header="TMS 对接"
+                            <Expander Header="{DynamicResource Settings.TmsSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -858,7 +886,7 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
-                                        <TextBlock Text="测量数据上报 TMS；配置保存在 config/TmsConfig.json"
+                                        <TextBlock Text="{DynamicResource Settings.TmsHint}"
                                                    Foreground="#9898B0"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,14" />
@@ -873,21 +901,21 @@
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
 
-                                            <TextBlock Text="API 地址:" Foreground="#9898B0" VerticalAlignment="Center" />
+                                            <TextBlock Text="{DynamicResource Settings.EmailApiUrlLabel}" Foreground="#9898B0" VerticalAlignment="Center" />
                                             <TextBox Grid.Column="1"
                                                      Text="{Binding TmsBaseUrl}"
                                                      hc:InfoElement.Placeholder="https://tms.example.com/api"
                                                      Style="{StaticResource TextBoxExtend}"
                                                      Margin="0,0,0,8" />
 
-                                            <TextBlock Grid.Row="1" Text="API Key:" Foreground="#9898B0" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Row="1" Text="{DynamicResource Settings.ApiKeyLabel}" Foreground="#9898B0" VerticalAlignment="Center" />
                                             <TextBox Grid.Row="1"
                                                      Grid.Column="1"
                                                      Text="{Binding TmsApiKey}"
                                                      Style="{StaticResource TextBoxExtend}"
                                                      Margin="0,0,0,8" />
 
-                                            <TextBlock Grid.Row="2" Text="上传间隔(s):" Foreground="#9898B0" VerticalAlignment="Center" />
+                                            <TextBlock Grid.Row="2" Text="{DynamicResource Settings.UploadIntervalLabel}" Foreground="#9898B0" VerticalAlignment="Center" />
                                             <hc:NumericUpDown Grid.Row="2"
                                                               Grid.Column="1"
                                                               Value="{Binding TmsUploadIntervalSec}"
@@ -898,7 +926,7 @@
                                                               Style="{StaticResource NumericUpDownExtend}" />
                                         </Grid>
                                         <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
-                                            <Button Content="保存 TMS 配置"
+                                            <Button Content="{DynamicResource Settings.SaveTms}"
                                                     Command="{Binding SaveTmsSettingsCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     Background="#334466"
@@ -906,7 +934,7 @@
                                                     HorizontalAlignment="Left"
                                                     Padding="16,6"
                                                     Margin="0,0,8,0" />
-                                            <Button Content="测试连接"
+                                            <Button Content="{DynamicResource Settings.TestTms}"
                                                     Command="{Binding TestTmsConnectionCommand}"
                                                     Style="{StaticResource ButtonPrimary}"
                                                     HorizontalAlignment="Left"
@@ -921,7 +949,7 @@
                                 </Border>
                             </Expander>
 
-                            <Expander Header="开机自启 / 看门狗守护"
+                            <Expander Header="{DynamicResource Settings.AutoStartSection}"
                                       IsExpanded="False"
                                       Foreground="#E8E8F0"
                                       Background="Transparent">
@@ -930,12 +958,12 @@
                                         Padding="16"
                                         Margin="0,8,0,8">
                                     <StackPanel MaxWidth="720" HorizontalAlignment="Left">
-                                        <TextBlock Text="开启后登录 Windows 即由看门狗守护进程（LightSourceMonitor.Watchdog）自动拉起并守护主程序：崩溃自动重启；挂起（3 分钟无心跳）强制重启；正常退出（退出码 0）不重启；1 小时内重启超 6 次进入 30 分钟冷却。注册方式为当前用户注册表 Run 键（无需管理员权限），关闭开关即停止看门狗并移除注册。"
+                                        <TextBlock Text="{DynamicResource Settings.AutoStartHint}"
                                                    Foreground="#9898B0"
                                                    TextWrapping="Wrap"
                                                    Margin="0,0,0,14" />
                                         <StackPanel Orientation="Horizontal" Margin="0,4,0,8">
-                                            <TextBlock Text="开机自启动:"
+                                            <TextBlock Text="{DynamicResource Settings.AutoStartToggleLabel}"
                                                        Foreground="#E8E8F0"
                                                        FontWeight="SemiBold"
                                                        VerticalAlignment="Center"

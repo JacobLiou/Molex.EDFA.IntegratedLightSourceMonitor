@@ -49,7 +49,7 @@ public class DriverSettings
 
         if (devices.Count == 0)
         {
-            result.Errors.Add("Driver.Devices 未配置任何启用设备，且旧版回退配置不可用。");
+            result.Errors.Add(Services.Localization.L10n.Get("Driver.ErrNoDevices"));
             return result;
         }
 
@@ -59,7 +59,7 @@ public class DriverSettings
             .Select(g => g.Key)
             .ToList();
         foreach (var deviceSn in duplicateDeviceSn)
-            result.Errors.Add($"存在重复 DeviceSN: {deviceSn}");
+            result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrDupDeviceSn", deviceSn));
 
         var duplicateUsbAddress = devices
             .Where(d => !string.IsNullOrWhiteSpace(d.UsbAddress))
@@ -68,7 +68,7 @@ public class DriverSettings
             .Select(g => g.Key)
             .ToList();
         foreach (var usbAddress in duplicateUsbAddress)
-            result.Errors.Add($"存在重复 UsbAddress: {usbAddress}");
+            result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrDupUsbAddress", usbAddress));
 
         var totalEnabledChannels = 0;
         var isHardware = string.Equals(Mode, "Hardware", StringComparison.OrdinalIgnoreCase);
@@ -76,24 +76,24 @@ public class DriverSettings
         foreach (var device in devices)
         {
             if (string.IsNullOrWhiteSpace(device.DeviceSN))
-                result.Errors.Add("存在空 DeviceSN 配置。每个设备都必须配置 DeviceSN。");
+                result.Errors.Add(Services.Localization.L10n.Get("Driver.ErrEmptyDeviceSn"));
 
             if (string.IsNullOrWhiteSpace(device.UsbAddress))
-                result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 为空。");
+                result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrEmptyUsbAddress", device.DeviceSN));
 
             if (!string.IsNullOrWhiteSpace(device.UsbAddress) &&
                 device.UsbAddress.Contains("REPLACE_WITH", StringComparison.OrdinalIgnoreCase))
-                result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 仍为占位符（REPLACE_WITH...），请替换为真实 USB 实例路径（可用设置页「设备诊断 → 扫描设备」生成）。");
+                result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrPlaceholderUsbAddress", device.DeviceSN));
 
             if (isHardware)
             {
                 var trimmedAddress = device.UsbAddress.Trim();
                 if (string.Equals(trimmedAddress, "SIM", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(trimmedAddress, "REAL", StringComparison.OrdinalIgnoreCase))
-                    result.Errors.Add($"设备 {device.DeviceSN} 的 UsbAddress 为示例值（{device.UsbAddress}），Hardware 模式必须使用真实 USB 实例路径。");
+                    result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrSampleUsbAddress", device.DeviceSN, device.UsbAddress));
 
                 if (device.DeviceSN.StartsWith("SIM-", StringComparison.OrdinalIgnoreCase))
-                    result.Warnings.Add($"设备 {device.DeviceSN} 的 DeviceSN 以 SIM- 开头，疑似模拟配置残留。");
+                    result.Warnings.Add(Services.Localization.L10n.GetFormat("Driver.WarnSimPrefixSn", device.DeviceSN));
             }
 
             var enabledChannels = device.Channels
@@ -102,10 +102,10 @@ public class DriverSettings
             totalEnabledChannels += enabledChannels.Count;
 
             if (device.Channels.Count == 0)
-                result.Warnings.Add($"设备 {device.DeviceSN} 未配置任何 Channels。该设备不会显示任何通道。");
+                result.Warnings.Add(Services.Localization.L10n.GetFormat("Driver.WarnNoChannels", device.DeviceSN));
 
             if (enabledChannels.Count == 0)
-                result.Warnings.Add($"设备 {device.DeviceSN} 没有启用通道。该设备不会参与采集。");
+                result.Warnings.Add(Services.Localization.L10n.GetFormat("Driver.WarnNoEnabledChannels", device.DeviceSN));
 
             var duplicateChannelIndex = enabledChannels
                 .GroupBy(c => c.ChannelIndex)
@@ -114,11 +114,11 @@ public class DriverSettings
                 .OrderBy(i => i)
                 .ToList();
             foreach (var channelIndex in duplicateChannelIndex)
-                result.Errors.Add($"设备 {device.DeviceSN} 存在重复 ChannelIndex: {channelIndex}");
+                result.Errors.Add(Services.Localization.L10n.GetFormat("Driver.ErrDupChannelIndex", device.DeviceSN, channelIndex));
         }
 
         if (totalEnabledChannels == 0)
-            result.Errors.Add("所有设备的启用通道数为 0，采集无法启动。");
+            result.Errors.Add(Services.Localization.L10n.Get("Driver.ErrNoEnabledChannelsTotal"));
 
         return result;
     }

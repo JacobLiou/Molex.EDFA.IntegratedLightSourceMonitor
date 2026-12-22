@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Channels;
+using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Trend;
 using LiveChartsCore;
 using LiveChartsCore.Defaults;
@@ -36,7 +37,7 @@ public partial class TrendViewModel : ObservableObject
     [ObservableProperty] private ObservableCollection<ISeries> _series = new();
     [ObservableProperty] private Axis[] _xAxes = Array.Empty<Axis>();
     [ObservableProperty] private Axis[] _yAxes = Array.Empty<Axis>();
-    [ObservableProperty] private string _selectedTimeRange = "最近1小时";
+    [ObservableProperty] private TimeRangeOption? _selectedTimeRangeOption;
     [ObservableProperty] private string _statusText = "";
     [ObservableProperty] private int _dataPointCount;
     [ObservableProperty] private int _selectedTrendSubTabIndex;
@@ -46,10 +47,21 @@ public partial class TrendViewModel : ObservableObject
     /// <summary>0=温度四路, 1=电压四路, 2=大气压</summary>
     [ObservableProperty] private int _wbaTrendMetricIndex;
 
-    public string[] TimeRangeOptions { get; } =
-        { "最近1小时", "最近24小时", "最近7天", "最近30天" };
+    public List<TimeRangeOption> TimeRangeOptions { get; } = new()
+    {
+        new(TimeRangeKind.Hour1),
+        new(TimeRangeKind.Day1),
+        new(TimeRangeKind.Day7),
+        new(TimeRangeKind.Day30)
+    };
 
-    public string[] WbaMetricOptions { get; } = { "温度 (4 路)", "电压 (4 路)", "大气压" };
+    /// <summary>WBA 指标下拉的显示标签（VM 随语言切换重建，构造时取词即可）。</summary>
+    public string[] WbaMetricOptions { get; } =
+    {
+        L10n.Get("Trend.WbaMetricTemp"),
+        L10n.Get("Trend.WbaMetricVolt"),
+        L10n.Get("Trend.WbaMetricPressure")
+    };
 
     public TrendViewModel(
         ITrendService trendService,
@@ -63,6 +75,7 @@ public partial class TrendViewModel : ObservableObject
         _driverSettings = driverOptions.Value;
         _wmSettings = wmOptions.Value;
         _logger = logger;
+        SelectedTimeRangeOption = TimeRangeOptions[0];
         InitializePdAxes();
         LoadDataAsync().SafeFireAndForget("TrendViewModel.InitialLoad");
     }
@@ -74,7 +87,7 @@ public partial class TrendViewModel : ObservableObject
         {
             new Axis
             {
-                Name = "功率 (dBm)",
+                Name = L10n.Get("Trend.AxisPower"),
                 NamePaint = new SolidColorPaint(SKColor.Parse("#9898B0")),
                 LabelsPaint = new SolidColorPaint(SKColor.Parse("#9898B0")),
                 SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#2D2D4A")) { StrokeThickness = 1 },
@@ -86,7 +99,7 @@ public partial class TrendViewModel : ObservableObject
     private static Axis CreateTimeAxis() =>
         new()
         {
-            Name = "时间",
+            Name = L10n.Get("Trend.AxisTime"),
             NamePaint = new SolidColorPaint(SKColor.Parse("#9898B0")),
             LabelsPaint = new SolidColorPaint(SKColor.Parse("#9898B0")),
             SeparatorsPaint = new SolidColorPaint(SKColor.Parse("#2D2D4A")) { StrokeThickness = 1 },
@@ -99,7 +112,7 @@ public partial class TrendViewModel : ObservableObject
             }
         };
 
-    partial void OnSelectedTimeRangeChanged(string value)
+    partial void OnSelectedTimeRangeOptionChanged(TimeRangeOption? value)
     {
         LoadDataAsync().SafeFireAndForget("TrendVM.TimeRangeChanged");
     }
@@ -129,7 +142,7 @@ public partial class TrendViewModel : ObservableObject
 
         try
         {
-            StatusText = "加载中...";
+            StatusText = L10n.Get("Trend.Loading");
             switch (SelectedTrendSubTabIndex)
             {
                 case 0:
@@ -148,14 +161,14 @@ public partial class TrendViewModel : ObservableObject
                     WbaTrendGroups.Clear();
                     ClearPdSeries();
                     DataPointCount = 0;
-                    StatusText = "未知趋势 Tab";
+                    StatusText = L10n.Get("Trend.UnknownTab");
                     break;
             }
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to load trend data");
-            StatusText = $"加载失败: {ex.Message}";
+            StatusText = L10n.GetFormat("Common.LoadFailed", ex.Message);
         }
         finally
         {
@@ -202,8 +215,8 @@ public partial class TrendViewModel : ObservableObject
         ReplacePdSeries(newSeries);
         DataPointCount = totalPoints;
         StatusText = totalPoints > 0
-            ? $"PD — 共 {channels.Count} 通道, {totalPoints} 数据点"
-            : "PD — 暂无数据 — 请等待采集后刷新";
+            ? L10n.GetFormat("Trend.PdLoaded", channels.Count, totalPoints)
+            : L10n.Get("Trend.PdEmpty");
     }
 
     private async Task LoadWmTrendAsync()
@@ -223,26 +236,28 @@ public partial class TrendViewModel : ObservableObject
         if (wmByChannel.Count == 0)
         {
             DataPointCount = 0;
-            StatusText =
-                "WM — 暂无落库数据。波长计表格读数在每次 WM 扫描时写入数据库，请确认采集已运行并已执行过 WM 扫描。";
+            StatusText = L10n.Get("Trend.WmEmpty");
             return;
         }
 
+        // 分组键保持语言无关（band:1310 / unspecified），显示标题在构造分组时按当前语言取词
         var groups = new Dictionary<string, List<(int Idx, IReadOnlyList<WmMeasurementRecord> Data)>>();
+        var titles = new Dictionary<string, string>();
         foreach (var (idx, list) in wmByChannel.OrderBy(kv => kv.Key))
         {
-            var key = ResolveWmGroupTitle(idx);
+            var (key, title) = ResolveWmGroup(idx);
             if (!groups.TryGetValue(key, out var bucket))
             {
                 bucket = new List<(int, IReadOnlyList<WmMeasurementRecord>)>();
                 groups[key] = bucket;
+                titles[key] = title;
             }
 
             bucket.Add((idx, list));
         }
 
         var orderedKeys = groups.Keys
-            .OrderBy(k => k.StartsWith("未配置", StringComparison.Ordinal) ? 1 : 0)
+            .OrderBy(k => string.Equals(k, "unspecified", StringComparison.Ordinal) ? 1 : 0)
             .ThenBy(k => k, StringComparer.Ordinal);
 
         var totalPoints = 0;
@@ -251,7 +266,7 @@ public partial class TrendViewModel : ObservableObject
         foreach (var key in orderedKeys)
         {
             var bucket = groups[key];
-            var groupVm = new TrendChartGroupViewModel { Title = key };
+            var groupVm = new TrendChartGroupViewModel { Title = titles[key] };
             var yValues = new List<double>();
 
             foreach (var (idx, data) in bucket)
@@ -259,7 +274,7 @@ public partial class TrendViewModel : ObservableObject
                 var spec = _wmSettings.ResolveChannelSpec(idx);
                 var name = !string.IsNullOrWhiteSpace(spec?.ChannelName)
                     ? spec!.ChannelName
-                    : $"路{idx}";
+                    : L10n.GetFormat("Common.ChannelIndex", idx);
 
                 var points = new List<DateTimePoint>(data.Count);
                 foreach (var r in data)
@@ -285,7 +300,7 @@ public partial class TrendViewModel : ObservableObject
             }
 
             var (yMin, yMax) = GetPaddedYRange(yValues);
-            var yName = WmShowDeviation ? "相对标称 (nm)" : "波长 (nm)";
+            var yName = WmShowDeviation ? L10n.Get("Trend.AxisDeviation") : L10n.Get("Trend.AxisWavelength");
             groupVm.XAxes = new[] { CreateTimeAxis() };
             groupVm.YAxes = new[]
             {
@@ -305,7 +320,7 @@ public partial class TrendViewModel : ObservableObject
         }
 
         DataPointCount = totalPoints;
-        StatusText = $"WM — 设备 {queryId}, {wmByChannel.Count} 路有数据, {totalPoints} 数据点";
+        StatusText = L10n.GetFormat("Trend.WmLoaded", queryId, wmByChannel.Count, totalPoints);
     }
 
     private async Task LoadWbaTrendAsync()
@@ -320,7 +335,7 @@ public partial class TrendViewModel : ObservableObject
         if (wbaDevices.Count == 0)
         {
             DataPointCount = 0;
-            StatusText = "WBA — 未配置启用设备（appsettings Driver.WbaDevices）。";
+            StatusText = L10n.Get("Trend.WbaNoDevices");
             return;
         }
 
@@ -330,7 +345,7 @@ public partial class TrendViewModel : ObservableObject
         if (byDevice.Count == 0)
         {
             DataPointCount = 0;
-            StatusText = "WBA — 暂无落库数据。每次 WBA 扫描成功后会写入数据库，请确认采集已运行。";
+            StatusText = L10n.Get("Trend.WbaEmpty");
             return;
         }
 
@@ -343,29 +358,29 @@ public partial class TrendViewModel : ObservableObject
             if (!byDevice.TryGetValue(sn, out var list) || list.Count == 0)
                 continue;
 
-            var groupVm = new TrendChartGroupViewModel { Title = $"WBA — {sn}" };
+            var groupVm = new TrendChartGroupViewModel { Title = L10n.GetFormat("Trend.WbaGroupTitle", sn) };
             var yValues = new List<double>();
 
             switch (metric)
             {
                 case 0:
-                    AddWbaLineSeries(groupVm, list, "温度 CH0", r => r.Temperature0, ref colorIdx, ref totalPoints,
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesTemp", 0), r => r.Temperature0, ref colorIdx, ref totalPoints,
                         yValues);
-                    AddWbaLineSeries(groupVm, list, "温度 CH1", r => r.Temperature1, ref colorIdx, ref totalPoints,
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesTemp", 1), r => r.Temperature1, ref colorIdx, ref totalPoints,
                         yValues);
-                    AddWbaLineSeries(groupVm, list, "温度 CH2", r => r.Temperature2, ref colorIdx, ref totalPoints,
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesTemp", 2), r => r.Temperature2, ref colorIdx, ref totalPoints,
                         yValues);
-                    AddWbaLineSeries(groupVm, list, "温度 CH3", r => r.Temperature3, ref colorIdx, ref totalPoints,
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesTemp", 3), r => r.Temperature3, ref colorIdx, ref totalPoints,
                         yValues);
                     break;
                 case 1:
-                    AddWbaLineSeries(groupVm, list, "电压 CH0", r => r.Voltage0, ref colorIdx, ref totalPoints, yValues);
-                    AddWbaLineSeries(groupVm, list, "电压 CH1", r => r.Voltage1, ref colorIdx, ref totalPoints, yValues);
-                    AddWbaLineSeries(groupVm, list, "电压 CH2", r => r.Voltage2, ref colorIdx, ref totalPoints, yValues);
-                    AddWbaLineSeries(groupVm, list, "电压 CH3", r => r.Voltage3, ref colorIdx, ref totalPoints, yValues);
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesVolt", 0), r => r.Voltage0, ref colorIdx, ref totalPoints, yValues);
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesVolt", 1), r => r.Voltage1, ref colorIdx, ref totalPoints, yValues);
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesVolt", 2), r => r.Voltage2, ref colorIdx, ref totalPoints, yValues);
+                    AddWbaLineSeries(groupVm, list, L10n.GetFormat("Trend.WbaSeriesVolt", 3), r => r.Voltage3, ref colorIdx, ref totalPoints, yValues);
                     break;
                 default:
-                    AddWbaLineSeries(groupVm, list, "大气压", r => r.AtmospherePressure, ref colorIdx, ref totalPoints,
+                    AddWbaLineSeries(groupVm, list, L10n.Get("Trend.WbaSeriesPressure"), r => r.AtmospherePressure, ref colorIdx, ref totalPoints,
                         yValues);
                     break;
             }
@@ -373,9 +388,9 @@ public partial class TrendViewModel : ObservableObject
             var (yMin, yMax) = GetPaddedYRange(yValues);
             var yName = metric switch
             {
-                0 => "温度",
-                1 => "电压",
-                _ => "大气压"
+                0 => L10n.Get("Trend.AxisWbaTemp"),
+                1 => L10n.Get("Trend.AxisWbaVolt"),
+                _ => L10n.Get("Trend.AxisWbaPressure")
             };
 
             groupVm.XAxes = new[] { CreateTimeAxis() };
@@ -397,8 +412,7 @@ public partial class TrendViewModel : ObservableObject
         }
 
         DataPointCount = totalPoints;
-        StatusText =
-            $"WBA — {WbaMetricOptions[metric]}, {byDevice.Count} 台有数据, {totalPoints} 数据点";
+        StatusText = L10n.GetFormat("Trend.WbaLoaded", WbaMetricOptions[metric], byDevice.Count, totalPoints);
     }
 
     private void AddWbaLineSeries(
@@ -440,16 +454,17 @@ public partial class TrendViewModel : ObservableObject
         return r.WavelengthNm;
     }
 
-    private string ResolveWmGroupTitle(int channelIndex)
+    /// <summary>WM 分组：返回语言无关的分组键（band:1310 / unspecified）与本地化显示标题。</summary>
+    private (string Key, string Title) ResolveWmGroup(int channelIndex)
     {
         var spec = _wmSettings.ResolveChannelSpec(channelIndex);
         if (spec is { SpecWavelengthNm: > 0 })
         {
             var rounded = Math.Round(spec.SpecWavelengthNm, MidpointRounding.AwayFromZero);
-            return $"标称波段 ~{rounded:F0} nm";
+            return ($"band:{rounded:0}", L10n.GetFormat("Trend.WmGroupSpecified", rounded.ToString("F0")));
         }
 
-        return "未配置标称 / 其他";
+        return ("unspecified", L10n.Get("Trend.WmGroupUnspecified"));
     }
 
     private string ResolveWmQueryDeviceId()
@@ -525,12 +540,11 @@ public partial class TrendViewModel : ObservableObject
     private (DateTime from, DateTime to) GetTimeRange()
     {
         var to = DateTime.Now;
-        var from = SelectedTimeRange switch
+        var from = (SelectedTimeRangeOption?.Value ?? TimeRangeKind.Day1) switch
         {
-            "最近1小时" => to.AddHours(-1),
-            "最近24小时" => to.AddDays(-1),
-            "最近7天" => to.AddDays(-7),
-            "最近30天" => to.AddDays(-30),
+            TimeRangeKind.Hour1 => to.AddHours(-1),
+            TimeRangeKind.Day7 => to.AddDays(-7),
+            TimeRangeKind.Day30 => to.AddDays(-30),
             _ => to.AddDays(-1)
         };
         return (from, to);
@@ -556,7 +570,7 @@ public partial class TrendViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = $"CSV 导出失败: {ex.Message}";
+            StatusText = L10n.GetFormat("Trend.CsvExportFailed", ex.Message);
         }
     }
 
@@ -585,14 +599,14 @@ public partial class TrendViewModel : ObservableObject
         allRecords.Sort((a, b) => a.rec.Timestamp.CompareTo(b.rec.Timestamp));
 
         await using var writer = new StreamWriter(dialog.FileName, false, System.Text.Encoding.UTF8);
-        await writer.WriteLineAsync("时间,通道,功率(dBm),波长(标称,nm)");
+        await writer.WriteLineAsync(L10n.Get("Trend.CsvPdHeader"));
         foreach (var (chName, rec) in allRecords)
         {
             await writer.WriteLineAsync(
                 $"{rec.Timestamp:yyyy-MM-dd HH:mm:ss.fff},{chName},{rec.Power:F3},{rec.Wavelength:F4}");
         }
 
-        StatusText = $"已导出 PD {allRecords.Count} 条到 {new FileInfo(dialog.FileName).Name}";
+        StatusText = L10n.GetFormat("Trend.PdExported", allRecords.Count, new FileInfo(dialog.FileName).Name);
     }
 
     private async Task ExportWmCsvAsync()
@@ -632,11 +646,11 @@ public partial class TrendViewModel : ObservableObject
         rows.Sort((a, b) => a.ts.CompareTo(b.ts));
 
         await using var writer = new StreamWriter(dialog.FileName, false, System.Text.Encoding.UTF8);
-        await writer.WriteLineAsync("时间,QueryDeviceId,ChannelIndex,波长_nm,相对标称_nm,WM功率_dBm,IsValid");
+        await writer.WriteLineAsync(L10n.Get("Trend.CsvWmHeader"));
         foreach (var (_, line) in rows)
             await writer.WriteLineAsync(line);
 
-        StatusText = $"已导出 WM {rows.Count} 条到 {new FileInfo(dialog.FileName).Name}";
+        StatusText = L10n.GetFormat("Trend.WmExported", rows.Count, new FileInfo(dialog.FileName).Name);
     }
 
     private async Task ExportWbaCsvAsync()
@@ -669,12 +683,11 @@ public partial class TrendViewModel : ObservableObject
         rows.Sort((a, b) => a.ts.CompareTo(b.ts));
 
         await using var writer = new StreamWriter(dialog.FileName, false, System.Text.Encoding.UTF8);
-        await writer.WriteLineAsync(
-            "时间,DeviceSN,Temp0,Temp1,Temp2,Temp3,Volt0,Volt1,Volt2,Volt3,AtmospherePressure");
+        await writer.WriteLineAsync(L10n.Get("Trend.CsvWbaHeader"));
         foreach (var (_, line) in rows)
             await writer.WriteLineAsync(line);
 
-        StatusText = $"已导出 WBA {rows.Count} 条到 {new FileInfo(dialog.FileName).Name}";
+        StatusText = L10n.GetFormat("Trend.WbaExported", rows.Count, new FileInfo(dialog.FileName).Name);
     }
 
     public static SKColor GetChannelColor(int index) => ChannelColors[index % ChannelColors.Length];

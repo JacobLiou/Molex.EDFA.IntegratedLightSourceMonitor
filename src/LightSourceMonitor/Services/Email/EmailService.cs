@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using LightSourceMonitor.Data;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Config;
+using LightSourceMonitor.Services.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,17 +16,20 @@ public class EmailService : IEmailService
     private readonly ILogger<EmailService> _logger;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILocalizationService _localization;
 
     public EmailService(
         IHttpClientFactory httpClientFactory,
         ILogger<EmailService> logger,
         IRuntimeJsonConfigService runtimeJsonConfig,
-        IServiceScopeFactory scopeFactory)
+        IServiceScopeFactory scopeFactory,
+        ILocalizationService localization)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _runtimeJsonConfig = runtimeJsonConfig;
         _scopeFactory = scopeFactory;
+        _localization = localization;
     }
 
     public async Task SendAlarmEmailAsync(
@@ -46,27 +50,40 @@ public class EmailService : IEmailService
         if (alarm.Level < config.MinAlarmLevel)
             return;
 
-        var levelText = alarm.Level == AlarmLevel.Critical ? "严重告警" : "警告";
-        var deviceSnText = string.IsNullOrWhiteSpace(deviceSn) ? "未知设备" : deviceSn.Trim();
-        var channelText = string.IsNullOrWhiteSpace(channelName) ? "未知通道" : channelName.Trim();
-        var subject = $"[{levelText}] 集成光源监控 - {alarm.AlarmType}";
+        var levelText = alarm.Level == AlarmLevel.Critical
+            ? _localization.GetString("Email.LevelCritical")
+            : _localization.GetString("Email.LevelWarning");
+        var deviceSnText = string.IsNullOrWhiteSpace(deviceSn)
+            ? _localization.GetString("Common.UnknownDevice")
+            : deviceSn.Trim();
+        var channelText = string.IsNullOrWhiteSpace(channelName)
+            ? _localization.GetString("Common.UnknownChannel")
+            : channelName.Trim();
+        var typeText = alarm.AlarmType switch
+        {
+            AlarmType.PowerDrift => _localization.GetString("Alarm.Type.PowerDrift"),
+            AlarmType.WavelengthDrift => _localization.GetString("Alarm.Type.WavelengthDrift"),
+            AlarmType.DeviceOffline => _localization.GetString("Alarm.Type.DeviceOffline"),
+            _ => alarm.AlarmType.ToString()
+        };
+        var subject = _localization.GetFormat("Email.Subject", levelText, typeText);
         var bodyLines = new[]
         {
-            $"时间: {alarm.OccurredAt:yyyy-MM-dd HH:mm:ss}",
-            $"等级: {levelText}",
-            $"告警类型: {alarm.AlarmType}",
-            $"设备SN: {deviceSnText}",
-            $"通道名称: {channelText}",
-            $"统一告警阈值: {(alarmThreshold ?? 0.15):F3}",
-            $"测量值: {alarm.MeasuredValue:F3}",
-            $"Spec值: {alarm.SpecValue:F3}",
-            $"Delta值: {alarm.Delta:F3}"
+            _localization.GetFormat("Email.Time", alarm.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")),
+            _localization.GetFormat("Email.Level", levelText),
+            _localization.GetFormat("Email.Type", typeText),
+            _localization.GetFormat("Email.DeviceSn", deviceSnText),
+            _localization.GetFormat("Email.ChannelName", channelText),
+            _localization.GetFormat("Email.Threshold", (alarmThreshold ?? 0.15).ToString("F3")),
+            _localization.GetFormat("Email.Measured", alarm.MeasuredValue.ToString("F3")),
+            _localization.GetFormat("Email.Spec", alarm.SpecValue.ToString("F3")),
+            _localization.GetFormat("Email.Delta", alarm.Delta.ToString("F3"))
         };
         var bodyLineList = bodyLines.ToList();
         if (specMin.HasValue && specMax.HasValue)
         {
-            bodyLineList.Add($"下限: {specMin.Value:F3}");
-            bodyLineList.Add($"上限: {specMax.Value:F3}");
+            bodyLineList.Add(_localization.GetFormat("Email.LowerLimit", specMin.Value.ToString("F3")));
+            bodyLineList.Add(_localization.GetFormat("Email.UpperLimit", specMax.Value.ToString("F3")));
         }
 
         // 纯文本趋势摘要（公司邮件 API 仅支持文本，无法附图）
@@ -85,7 +102,8 @@ public class EmailService : IEmailService
         var responseBody = await response.Content.ReadAsStringAsync();
         if (!response.IsSuccessStatusCode)
         {
-            throw new InvalidOperationException($"邮件 API 调用失败: {(int)response.StatusCode} {response.ReasonPhrase} {responseBody}".Trim());
+            throw new InvalidOperationException(
+                _localization.GetFormat("Email.ApiFailed", $"{(int)response.StatusCode} {response.ReasonPhrase} {responseBody}".Trim()));
         }
 
         _logger.LogInformation("Alarm email sent by HTTP API for channel {ChannelName} ({ChannelId})", channelText, alarm.ChannelId);
@@ -103,7 +121,8 @@ public class EmailService : IEmailService
             Delta = 0.345,
             ChannelId = 0
         };
-        await SendAlarmEmailAsync(testAlarm, "测试通道", "TEST-SN-001", 0.15, -12.200, -11.800);
+        await SendAlarmEmailAsync(testAlarm,
+            _localization.GetString("Email.TestChannel"), "TEST-SN-001", 0.15, -12.200, -11.800);
     }
 
     /// <summary>
@@ -129,7 +148,7 @@ public class EmailService : IEmailService
                     .OrderBy(r => r.Timestamp)
                     .Select(r => r.WavelengthNm)
                     .ToListAsync();
-                metric = "波长 (nm)";
+                metric = _localization.GetString("Email.MetricWl");
             }
             else if (alarm.ChannelId >= 0)
             {
@@ -141,7 +160,9 @@ public class EmailService : IEmailService
                     .OrderBy(r => r.Timestamp)
                     .Select(r => isPower ? r.Power : r.Wavelength)
                     .ToListAsync();
-                metric = isPower ? "功率 (dBm)" : "波长 (nm)";
+                metric = isPower
+                    ? _localization.GetString("Email.MetricPwr")
+                    : _localization.GetString("Email.MetricWl");
             }
             else
             {
@@ -149,7 +170,7 @@ public class EmailService : IEmailService
             }
 
             if (values.Count < 2)
-                return new List<string> { "近1小时趋势: 数据不足（少于 2 个采样点）" };
+                return new List<string> { _localization.GetString("Email.TrendInsufficient") };
 
             var min = values.Min();
             var max = values.Max();
@@ -163,12 +184,18 @@ public class EmailService : IEmailService
             var firstHalf = values.Take(half).Average();
             var secondHalf = values.Skip(half).Average();
             var drift = secondHalf - firstHalf;
-            var direction = Math.Abs(drift) <= Math.Max((max - min) * 0.1, 1e-9) ? "平稳" : drift > 0 ? "上升" : "下降";
+            var directionKey = Math.Abs(drift) <= Math.Max((max - min) * 0.1, 1e-9)
+                ? "Email.DriftStable"
+                : drift > 0 ? "Email.DriftUp" : "Email.DriftDown";
+            var direction = _localization.GetString(directionKey);
 
             var lines = new List<string>
             {
-                $"近1小时{metric}趋势 ({values.Count} 点): 最小 {min:F3} / 平均 {mean:F3} / 最大 {max:F3} / 标准差 {std:F3}",
-                $"漂移方向: {direction}（前半程均值 {firstHalf:F3} → 后半程均值 {secondHalf:F3}，差 {drift:+0.000;-0.000}）"
+                _localization.GetFormat("Email.TrendLine", metric, values.Count,
+                    min.ToString("F3"), mean.ToString("F3"), max.ToString("F3"), std.ToString("F3")),
+                _localization.GetFormat("Email.DriftLine", direction,
+                    firstHalf.ToString("F3"), secondHalf.ToString("F3"),
+                    drift.ToString("+0.000;-0.000"))
             };
 
             _logger.LogInformation(

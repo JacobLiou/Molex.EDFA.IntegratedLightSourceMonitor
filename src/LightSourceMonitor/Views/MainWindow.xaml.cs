@@ -1,6 +1,5 @@
 using System.Windows;
 using LightSourceMonitor.ViewModels;
-using HcMessageBox = HandyControl.Controls.MessageBox;
 
 namespace LightSourceMonitor.Views;
 
@@ -15,11 +14,11 @@ public partial class MainWindow
 
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
-        var result = HcMessageBox.Ask(
-            "确定要退出集成光源监控系统吗？\n退出后将停止数据采集和告警监测。",
-            "确认退出");
+        var confirmed = AppDialog.Confirm(
+            Services.Localization.L10n.Get("App.ExitConfirmTitle"),
+            Services.Localization.L10n.Get("App.ExitConfirmText"));
 
-        if (result != MessageBoxResult.OK)
+        if (!confirmed)
         {
             e.Cancel = true;
             return;

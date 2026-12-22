@@ -50,7 +50,7 @@ public sealed class AutoStartService : IAutoStartService
     {
         if (!File.Exists(WatchdogExePath))
         {
-            message = $"未找到看门狗程序：{WatchdogExePath}";
+            message = Services.Localization.L10n.GetFormat("AutoStart.WatchdogMissing", WatchdogExePath);
             return false;
         }
 
@@ -71,14 +71,14 @@ public sealed class AutoStartService : IAutoStartService
                 _logger.LogInformation("Watchdog started: {Path}", WatchdogExePath);
             }
 
-            message = $"已启用开机自启（登录后由看门狗拉起并守护主程序）";
+            message = Services.Localization.L10n.Get("AutoStart.Enabled");
             _logger.LogInformation("Autostart enabled (Run key -> watchdog)");
             return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to enable autostart");
-            message = "启用失败: " + ex.Message;
+            message = Services.Localization.L10n.GetFormat("AutoStart.EnableFailed", ex.Message);
             return false;
         }
     }
@@ -94,14 +94,14 @@ public sealed class AutoStartService : IAutoStartService
                 key?.DeleteValue(RunValueName, throwOnMissingValue: false);
             }
 
-            message = "已禁用开机自启并停止看门狗";
+            message = Services.Localization.L10n.Get("AutoStart.Disabled");
             _logger.LogInformation("Autostart disabled (Run key removed, watchdog stopped)");
             return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to disable autostart");
-            message = "禁用失败: " + ex.Message;
+            message = Services.Localization.L10n.GetFormat("AutoStart.DisableFailed", ex.Message);
             return false;
         }
     }

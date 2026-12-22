@@ -31,10 +31,10 @@ public sealed class DeviceDiagnosticResult
     public string ElapsedText => $"{ElapsedMs:0} ms";
     public string LevelText => Level switch
     {
-        DiagnosticLevel.Pass => "通过",
-        DiagnosticLevel.Warn => "警告",
-        DiagnosticLevel.Fail => "失败",
-        _ => "跳过"
+        DiagnosticLevel.Pass => Services.Localization.L10n.Get("Diag.Level.Pass"),
+        DiagnosticLevel.Warn => Services.Localization.L10n.Get("Diag.Level.Warn"),
+        DiagnosticLevel.Fail => Services.Localization.L10n.Get("Diag.Level.Fail"),
+        _ => Services.Localization.L10n.Get("Diag.Level.Skipped")
     };
     public string Details { get; init; } = "";
 }
@@ -59,7 +59,8 @@ public sealed class DiagnosticsReport
             var warn = Results.Count(r => r.Level == DiagnosticLevel.Warn);
             var fail = Results.Count(r => r.Level == DiagnosticLevel.Fail);
             var skip = Results.Count(r => r.Level == DiagnosticLevel.Skipped);
-            return $"共 {Results.Count} 项：通过 {pass} / 警告 {warn} / 失败 {fail} / 跳过 {skip}，总耗时 {TotalElapsedMs / 1000.0:0.0}s";
+            return Services.Localization.L10n.GetFormat("Diag.Summary",
+                Results.Count, pass, warn, fail, skip, (TotalElapsedMs / 1000.0).ToString("0.0"));
         }
     }
 }
@@ -68,7 +69,9 @@ public sealed class DiagnosticsReport
 public sealed class DiscoveredDevice
 {
     public DiscoveredDeviceKind Kind { get; init; }
-    public string KindText => Kind == DiscoveredDeviceKind.PdUsb ? "PD (USB)" : "COM 口";
+    public string KindText => Kind == DiscoveredDeviceKind.PdUsb
+        ? Services.Localization.L10n.Get("Diag.KindPd")
+        : Services.Localization.L10n.Get("Diag.KindCom");
     public string Key { get; init; } = "";
     public string Description { get; init; } = "";
     public string UsbInstanceId { get; init; } = "";

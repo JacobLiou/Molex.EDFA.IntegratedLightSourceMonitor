@@ -23,6 +23,7 @@
 | WBA 多设备隔离 | 每设备独立 `IWbaDriver` 实例 + 读失败置离线（曾共享单例串口致多设备数据互串，缺口 A 已修复） | `WbaDeviceManagerTests`（6 项隔离回归），见 [设备通讯与稳定性](docs/architecture/设备通讯与稳定性.md) |
 | 数据保留 | PD/WM/WBA 测量 30 天 + 告警 90 天批量清理（WAL 增量 vacuum，三表统一按 `ITimestampedMeasurement`） | `DataRetentionService` + `DataRetentionServiceTests` |
 | 运行守护 | 单实例保护（Mutex，GUI/CLI 全模式互斥，重复启动激活已有窗口）、开机自启（设置页开关，HKCU Run 键）、看门狗守护进程（崩溃自动重启 + 心跳挂起检测 + 重启风暴抑制） | `App.xaml.cs`、`Services/Runtime/`、`LightSourceMonitor.Watchdog`，见 [TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md) |
+| 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
 
 ### 🟡 代码就绪、未真机验证（**当前核心阻塞**）
@@ -159,3 +160,4 @@
 | 2026-12-17 | 邮件趋势摘要加标准差（std 样本 n-1，纯文本兼容公司 API），Intension 零号意图（抖动量化）的最小落地；215 项全绿 |
 | 2026-12-17 | TMS 从候选池移入主线 §2-E（IT REST 接口临近）：登记 mock 准备清单——双模式 TmsService（Simulated/Rest）、接线上传循环（UploadIntervalSec 生效）、payload adapter 隔离、设置页同步状态、WM/WBA 同步游标设计（两表无 IsSyncedToTms 字段）、IT 问题清单（含幂等/去重语义与数据范围） |
 | 2026-12-17 | TMS 简单版 Mock 实现完成（§2-E 前六项）：三流分型契约（pd/wm/wba 端点 + X-API-Key + 2xx 成功）+ Id 游标（at-least-once，重启不重传）+ Simulated/Rest 双模式 + BackgroundService 接线（UploadIntervalSec 生效）+ 设置页同步状态；契约自设计见技术方案 §TMS；端到端冒烟：Simulated 一轮 PD=500/WM=392/WBA=500 零出网；217 项全绿 |
+| 2026-12-22 | 多语言支持（中/英）完成：WPF 资源字典 + DynamicResource 运行时即时切换（设置页下拉，写 `config/UiConfig.json`，默认跟随 OS）；范围含 GUI / 告警邮件 / `--diag`/`--scan` CLI / 配置校验文本；逻辑耦合字符串枚举化（全局状态 / 时间范围 / 等级筛选 / WM 分组键）；HC MessageBox → 应用自有 AppDialog（HC 内置文案不可控）；键审计 + 双语 `--diag` 实测 + GUI 冒烟通过，217 项全绿，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |

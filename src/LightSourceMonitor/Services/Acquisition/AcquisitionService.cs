@@ -41,6 +41,10 @@ public class AcquisitionService : IAcquisitionService
     public bool IsRunning { get; private set; }
     public bool IsPdConnected => _pdConnected;
     public IReadOnlyDictionary<string, bool> PdDeviceStates => _deviceStates;
+
+    /// <summary>最近一次 WM 波长表快照（供页面重建时即时回放，避免 UI 重建后表格空窗到下一次 WM 扫描）。</summary>
+    public WavelengthTableSnapshot? LastWavelengthTable { get; private set; }
+
     public event Action<Dictionary<int, MeasurementRecord>>? DataAcquired;
     public event Action<WavelengthTableSnapshot>? WavelengthTableUpdated;
     public event Action<IReadOnlyDictionary<string, WbaTelemetrySnapshot>>? WbaTelemetryAcquired;
@@ -302,6 +306,7 @@ public class AcquisitionService : IAcquisitionService
                 {
                     if (wlTable != null)
                     {
+                        LastWavelengthTable = wlTable;
                         WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
                         await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
                         try
@@ -340,6 +345,7 @@ public class AcquisitionService : IAcquisitionService
                 DataAcquired.SafeInvoke(batch, nameof(DataAcquired));
                 if (wlTable != null)
                 {
+                    LastWavelengthTable = wlTable;
                     WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
                     await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
                     try

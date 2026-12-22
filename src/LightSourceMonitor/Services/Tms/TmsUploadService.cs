@@ -30,7 +30,7 @@ public class TmsUploadService : BackgroundService, ITmsService
     private readonly HttpClient _httpClient;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
 
-    public string SyncStatusSummary { get; private set; } = "尚未运行";
+    public string SyncStatusSummary { get; private set; } = Services.Localization.L10n.Get("Common.NotRun");
 
     public TmsUploadService(
         IServiceProvider services,
@@ -69,7 +69,7 @@ public class TmsUploadService : BackgroundService, ITmsService
             catch (Exception ex)
             {
                 _logger.LogError(ex, "TMS upload cycle failed");
-                SyncStatusSummary = $"上传周期异常：{ex.Message}";
+                SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.CycleError", ex.Message);
             }
         }
 
@@ -82,14 +82,14 @@ public class TmsUploadService : BackgroundService, ITmsService
 
         if (!config.IsEnabled)
         {
-            SyncStatusSummary = "未启用（TmsConfig.IsEnabled=false）";
+            SyncStatusSummary = Services.Localization.L10n.Get("Tms.Disabled");
             return;
         }
 
         var simulated = IsSimulatedMode(config);
         if (!simulated && string.IsNullOrWhiteSpace(config.BaseUrl))
         {
-            SyncStatusSummary = "Rest 模式未配置 BaseUrl，跳过本轮";
+            SyncStatusSummary = Services.Localization.L10n.Get("Tms.NoBaseUrl");
             _logger.LogWarning("TMS upload skipped: Rest mode without BaseUrl");
             return;
         }
@@ -104,15 +104,15 @@ public class TmsUploadService : BackgroundService, ITmsService
 
         if (total == 0)
         {
-            SyncStatusSummary =
-                $"{ModeText(simulated)}：无新数据（游标 PD#{config.LastPdSyncedId} / WM#{config.LastWmSyncedId} / WBA#{config.LastWbaSyncedId}）";
+            SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.NoData",
+                ModeText(simulated), config.LastPdSyncedId, config.LastWmSyncedId, config.LastWbaSyncedId);
             return;
         }
 
         // 游标推进后持久化——重启从新游标继续，不重传历史
         await _runtimeJsonConfig.SaveTmsAsync(config, cancellationToken);
-        SyncStatusSummary =
-            $"{ModeText(simulated)}：本轮上传 PD {uploadedPd} / WM {uploadedWm} / WBA {uploadedWba} 条（{DateTime.Now:HH:mm:ss}）";
+        SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.Uploaded",
+            ModeText(simulated), uploadedPd, uploadedWm, uploadedWba, DateTime.Now.ToString("HH:mm:ss"));
         _logger.LogInformation(
             "TMS upload cycle done ({Mode}): PD={Pd}, WM={Wm}, WBA={Wba}",
             ModeText(simulated), uploadedPd, uploadedWm, uploadedWba);

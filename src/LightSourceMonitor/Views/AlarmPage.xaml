@@ -11,27 +11,29 @@
         <!-- Filter Bar -->
         <Border Background="#23233D" CornerRadius="8" Padding="12" Margin="0,0,0,12">
             <WrapPanel VerticalAlignment="Center">
-                <TextBlock Text="筛选:" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                <ComboBox ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding SelectedLevel}"
-                          Width="100" Margin="0,0,12,0" Style="{StaticResource ComboBoxExtend}"/>
-                <ComboBox ItemsSource="{Binding TimeRangeOptions}" SelectedItem="{Binding SelectedTimeRange}"
-                          Width="140" Margin="0,0,12,0" Style="{StaticResource ComboBoxExtend}"/>
+                <TextBlock Text="{DynamicResource Alarm.FilterLabel}" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox ItemsSource="{Binding LevelOptions}" SelectedItem="{Binding SelectedLevelOption}"
+                          DisplayMemberPath="Label"
+                          MinWidth="90" Margin="0,0,12,0" Style="{StaticResource ComboBoxExtend}"/>
+                <ComboBox ItemsSource="{Binding TimeRangeOptions}" SelectedItem="{Binding SelectedTimeRangeOption}"
+                          DisplayMemberPath="Label"
+                          MinWidth="130" Margin="0,0,12,0" Style="{StaticResource ComboBoxExtend}"/>
                 <hc:SearchBar Width="200" SearchStarted="SearchBar_OnSearchStarted"
-                              hc:InfoElement.Placeholder="搜索通道..."
+                              hc:InfoElement.Placeholder="{DynamicResource Alarm.SearchPlaceholder}"
                               Style="{StaticResource SearchBarExtend}" Margin="0,0,12,0"/>
                 <Button Command="{Binding RefreshCommand}" Margin="0,0,12,0" Padding="8,4"
                         Style="{StaticResource ButtonPrimary}">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="🔄" Margin="0,0,4,0"/>
-                        <TextBlock Text="刷新"/>
+                        <TextBlock Text="{DynamicResource Alarm.Refresh}"/>
                     </StackPanel>
                 </Button>
-                <TextBlock Text="{Binding TotalAlarmCount, StringFormat='共 {0} 条'}" Foreground="#9898B0"
+                <TextBlock Text="{Binding TotalAlarmCount, Converter={StaticResource LocFormat}, ConverterParameter=Alarm.TotalCount}" Foreground="#9898B0"
                            VerticalAlignment="Center" Margin="0,0,12,0"/>
                 <ToggleButton IsChecked="{Binding IsMuted}" Margin="0,0,0,0" Padding="8,4">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="🔇" Margin="0,0,4,0"/>
-                        <TextBlock Text="静音" Foreground="#E8E8F0"/>
+                        <TextBlock Text="{DynamicResource Alarm.Mute}" Foreground="#E8E8F0"/>
                     </StackPanel>
                 </ToggleButton>
             </WrapPanel>
@@ -73,7 +75,7 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTextColumn Header="时间" Binding="{Binding OccurredAt, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" Width="150">
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColTime}" Binding="{Binding OccurredAt, StringFormat='{}{0:yyyy-MM-dd HH:mm:ss}'}" MinWidth="150">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="FontFamily" Value="Consolas"/>
@@ -81,9 +83,9 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="级别" Binding="{Binding Level}" Width="60"/>
-                <DataGridTextColumn Header="通道" Binding="{Binding ChannelName}" Width="220"/>
-                <DataGridTextColumn Header="测量值" Binding="{Binding MeasuredValue, StringFormat='{}{0:F3}'}" Width="100">
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColLevel}" Binding="{Binding Level}" MinWidth="70"/>
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColChannel}" Binding="{Binding ChannelName}" MinWidth="200"/>
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColMeasured}" Binding="{Binding MeasuredValue, StringFormat='{}{0:F3}'}" MinWidth="100">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="FontFamily" Value="Consolas"/>
@@ -91,7 +93,7 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="Spec值" Binding="{Binding SpecValue, StringFormat='{}{0:F3}'}" Width="100">
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColSpec}" Binding="{Binding SpecValue, StringFormat='{}{0:F3}'}" MinWidth="90">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="FontFamily" Value="Consolas"/>
@@ -99,7 +101,7 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTextColumn Header="偏差Δ" Binding="{Binding Delta, StringFormat='{}{0:F3}'}" Width="80">
+                <DataGridTextColumn Header="{DynamicResource Alarm.ColDelta}" Binding="{Binding Delta, StringFormat='{}{0:F3}'}" MinWidth="90">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock">
                             <Setter Property="FontFamily" Value="Consolas"/>
@@ -107,7 +109,7 @@
                         </Style>
                     </DataGridTextColumn.ElementStyle>
                 </DataGridTextColumn>
-                <DataGridTemplateColumn Header="邮件" Width="50">
+                <DataGridTemplateColumn Header="{DynamicResource Alarm.ColEmail}" Width="56">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
                             <TextBlock HorizontalAlignment="Center">

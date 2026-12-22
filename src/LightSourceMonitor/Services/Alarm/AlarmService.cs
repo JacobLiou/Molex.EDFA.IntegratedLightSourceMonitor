@@ -144,7 +144,9 @@ public class AlarmService : IAlarmService
             wmChannelIndex, alarm.MeasuredValue, alarm.SpecValue, alarm.Delta);
 
         var deviceSn = string.IsNullOrWhiteSpace(queryDeviceId) ? "WM" : queryDeviceId.Trim();
-        var channelLabel = string.IsNullOrWhiteSpace(spec.ChannelName) ? $"路{wmChannelIndex}" : spec.ChannelName.Trim();
+        var channelLabel = string.IsNullOrWhiteSpace(spec.ChannelName)
+            ? Services.Localization.L10n.GetFormat("Common.ChannelIndex", wmChannelIndex)
+            : spec.ChannelName.Trim();
         _ = TrySendEmailAsync(alarm, deviceSn, channelLabel, null, null);
     }
 

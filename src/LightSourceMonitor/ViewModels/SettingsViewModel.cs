@@ -10,6 +10,7 @@ using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
+using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Tms;
 using HandyControl.Controls;
@@ -35,6 +36,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
     private readonly IDeviceDiagnosticsService _diagnosticsService;
     private readonly IAutoStartService _autoStartService;
+    private readonly ILocalizationService _localization;
     private readonly ILogger<SettingsViewModel> _logger;
 
     [ObservableProperty] private string _emailApiUrl = "";
@@ -45,7 +47,7 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _tmsBaseUrl = "";
     [ObservableProperty] private string _tmsApiKey = "";
     [ObservableProperty] private int _tmsUploadIntervalSec = 300;
-    [ObservableProperty] private string _tmsSyncStatus = "尚未运行";
+    [ObservableProperty] private string _tmsSyncStatus = "";
 
     [ObservableProperty] private int _samplingIntervalMs = 5000;
     [ObservableProperty] private int _wmSweepEveryN = 36;
@@ -71,13 +73,14 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty] private string _emailTestStatusText = "";
 
     [ObservableProperty] private bool _isDiagnosticsRunning;
-    [ObservableProperty] private string _diagnosticsSummary = "尚未运行";
+    [ObservableProperty] private string _diagnosticsSummary = "";
     [ObservableProperty] private bool _hasDiagnosticsResults;
     [ObservableProperty] private string _configSnippet = "";
 
     [ObservableProperty] private bool _autoStartEnabled;
     [ObservableProperty] private string _autoStartStatus = "";
-    [ObservableProperty] private string _watchdogStatus = "看门狗：未运行";
+    [ObservableProperty] private string _watchdogStatus = "";
+    [ObservableProperty] private LanguageOption? _selectedLanguage;
 
     private bool _suppressAutoStartToggle;
 
@@ -90,6 +93,9 @@ public partial class SettingsViewModel : ObservableObject
     public ObservableCollection<DeviceDiagnosticResult> DiagnosticsResults { get; } = new();
     public ObservableCollection<DiscoveredDevice> DiscoveredDevices { get; } = new();
 
+    /// <summary>受支持语言列表（供语言下拉），显示名以各自语言书写。</summary>
+    public IReadOnlyList<LanguageOption> LanguageOptions => _localization.SupportedLanguages;
+
     public SettingsViewModel(IServiceProvider services, IEmailService emailService,
                              ITmsService tmsService, IChannelCatalog channelCatalog, IPdDriverManager pdDriverManager,
                              IWbaDeviceManager wbaDeviceManager,
@@ -98,6 +104,7 @@ public partial class SettingsViewModel : ObservableObject
                              IRuntimeJsonConfigService runtimeJsonConfig,
                              IDeviceDiagnosticsService diagnosticsService,
                              IAutoStartService autoStartService,
+                             ILocalizationService localization,
                              ILogger<SettingsViewModel> logger)
     {
         _services = services;
@@ -111,10 +118,24 @@ public partial class SettingsViewModel : ObservableObject
         _runtimeJsonConfig = runtimeJsonConfig;
         _diagnosticsService = diagnosticsService;
         _autoStartService = autoStartService;
+        _localization = localization;
         _logger = logger;
+
+        TmsSyncStatus = L10n.Get("Common.NotRun");
+        DiagnosticsSummary = L10n.Get("Common.NotRun");
+        WatchdogStatus = L10n.Get("Settings.WatchdogNotRunning");
+
         Recipients.CollectionChanged += (_, _) =>
             CanAddRecipient = Recipients.Count < EmailConfig.MaxRecipientCount;
         LoadSettingsAsync().SafeFireAndForget("SettingsViewModel.LoadSettings");
+    }
+
+    /// <summary>语言切换：即时生效（LocalizationService 热替换词典 + MainViewModel 重建页面），并持久化。</summary>
+    partial void OnSelectedLanguageChanged(LanguageOption? value)
+    {
+        if (value == null || string.Equals(value.Code, _localization.CurrentLanguage, StringComparison.OrdinalIgnoreCase))
+            return;
+        _localization.SetLanguage(value.Code);
     }
 
     private async Task LoadSettingsAsync()
@@ -130,6 +151,9 @@ public partial class SettingsViewModel : ObservableObject
             TmsApiKey = tms.ApiKey;
             TmsUploadIntervalSec = tms.UploadIntervalSec;
             TmsSyncStatus = _tmsService.SyncStatusSummary;
+
+            SelectedLanguage = LanguageOptions.FirstOrDefault(l =>
+                string.Equals(l.Code, _localization.CurrentLanguage, StringComparison.OrdinalIgnoreCase));
 
             var acqConfig = await _runtimeJsonConfig.LoadAcquisitionAsync();
             SamplingIntervalMs = acqConfig.SamplingIntervalMs;
@@ -150,11 +174,11 @@ public partial class SettingsViewModel : ObservableObject
 
             var wmDriver = _services.GetRequiredService<IWavelengthMeterDriver>();
             DriverMode = string.Equals(_driverSettings.Mode, "Simulated", StringComparison.OrdinalIgnoreCase)
-                ? "模拟模式 (Simulated)"
-                : "硬件模式 (Hardware)";
+                ? "Simulated"
+                : "Hardware";
 
             WmConfigXmlPath = string.IsNullOrWhiteSpace(_driverSettings.WmConfigXmlPath)
-                ? "(未配置)"
+                ? L10n.Get("Settings.NotConfigured")
                 : _driverSettings.WmConfigXmlPath;
             WmServiceMode = string.IsNullOrWhiteSpace(_wmServiceSettings.Mode)
                 ? "Socket"
@@ -163,7 +187,7 @@ public partial class SettingsViewModel : ObservableObject
             WmComBaudRate = _wmServiceSettings.BaudRate;
             WmTableChannelCount = _wmServiceSettings.TableChannelCount;
             WmQueryDeviceId = string.IsNullOrWhiteSpace(_wmServiceSettings.QueryDeviceId)
-                ? "(自动使用首个设备)"
+                ? L10n.Get("Settings.AutoFirstDevice")
                 : _wmServiceSettings.QueryDeviceId;
             WmServiceIsSimulated = _wmServiceSettings.IsSimulated;
             WmAlarmDelta = _wmServiceSettings.DefaultWavelengthAlarmDeltaNm;
@@ -175,16 +199,18 @@ public partial class SettingsViewModel : ObservableObject
             var states = _pdDriverManager.ConnectionStates;
             int connectedCount = states.Count(kvp => kvp.Value);
             PdDriverStatus = states.Count == 0
-                ? "未配置PD设备"
-                : $"{connectedCount}/{states.Count} 已连接";
+                ? L10n.Get("Settings.NoPdDevices")
+                : L10n.GetFormat("Settings.ConnectedCount", connectedCount, states.Count);
 
             var wbaStates = _wbaDeviceManager.ConnectionStates;
             int wbaConnectedCount = wbaStates.Count(kvp => kvp.Value);
             WbaDriverStatus = wbaStates.Count == 0
-                ? "未配置WBA设备"
-                : $"{wbaConnectedCount}/{wbaStates.Count} 已连接";
+                ? L10n.Get("Settings.NoWbaDevices")
+                : L10n.GetFormat("Settings.ConnectedCount", wbaConnectedCount, wbaStates.Count);
 
-            WmDriverStatus = wmDriver.IsInitialized ? "已初始化" : "未初始化";
+            WmDriverStatus = wmDriver.IsInitialized
+                ? L10n.Get("Settings.Initialized")
+                : L10n.Get("Settings.NotInitialized");
 
             var acq = _services.GetRequiredService<IAcquisitionService>();
             IsAcquisitionRunning = acq.IsRunning;
@@ -221,12 +247,12 @@ public partial class SettingsViewModel : ObservableObject
             tms.IsEnabled = !string.IsNullOrWhiteSpace(TmsBaseUrl);
             await _runtimeJsonConfig.SaveTmsAsync(tms);
 
-            StatusMessage = "设置已保存（已写入 config 目录 JSON）";
+            StatusMessage = L10n.Get("Settings.Saved");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save settings");
-            StatusMessage = "保存失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Common.SaveFailed", ex.Message);
         }
     }
 
@@ -247,16 +273,16 @@ public partial class SettingsViewModel : ObservableObject
             await PersistEmailSettingsAsync();
             EmailTestStatusIcon = "✔";
             EmailTestStatusColor = "#00E676";
-            EmailTestStatusText = "邮件配置已保存";
-            StatusMessage = "邮件配置已保存";
+            EmailTestStatusText = L10n.Get("Settings.EmailSaved");
+            StatusMessage = L10n.Get("Settings.EmailSaved");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save email settings");
             EmailTestStatusIcon = "✖";
             EmailTestStatusColor = "#FF1744";
-            EmailTestStatusText = "邮件配置保存失败";
-            StatusMessage = "邮件配置保存失败: " + ex.Message;
+            EmailTestStatusText = L10n.Get("Settings.EmailSaveFailed");
+            StatusMessage = L10n.GetFormat("Settings.EmailSaveFailedWith", ex.Message);
         }
     }
 
@@ -276,25 +302,25 @@ public partial class SettingsViewModel : ObservableObject
 
             await PersistEmailSettingsAsync();
 
-            StatusMessage = "正在调用邮件 API...";
+            StatusMessage = L10n.Get("Settings.CallingEmailApi");
             await _emailService.SendTestEmailAsync();
             _consecutiveEmailFailureCount = 0;
             EmailTestStatusIcon = "✔";
             EmailTestStatusColor = "#00E676";
-            EmailTestStatusText = "测试请求发送成功";
-            StatusMessage = "测试邮件已通过 API 发送";
+            EmailTestStatusText = L10n.Get("Settings.TestRequestSent");
+            StatusMessage = L10n.Get("Settings.TestEmailSent");
         }
         catch (Exception ex)
         {
             _consecutiveEmailFailureCount++;
             EmailTestStatusIcon = "✖";
             EmailTestStatusColor = "#FF1744";
-            EmailTestStatusText = "测试邮件发送失败";
-            StatusMessage = "发送失败: " + ex.Message;
+            EmailTestStatusText = L10n.Get("Settings.TestEmailFailed");
+            StatusMessage = L10n.GetFormat("Common.SendFailed", ex.Message);
 
             if (_consecutiveEmailFailureCount >= 3)
             {
-                Growl.WarningGlobal("邮件发送连续失败，请检查邮件 API 地址、收件人配置和网络连通性。");
+                Growl.WarningGlobal(L10n.Get("Settings.EmailFailGrowl"));
             }
         }
     }
@@ -344,27 +370,27 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(EmailApiUrl))
         {
-            error = "请先填写邮件 API 地址";
+            error = L10n.Get("Settings.ErrEmailUrlRequired");
             return false;
         }
 
         if (!Uri.TryCreate(EmailApiUrl, UriKind.Absolute, out var apiUri)
             || (apiUri.Scheme != Uri.UriSchemeHttp && apiUri.Scheme != Uri.UriSchemeHttps))
         {
-            error = "邮件 API 地址无效";
+            error = L10n.Get("Settings.ErrEmailUrlInvalid");
             return false;
         }
 
         var addressCount = GetRecipientAddresses().Count;
         if (addressCount == 0)
         {
-            error = "请先填写至少一个收件人";
+            error = L10n.Get("Settings.ErrRecipientRequired");
             return false;
         }
 
         if (addressCount > EmailConfig.MaxRecipientCount)
         {
-            error = $"收件人最多 {EmailConfig.MaxRecipientCount} 个";
+            error = L10n.GetFormat("Settings.ErrRecipientMax", EmailConfig.MaxRecipientCount);
             return false;
         }
 
@@ -377,14 +403,14 @@ public partial class SettingsViewModel : ObservableObject
     {
         try
         {
-            StatusMessage = "正在测试TMS连接...";
+            StatusMessage = L10n.Get("Settings.TestingTms");
             var ok = await _tmsService.TestConnectionAsync();
-            StatusMessage = ok ? "TMS连接成功" : "TMS连接失败";
+            StatusMessage = L10n.Get(ok ? "Settings.TmsOk" : "Settings.TmsFail");
             TmsSyncStatus = _tmsService.SyncStatusSummary;
         }
         catch (Exception ex)
         {
-            StatusMessage = "连接失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Common.ConnectFailed", ex.Message);
         }
     }
 
@@ -399,12 +425,12 @@ public partial class SettingsViewModel : ObservableObject
             tms.UploadIntervalSec = TmsUploadIntervalSec;
             tms.IsEnabled = !string.IsNullOrWhiteSpace(TmsBaseUrl);
             await _runtimeJsonConfig.SaveTmsAsync(tms);
-            StatusMessage = "TMS 配置已保存（config/TmsConfig.json）";
+            StatusMessage = L10n.Get("Settings.TmsSaved");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to save TMS settings");
-            StatusMessage = "TMS 保存失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Settings.TmsSaveFailed", ex.Message);
         }
     }
 
@@ -425,7 +451,7 @@ public partial class SettingsViewModel : ObservableObject
             acq.WmSweepEveryN = WmSweepEveryN;
             acq.WbaSweepEveryN = WbaSweepEveryN;
             acq.DbWriteEveryN = DbWriteEveryN;
-            AcqParamsStatus = $"已应用 — PD间隔{SamplingIntervalMs}ms, WM每{WmSweepEveryN}次, WBA每{WbaSweepEveryN}次, DB每{DbWriteEveryN}次";
+            AcqParamsStatus = L10n.GetFormat("Settings.AcqApplied", SamplingIntervalMs, WmSweepEveryN, WbaSweepEveryN, DbWriteEveryN);
             _logger.LogInformation(
                 "Acquisition params updated: interval={Interval}ms, wmEvery={WmN}, wbaEvery={WbaN}, dbEvery={DbN}",
                 SamplingIntervalMs, WmSweepEveryN, WbaSweepEveryN, DbWriteEveryN);
@@ -440,7 +466,7 @@ public partial class SettingsViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            AcqParamsStatus = "应用失败: " + ex.Message;
+            AcqParamsStatus = L10n.GetFormat("Common.ApplyFailed", ex.Message);
             _logger.LogError(ex, "Failed to apply acquisition params");
         }
     }
@@ -484,7 +510,9 @@ public partial class SettingsViewModel : ObservableObject
 
     private void RefreshWatchdogStatus()
     {
-        WatchdogStatus = _autoStartService.IsWatchdogRunning() ? "看门狗：运行中" : "看门狗：未运行";
+        WatchdogStatus = L10n.Get(_autoStartService.IsWatchdogRunning()
+            ? "Settings.WatchdogRunning"
+            : "Settings.WatchdogNotRunning");
     }
 
     // ── 设备诊断 ─────────────────────────────────────────────────────
@@ -494,7 +522,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (IsDiagnosticsRunning) return;
         IsDiagnosticsRunning = true;
-        StatusMessage = "设备诊断运行中（采集将临时暂停）...";
+        StatusMessage = L10n.Get("Settings.DiagRunning");
 
         try
         {
@@ -511,7 +539,7 @@ public partial class SettingsViewModel : ObservableObject
         catch (Exception ex)
         {
             _logger.LogError(ex, "Device diagnostics failed");
-            StatusMessage = "诊断失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Settings.DiagFailed", ex.Message);
         }
         finally
         {
@@ -534,12 +562,12 @@ public partial class SettingsViewModel : ObservableObject
             var pdCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.PdUsb);
             var wbaCount = devices.Count(d => d.IsWba);
             var comCount = devices.Count(d => d.Kind == DiscoveredDeviceKind.ComPort);
-            StatusMessage = $"扫描完成：{pdCount} 个 PD USB 设备，{wbaCount} 个串口识别为 WBA（共 {comCount} 个 COM 口）";
+            StatusMessage = L10n.GetFormat("Settings.ScanDone", pdCount, wbaCount, comCount);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Device scan failed");
-            StatusMessage = "扫描失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Settings.ScanFailed", ex.Message);
         }
     }
 
@@ -550,11 +578,11 @@ public partial class SettingsViewModel : ObservableObject
 
         if (string.IsNullOrEmpty(ConfigSnippet))
         {
-            StatusMessage = "未发现可接入设备：请先「扫描并识别设备」，或勾选发现的 PD / WBA 设备";
+            StatusMessage = L10n.Get("Settings.NoDevicesFound");
             return;
         }
 
-        StatusMessage = "接入配置已生成（含通道模板与 WBA 设备），可直接编辑通道 Spec 后「应用并重启」";
+        StatusMessage = L10n.Get("Settings.SnippetGenerated");
     }
 
     [RelayCommand]
@@ -562,7 +590,7 @@ public partial class SettingsViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ConfigSnippet)) return;
         Clipboard.SetText(ConfigSnippet);
-        StatusMessage = "接入配置已复制到剪贴板";
+        StatusMessage = L10n.Get("Settings.SnippetCopied");
     }
 
     [RelayCommand]
@@ -572,13 +600,13 @@ public partial class SettingsViewModel : ObservableObject
         {
             if (!_diagnosticsService.TryApplyDriverConfig(ConfigSnippet, out var error))
             {
-                StatusMessage = "应用失败: " + error;
+                StatusMessage = L10n.GetFormat("Common.ApplyFailed", error);
                 return;
             }
 
             var choice = System.Windows.MessageBox.Show(
-                "接入配置已写入 config/DriverConfig.json（优先级高于 appsettings.json 的 Driver 节，原文件未改动）。\n程序需要重启以加载新配置，是否立即重启？",
-                "应用接入配置",
+                L10n.Get("Settings.ApplyRestartText"),
+                L10n.Get("Settings.ApplyRestartTitle"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Question);
 
@@ -588,12 +616,12 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            StatusMessage = "配置已写入，重启程序后生效";
+            StatusMessage = L10n.Get("Settings.ConfigWritten");
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Apply discovered config failed");
-            StatusMessage = "应用失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Common.ApplyFailed", ex.Message);
         }
     }
 
@@ -609,8 +637,8 @@ public partial class SettingsViewModel : ObservableObject
             }
 
             var choice = System.Windows.MessageBox.Show(
-                message + "。\n是否立即重启以恢复原配置？",
-                "撤销向导配置",
+                L10n.GetFormat("Settings.UndoRestartText", message),
+                L10n.Get("Settings.UndoTitle"),
                 MessageBoxButton.OKCancel,
                 MessageBoxImage.Question);
 
@@ -620,12 +648,12 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            StatusMessage = message + "（重启后生效）";
+            StatusMessage = L10n.GetFormat("Settings.RestartPending", message);
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Undo wizard config failed");
-            StatusMessage = "撤销失败: " + ex.Message;
+            StatusMessage = L10n.GetFormat("Settings.UndoFailed", ex.Message);
         }
     }
 
