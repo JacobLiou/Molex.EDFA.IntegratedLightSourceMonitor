@@ -373,6 +373,12 @@
     <sys:String x:Key="Diag.NoWizardConfig">未发现向导生成的配置（config/DriverConfig.json）</sys:String>
     <sys:String x:Key="Diag.WizardRemoved">已删除 config/DriverConfig.json，重启后恢复 appsettings.json 原配置</sys:String>
     <sys:String x:Key="Diag.PdDiscoveredWithChannels">PD 阵列（探测到 {0} 通道）</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredWithIdentity">PD 阵列（{0} 通道，USB SN={1}）</sys:String>
+    <sys:String x:Key="Diag.PdUsbSn">USB 序列号: {0}</sys:String>
+    <sys:String x:Key="Diag.PdMfgText">MFG 信息:&#10;{0}</sys:String>
+    <sys:String x:Key="Diag.WbaModuleInfo">模块信息: {0} / PN {1} / SN {2} / FW {3} / HW {4}</sys:String>
+    <sys:String x:Key="Diag.WbaModuleInfoFailed">模块信息读取失败（不影响遥测）</sys:String>
+    <sys:String x:Key="Diag.IsWbaWithInfo">已识别为 WBA（{0}，SN={1}，FW={2}）</sys:String>
     <sys:String x:Key="Diag.PdDiscoveredNoChannels">PD 阵列（通道数未能读取，模板按 8 通道生成）</sys:String>
     <sys:String x:Key="Diag.IsWba">已识别为 WBA（响应 DD 帧）</sys:String>
     <sys:String x:Key="Diag.NotWba">无 WBA 响应（其他串口设备）</sys:String>

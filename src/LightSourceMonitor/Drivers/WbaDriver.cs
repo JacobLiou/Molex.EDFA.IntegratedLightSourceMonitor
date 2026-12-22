@@ -235,7 +235,48 @@ public class WbaDriver : IWbaDriver
         return value * 0.01;
     }
 
-    private bool SendCommand(string hexCommand, out string response)
+    /// <summary>
+    /// 读取模块信息（组码 0x06，2026-12-22 厂商给定）：vendor;PN;SN;FW;HW。
+    /// 响应为 ASCII 长报文，需等待 1s（厂商参考实现同值）。只读指令，不触碰只读红线。
+    /// </summary>
+    public WbaModuleInfo? ReadModuleInfo()
+    {
+        if (!IsOpen || _port == null)
+        {
+            _logger.LogWarning("WBA port not open for module info");
+            return null;
+        }
+
+        lock (_lockObject)
+        {
+            if (!SendCommand(WbaModuleInfoCommand, out var response, readDelayMs: 1000))
+            {
+                _logger.LogWarning("No response for WBA module info");
+                return null;
+            }
+
+            if (!WbaFrame.TryGetStatusOk(response, out var ok) || !ok)
+            {
+                _logger.LogWarning("WBA module info error status: {Response}", response);
+                return null;
+            }
+
+            if (!WbaFrame.TryParseModuleInfo(response, out var info) || info == null)
+            {
+                _logger.LogWarning("Failed to parse WBA module info: {Response}", response);
+                return null;
+            }
+
+            _logger.LogInformation(
+                "WBA module info: vendor={Vendor}, PN={PN}, SN={SN}, FW={FW}, HW={HW}",
+                info.Vendor, info.PartNumber, info.SerialNumber, info.FirmwareVersion, info.HardwareVersion);
+            return info;
+        }
+    }
+
+    private const string WbaModuleInfoCommand = "dd 01 01 05 02 06 01 00 01 dd 02";
+
+    private bool SendCommand(string hexCommand, out string response, int readDelayMs = 200)
     {
         response = "";
 
@@ -247,7 +288,7 @@ public class WbaDriver : IWbaDriver
             var bytes = WbaFrame.HexStringToBytes(hexCommand);
             _port.Write(bytes, 0, bytes.Length);
 
-            System.Threading.Thread.Sleep(200);
+            System.Threading.Thread.Sleep(readDelayMs);
 
             int available = _port.BytesToRead;
             if (available <= 0)

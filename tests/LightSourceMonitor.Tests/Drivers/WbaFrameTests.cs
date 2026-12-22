@@ -137,4 +137,66 @@ public class WbaFrameTests
     {
         Assert.False(WbaFrame.TryGetStatusOk("DD01", out _));
     }
+
+    // ── 模块信息解析（组码 0x06，2026-12-22 厂商给定：vendor;PN;SN;FW;HW ASCII 分号分隔）──
+
+    /// <summary>构造模拟模块信息响应：DD01 + 3 字节头 + 状态 00 + ASCII 负载 + 校验 + DD02。</summary>
+    private static string BuildModuleInfoResponse(string payloadText)
+    {
+        var payloadHex = string.Concat(System.Text.Encoding.ASCII.GetBytes(payloadText).Select(b => b.ToString("X2")));
+        return "DD01" + "0105" + "00" + payloadHex + "FF" + "DD02";
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_ValidResponse_ParsesFiveFields()
+    {
+        var response = BuildModuleInfoResponse("Bridgewater;WBA-2000;SN-2024-0117;1.2.3;HW-B");
+
+        Assert.True(WbaFrame.TryParseModuleInfo(response, out var info));
+        Assert.NotNull(info);
+        Assert.Equal("Bridgewater", info.Vendor);
+        Assert.Equal("WBA-2000", info.PartNumber);
+        Assert.Equal("SN-2024-0117", info.SerialNumber);
+        Assert.Equal("1.2.3", info.FirmwareVersion);
+        Assert.Equal("HW-B", info.HardwareVersion);
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_TrimsWhitespaceInFields()
+    {
+        var response = BuildModuleInfoResponse(" Vendor ;PN-1; SN-9 ; FW1 ; HW-A ");
+
+        Assert.True(WbaFrame.TryParseModuleInfo(response, out var info));
+        Assert.Equal("Vendor", info!.Vendor);
+        Assert.Equal("SN-9", info.SerialNumber);
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_TooFewFields_ReturnsFalse()
+    {
+        Assert.False(WbaFrame.TryParseModuleInfo(BuildModuleInfoResponse("only;three;fields"), out _));
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_ErrorStatus_ReturnsFalse()
+    {
+        var payloadHex = string.Concat(System.Text.Encoding.ASCII.GetBytes("a;b;c;d;e").Select(b => b.ToString("X2")));
+        var response = "DD01" + "0105" + "01" + payloadHex + "FF" + "DD02";
+
+        Assert.False(WbaFrame.TryParseModuleInfo(response, out _));
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_WrongFrameTail_ReturnsFalse()
+    {
+        var response = BuildModuleInfoResponse("a;b;c;d;e").Replace("DD02", "EE02");
+
+        Assert.False(WbaFrame.TryParseModuleInfo(response, out _));
+    }
+
+    [Fact]
+    public void TryParseModuleInfo_TooShort_ReturnsFalse()
+    {
+        Assert.False(WbaFrame.TryParseModuleInfo("DD0101050100", out _));
+    }
 }

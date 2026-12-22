@@ -19,6 +19,10 @@ public interface IWbaDriver : IDisposable
     bool IsOpen { get; }
     bool Open(string comPort);
     WbaTelemetrySnapshot? ReadTelemetry(string deviceSn);
+
+    /// <summary>读取模块信息（组码 0x06：vendor;PN;SN;FW;HW）——物理身份锚点。失败返回 null 不抛异常。</summary>
+    WbaModuleInfo? ReadModuleInfo();
+
     void Close();
 }
 

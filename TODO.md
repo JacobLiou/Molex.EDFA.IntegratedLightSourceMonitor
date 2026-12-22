@@ -25,6 +25,7 @@
 | 运行守护 | 单实例保护（Mutex，GUI/CLI 全模式互斥，重复启动激活已有窗口）、开机自启（设置页开关，HKCU Run 键）、看门狗守护进程（崩溃自动重启 + 心跳挂起检测 + 重启风暴抑制） | `App.xaml.cs`、`Services/Runtime/`、`LightSourceMonitor.Watchdog`，见 [TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md) |
 | 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
+| 设备身份特征 | WBA 读模块信息（0x06：vendor/PN/SN/FW/HW）、PD 暴露 USB 描述符身份 + MFG 全文存档进诊断报告；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份，换口不丢数据连续性）；WBA 并行批量读取（30 台墙钟 60s→2s） | `WbaDriver.ReadModuleInfo` / `PdArrayDriver.EnumerateIdentities` / `WbaDeviceManager.ReadAllTelemetry`，真机验证 COM11 Nistica SN=Z021E60181，见 [TASK-005](tasks/TASK-005-设备身份特征读取.md) |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
 
 ### 🟡 代码就绪、未真机验证（**当前核心阻塞**）
@@ -167,3 +168,4 @@
 | 2026-12-22 | 多语言支持（中/英）完成：WPF 资源字典 + DynamicResource 运行时即时切换（设置页下拉，写 `config/UiConfig.json`，默认跟随 OS）；范围含 GUI / 告警邮件 / `--diag`/`--scan` CLI / 配置校验文本；逻辑耦合字符串枚举化（全局状态 / 时间范围 / 等级筛选 / WM 分组键）；HC MessageBox → 应用自有 AppDialog（HC 内置文案不可控）；键审计 + 双语 `--diag` 实测 + GUI 冒烟通过，217 项全绿，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 2026-12-22 | 主窗口全局状态塔灯完成（死灯→物理塔灯）：AlarmService 新增活跃区带追踪（每周期评估刷新通道 正常/接近/超限，恢复即回绿，陈旧 15min 防呆）聚合 GlobalAlarmSnapshot；绿呼吸/黄常亮（接近区 0.8×或 Warning 级）/红闪烁（Critical 级或 PD 离线）+ 悬停明细 tooltip；区带阈值与总览卡片一致；新增 AlarmServiceGlobalStatusTests 8 项，225 项全绿，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 2026-12-22 | 边缘/平台分工边界确立（演进日志 #15 → [Intension §6](docs/intention/Intension.md)）：本工具 = 近场传感采集 + 边缘抖动检测 + 告警铃，不做大型数据分析——长期聚合/跨机柜对比/良率关联/预测 ML/管理大盘归 TMS；依赖 5s 原始流的抖动判定因数据物理约束必须留在本机（TMS 只拿稀疏化数据）；候选池 §4 相应标注 → TMS 侧 |
+| 2026-12-22 | 设备身份特征读取（TASK-005）：WBA `ReadModuleInfo`（0x06 厂商指令，vendor/PN/SN/FW/HW）、PD USB 描述符身份（`EnumerateIdentities`）+ MFG 全文存档进诊断报告（不再只进 30 天日志）；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份——换 COM/USB 口 SN 不变，数据连续性不破坏）；WBA 并行批量读取（`ReadAllTelemetry`，30 台墙钟 60s→2s，保 5s 采样红线）；真机验证 COM11 Nistica WBA SN=Z021E60181/FW=7.10.6；235 项全绿 |

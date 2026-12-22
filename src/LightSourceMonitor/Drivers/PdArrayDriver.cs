@@ -30,6 +30,12 @@ public class PdArrayDriver : IPdArrayDriver
     public bool IsOpen => _usbHandle != IntPtr.Zero;
     public string DeviceSN { get; private set; } = "";
 
+    /// <summary>USB 序列号（设备自报；未烧写时为 Windows 生成的唯一 ID）——Open 后有效，物理身份锚点。</summary>
+    public string UsbSerialNumber { get; private set; } = "";
+
+    /// <summary>MFG 信息全文（0xFF01）——Initialize 后有效，随诊断报告存档（不再只进 30 天滚动日志）。</summary>
+    public string MfgText { get; private set; } = "";
+
     /// <summary>PD 通道数（Initialize 后来自 MFG 信息，未解析时为默认 33）。用于接入向导的通道模板生成。</summary>
     public int PdChannelCount => _pdChannelCount;
 
@@ -56,6 +62,41 @@ public class PdArrayDriver : IPdArrayDriver
                 var devInfo = Marshal.PtrToStructure<KLST_DEVINFO>(devInfoPtr);
                 if (devInfo.Common.Vid == PdVid && devInfo.Common.Pid == PdPid)
                     result.Add(devInfo.Common.InstanceID);
+            }
+        }
+        finally
+        {
+            LibUsbK.LstK_Free(deviceList);
+        }
+        return result;
+    }
+
+    /// <summary>
+    /// 枚举 PD 阵列并带出 USB 描述符身份（SerialNumber / Mfg / DeviceDesc，libusbK 免费提供，零额外 IO）。
+    /// 设备未烧写序列号时 SerialNumber 为 Windows 生成的唯一 ID——仍是物理可追溯标识。
+    /// </summary>
+    public static List<PdUsbIdentity> EnumerateIdentities()
+    {
+        var result = new List<PdUsbIdentity>();
+        if (!LibUsbK.LstK_Init(out var deviceList, 0))
+            return result;
+
+        try
+        {
+            LibUsbK.LstK_Count(deviceList, out var count);
+            if (count == 0) return result;
+
+            LibUsbK.LstK_MoveReset(deviceList);
+            for (uint i = 0; i < count; i++)
+            {
+                if (!LibUsbK.LstK_MoveNext(deviceList, out var devInfoPtr)) break;
+                var devInfo = Marshal.PtrToStructure<KLST_DEVINFO>(devInfoPtr);
+                if (devInfo.Common.Vid == PdVid && devInfo.Common.Pid == PdPid)
+                    result.Add(new PdUsbIdentity(
+                        InstanceId: devInfo.Common.InstanceID,
+                        SerialNumber: devInfo.SerialNumber,
+                        Manufacturer: devInfo.Mfg,
+                        Description: devInfo.DeviceDesc));
             }
         }
         finally
@@ -99,6 +140,7 @@ public class PdArrayDriver : IPdArrayDriver
             {
                 found = true;
                 DeviceSN = devInfo.Common.InstanceID;
+                UsbSerialNumber = devInfo.SerialNumber;
                 break;
             }
         }
@@ -156,6 +198,8 @@ public class PdArrayDriver : IPdArrayDriver
             return false;
         }
 
+        // MFG 全文存档（诊断报告用）：此前只进 30 天滚动日志，追查无据（讨论结论 2026-12-22）
+        MfgText = mfgText;
         _logger.LogInformation("PD MFG information ({Bytes} bytes) for {DeviceSN}:\n{Text}", transferred, DeviceSN, mfgText);
 
         if (PdConversions.TryParsePdCountFromMfgText(mfgText, out var parsedPd))

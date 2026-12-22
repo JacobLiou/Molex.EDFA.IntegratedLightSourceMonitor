@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using LightSourceMonitor.Models;
 
 namespace LightSourceMonitor.Services.Diagnostics;
 
@@ -75,6 +76,12 @@ public sealed class DiscoveredDevice
     public string Key { get; init; } = "";
     public string Description { get; init; } = "";
     public string UsbInstanceId { get; init; } = "";
+
+    /// <summary>WBA 模块信息（识别为 WBA 时读取；读不到为 null）。物理身份锚点：向导配置优先用 SN 作 DeviceSN。</summary>
+    public WbaModuleInfo? WbaModuleInfo { get; init; }
+
+    /// <summary>PD USB 描述符身份（扫描枚举免费带出）。</summary>
+    public PdUsbIdentity? PdUsbIdentity { get; init; }
 
     /// <summary>PD 阵列探测到的通道数（来自 MFG 信息；探测失败为 null）。</summary>
     public int? PdChannelCount { get; init; }

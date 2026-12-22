@@ -45,6 +45,11 @@ public sealed class FakeWbaDriver : IWbaDriver
         };
     }
 
+    /// <summary>模块信息返回值（null = 模拟读取失败）。</summary>
+    public WbaModuleInfo? ModuleInfoResult { get; set; } = new("FakeVendor", "PN-001", "SN-FAKE-001", "1.0", "A");
+
+    public WbaModuleInfo? ReadModuleInfo() => ModuleInfoResult;
+
     public void Close() => CloseCallCount++;
 
     public void Dispose()

@@ -55,6 +55,48 @@ internal static class WbaFrame
         return true;
     }
 
+    /// <summary>
+    /// 解析模块信息响应（组码 0x06 read_ModuleInfo）：[10:-6] 为 ASCII 文本，
+    /// 分号分隔 vendor;PN;SN;FW;HW（厂商 Python 原型 to_ascii + split(";") 语义）。
+    /// 尾部 3 字节（6 个 hex 字符）为校验 + DD 02 帧尾，不在负载内。
+    /// </summary>
+    public static bool TryParseModuleInfo(string hexResponse, out Models.WbaModuleInfo? info)
+    {
+        info = null;
+
+        // 最小合法长度：DD01 + 3 字节头 + 状态（[8:10]）+ 至少 5 字节 ASCII（"a;b;c;d;e" 需 9）+ 3 字节尾
+        if (hexResponse.Length < 10 + 9 + 6)
+            return false;
+
+        if (!hexResponse.StartsWith("DD01", StringComparison.OrdinalIgnoreCase)
+            || !hexResponse.EndsWith("DD02", StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (hexResponse.Substring(8, 2) != "00")
+            return false;
+
+        var bytes = new byte[(hexResponse.Length - 6 - 10) / 2];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            if (!byte.TryParse(hexResponse.Substring(10 + i * 2, 2),
+                    System.Globalization.NumberStyles.HexNumber, null, out bytes[i]))
+                return false;
+        }
+
+        var text = System.Text.Encoding.ASCII.GetString(bytes);
+        var fields = text.Split(';', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (fields.Length < 5)
+            return false;
+
+        info = new Models.WbaModuleInfo(
+            Vendor: fields[0],
+            PartNumber: fields[1],
+            SerialNumber: fields[2],
+            FirmwareVersion: fields[3],
+            HardwareVersion: fields[4]);
+        return true;
+    }
+
     public static byte[] HexStringToBytes(string hexString)
     {
         var parts = hexString.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);

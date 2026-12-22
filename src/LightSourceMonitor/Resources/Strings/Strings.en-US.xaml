@@ -369,6 +369,12 @@
     <sys:String x:Key="Diag.NoWizardConfig">No wizard config found (config/DriverConfig.json)</sys:String>
     <sys:String x:Key="Diag.WizardRemoved">Deleted config/DriverConfig.json; appsettings.json restored after restart</sys:String>
     <sys:String x:Key="Diag.PdDiscoveredWithChannels">PD array ({0} channels detected)</sys:String>
+    <sys:String x:Key="Diag.PdDiscoveredWithIdentity">PD array ({0} channels, USB SN={1})</sys:String>
+    <sys:String x:Key="Diag.PdUsbSn">USB serial: {0}</sys:String>
+    <sys:String x:Key="Diag.PdMfgText">MFG info:&#10;{0}</sys:String>
+    <sys:String x:Key="Diag.WbaModuleInfo">Module info: {0} / PN {1} / SN {2} / FW {3} / HW {4}</sys:String>
+    <sys:String x:Key="Diag.WbaModuleInfoFailed">Module info read failed (telemetry unaffected)</sys:String>
+    <sys:String x:Key="Diag.IsWbaWithInfo">Identified as WBA ({0}, SN={1}, FW={2})</sys:String>
     <sys:String x:Key="Diag.PdDiscoveredNoChannels">PD array (channel count unreadable; template uses 8)</sys:String>
     <sys:String x:Key="Diag.IsWba">Identified as WBA (responds to DD frame)</sys:String>
     <sys:String x:Key="Diag.NotWba">No WBA response (other serial device)</sys:String>

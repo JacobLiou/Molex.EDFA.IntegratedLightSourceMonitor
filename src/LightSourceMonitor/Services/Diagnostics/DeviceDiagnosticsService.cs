@@ -145,9 +145,10 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         {
             var devices = new List<DiscoveredDevice>();
 
-            // PD USB：枚举 + 短暂打开读 MFG 通道数（即开即关，不长期占用）
-            foreach (var instance in PdArrayDriver.EnumerateDevices())
+            // PD USB：枚举（带描述符身份）+ 短暂打开读 MFG 通道数（即开即关，不长期占用）
+            foreach (var identity in PdArrayDriver.EnumerateIdentities())
             {
+                var instance = identity.InstanceId;
                 int? channelCount = null;
                 try
                 {
@@ -165,14 +166,17 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                     Kind = DiscoveredDeviceKind.PdUsb,
                     Key = instance,
                     Description = channelCount is int n
-                        ? L10n.GetFormat("Diag.PdDiscoveredWithChannels", n)
+                        ? (string.IsNullOrWhiteSpace(identity.SerialNumber)
+                            ? L10n.GetFormat("Diag.PdDiscoveredWithChannels", n)
+                            : L10n.GetFormat("Diag.PdDiscoveredWithIdentity", n, identity.SerialNumber))
                         : L10n.Get("Diag.PdDiscoveredNoChannels"),
                     UsbInstanceId = instance,
+                    PdUsbIdentity = identity,
                     PdChannelCount = channelCount
                 });
             }
 
-            // COM 口：WBA 识别（单条只读温度指令 + DD 帧校验，即开即关）
+            // COM 口：WBA 识别（单条只读温度指令 + DD 帧校验，即开即关）+ 模块信息读取（身份锚点）
             using (var wba = new WbaDriver(_loggerFactory.CreateLogger<WbaDriver>()))
             {
                 foreach (var port in SerialPort.GetPortNames().OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
@@ -187,13 +191,39 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                         isWba = false;
                     }
 
+                    WbaModuleInfo? moduleInfo = null;
+                    if (isWba)
+                    {
+                        // 识别成功后同口短连读一次模块信息（SN/PN/FW/HW），失败不阻断发现
+                        try
+                        {
+                            if (wba.Open(port))
+                            {
+                                moduleInfo = wba.ReadModuleInfo();
+                                wba.Close();
+                            }
+                        }
+                        catch
+                        {
+                            // 模块信息读取失败不影响 WBA 识别
+                        }
+                    }
+
+                    var description = isWba
+                        ? (moduleInfo != null
+                            ? L10n.GetFormat("Diag.IsWbaWithInfo",
+                                moduleInfo.Vendor, moduleInfo.SerialNumber, moduleInfo.FirmwareVersion)
+                            : L10n.Get("Diag.IsWba"))
+                        : L10n.Get("Diag.NotWba");
+
                     devices.Add(new DiscoveredDevice
                     {
                         Kind = DiscoveredDeviceKind.ComPort,
                         Key = port,
-                        Description = isWba ? L10n.Get("Diag.IsWba") : L10n.Get("Diag.NotWba"),
+                        Description = description,
                         IsWba = isWba,
-                        IsSelected = isWba
+                        IsSelected = isWba,
+                        WbaModuleInfo = moduleInfo
                     });
                 }
             }
@@ -208,12 +238,11 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
         var pdDevices = selected
             .Where(d => d.Kind == DiscoveredDeviceKind.PdUsb && !string.IsNullOrWhiteSpace(d.UsbInstanceId))
             .ToList();
-        var wbaPorts = selected
+        var wbaDevices = selected
             .Where(d => d.Kind == DiscoveredDeviceKind.ComPort && d.IsWba)
-            .Select(d => d.Key)
             .ToList();
 
-        if (pdDevices.Count == 0 && wbaPorts.Count == 0)
+        if (pdDevices.Count == 0 && wbaDevices.Count == 0)
             return string.Empty;
 
         var driver = new DriverSettings
@@ -223,21 +252,33 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             WmConfigXmlPath = _driverSettings.WmConfigXmlPath,
             Devices = pdDevices.Select((d, i) => new PdDeviceSettings
             {
-                DeviceSN = $"PD-{i + 1:000}",
+                // 优先用 USB 序列号作 DeviceSN（配置身份=物理身份：换 USB 口不变 SN → 数据连续）；读不到回退编号
+                DeviceSN = SanitizeDeviceSn(d.PdUsbIdentity?.SerialNumber) ?? $"PD-{i + 1:000}",
                 UsbAddress = d.UsbInstanceId,
                 WmConfigXmlPath = "",
                 Enabled = true,
                 Channels = BuildDefaultChannels(d.PdChannelCount ?? 8)
             }).ToList(),
-            WbaDevices = wbaPorts.Select((p, i) => new WbaDeviceSettings
+            WbaDevices = wbaDevices.Select((d, i) => new WbaDeviceSettings
             {
-                DeviceSN = $"WBA-{i + 1:000}",
-                ComPort = p,
+                // 优先用模块信息物理 SN（读不到回退编号）：配置↔物理一一对应，换 COM 口 SN 不变
+                DeviceSN = SanitizeDeviceSn(d.WbaModuleInfo?.SerialNumber) ?? $"WBA-{i + 1:000}",
+                ComPort = d.Key,
                 Enabled = true
             }).ToList()
         };
 
         return JsonSerializer.Serialize(driver, JsonOptions);
+    }
+
+    /// <summary>SN 清洗：只保留字母数字与 -_．（防文件系统/配置不友好字符），空结果返回 null（回退编号命名）。</summary>
+    private static string? SanitizeDeviceSn(string? sn)
+    {
+        if (string.IsNullOrWhiteSpace(sn))
+            return null;
+
+        var cleaned = new string(sn.Where(c => char.IsLetterOrDigit(c) || c is '-' or '_' or '.').ToArray());
+        return cleaned.Length > 0 ? cleaned : null;
     }
 
     public bool TryApplyDriverConfig(string driverConfigJson, out string error)
@@ -349,6 +390,8 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                 Stage = L10n.Get("Diag.Stage.Read"),
                 Elapsed = sw.Elapsed,
                 Details = L10n.GetFormat("Diag.PdReadOk", powers.Length, powers[0].ToString("F2"), powers.Length, powers[^1].ToString("F2"))
+                    + "\n" + L10n.GetFormat("Diag.PdUsbSn", driver.UsbSerialNumber)
+                    + "\n" + L10n.GetFormat("Diag.PdMfgText", driver.MfgText)
             };
         }
         catch (Exception ex)
@@ -370,6 +413,14 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
             if (telemetry == null)
                 return Fail(L10n.Get("Diag.Cat.Wba"), device.DeviceSN, L10n.Get("Diag.Stage.Read"), L10n.GetFormat("Diag.WbaReadFailed", device.ComPort));
 
+            // 模块信息（身份锚点：SN/PN/FW/HW 进报告留档；读取失败不阻断遥测诊断）
+            var moduleInfo = driver.ReadModuleInfo();
+            var moduleText = moduleInfo != null
+                ? L10n.GetFormat("Diag.WbaModuleInfo",
+                    moduleInfo.Vendor, moduleInfo.PartNumber, moduleInfo.SerialNumber,
+                    moduleInfo.FirmwareVersion, moduleInfo.HardwareVersion)
+                : L10n.Get("Diag.WbaModuleInfoFailed");
+
             return new DeviceDiagnosticResult
             {
                 Category = L10n.Get("Diag.Cat.Wba"),
@@ -377,7 +428,7 @@ public class DeviceDiagnosticsService : IDeviceDiagnosticsService
                 Level = DiagnosticLevel.Pass,
                 Stage = L10n.Get("Diag.Stage.Read"),
                 Elapsed = sw.Elapsed,
-                Details = L10n.GetFormat("Diag.WbaTelemetry",
+                Details = $"{moduleText}\n" + L10n.GetFormat("Diag.WbaTelemetry",
                     string.Join("/", telemetry.Temperatures.Select(v => v.ToString("F1"))),
                     string.Join("/", telemetry.Voltages.Select(v => v.ToString("F2"))),
                     telemetry.AtmospherePressure.ToString("F1"))
