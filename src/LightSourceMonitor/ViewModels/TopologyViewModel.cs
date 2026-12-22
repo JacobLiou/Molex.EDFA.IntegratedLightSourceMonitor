@@ -177,7 +177,11 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     }
 
     /// <summary>光路视图选中态（视图切换 RadioButton 双向绑定；UIA/键盘路径不触发 Command，绑定才可靠）。</summary>
-    public bool IsOpticalView => !IsPhysicalView;
+    public bool IsOpticalView
+    {
+        get => !IsPhysicalView;
+        set => IsPhysicalView = !value;
+    }
 
     partial void OnIsPhysicalViewChanged(bool value)
     {
