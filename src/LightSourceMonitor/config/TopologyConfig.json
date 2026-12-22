@@ -1,0 +1,33 @@
+{
+  "SiteName": "光源机房 A",
+  "Racks": [
+    {
+      "RackId": "R1",
+      "Name": "机柜 A1",
+      "Row": 0,
+      "Column": 0,
+      "Slots": [
+        { "Position": 1, "DeviceSn": "SIM-PD-001", "Label": "PD 阵列" }
+      ]
+    },
+    {
+      "RackId": "R2",
+      "Name": "机柜 A2",
+      "Row": 0,
+      "Column": 1,
+      "Slots": [
+        { "Position": 1, "DeviceSn": "WBA-001", "Label": "环境监测" }
+      ]
+    },
+    {
+      "RackId": "R3",
+      "Name": "机柜 B1",
+      "Row": 1,
+      "Column": 0,
+      "Slots": [
+        { "Position": 1, "DeviceSn": "SIM-PD-002", "Label": "PD 阵列" },
+        { "Position": 2, "DeviceSn": "WBA-002", "Label": "环境监测" }
+      ]
+    }
+  ]
+}

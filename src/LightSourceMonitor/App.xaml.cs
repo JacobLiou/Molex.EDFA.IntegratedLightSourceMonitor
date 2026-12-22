@@ -152,6 +152,7 @@ public partial class App : Application
                 }
 
                 services.AddSingleton<IOptions<DriverSettings>>(Options.Create(driverSettings));
+                services.AddSingleton<IOptions<TopologySettings>>(Options.Create(LoadTopologySettings()));
                 services.AddSingleton<ILocalizationService>(_localization);
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
@@ -234,6 +235,7 @@ public partial class App : Application
 
                 services.AddSingleton<MainViewModel>();
                 services.AddTransient<OverviewViewModel>();
+                services.AddTransient<TopologyViewModel>();
                 services.AddTransient<TrendViewModel>();
                 services.AddTransient<AlarmViewModel>();
                 services.AddTransient<SettingsViewModel>();
@@ -287,6 +289,35 @@ public partial class App : Application
     }
 
     // ── 单实例保护 ──────────────────────────────────────────────────
+
+    /// <summary>
+    /// 加载机房拓扑配置（config/TopologyConfig.json，缺失或损坏时空配置——拓扑页显示引导文案，不阻断启动）。
+    /// 与采集域（DriverSettings）通过 DeviceSN 弱关联，加载顺序上无依赖。
+    /// </summary>
+    private static TopologySettings LoadTopologySettings()
+    {
+        try
+        {
+            var topologyPath = Path.Combine(AppContext.BaseDirectory, "config", "TopologyConfig.json");
+            if (!File.Exists(topologyPath))
+                return new TopologySettings();
+
+            var settings = JsonSerializer.Deserialize<TopologySettings>(
+                File.ReadAllText(topologyPath), CliJsonOptions);
+            if (settings != null)
+            {
+                Log.Information("Topology config loaded: site='{SiteName}', racks={RackCount}",
+                    settings.SiteName, settings.Racks.Count);
+                return settings;
+            }
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Failed to load config/TopologyConfig.json; topology view starts empty");
+        }
+
+        return new TopologySettings();
+    }
 
     /// <summary>
     /// 获取全局单实例 Mutex。失败时：--handoff（「应用并重启」交接）等待旧实例释放后接管；

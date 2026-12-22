@@ -33,6 +33,7 @@
 
     <!-- ── Navigation ────────────────────────────────────────────── -->
     <sys:String x:Key="Nav.Overview">Overview</sys:String>
+    <sys:String x:Key="Nav.Topology">Topology</sys:String>
     <sys:String x:Key="Nav.Trend">Trends</sys:String>
     <sys:String x:Key="Nav.Alarm">Alarms</sys:String>
     <sys:String x:Key="Nav.Settings">Settings</sys:String>
@@ -74,6 +75,22 @@
     <sys:String x:Key="TimeRange.Day7">Last 7 days</sys:String>
     <sys:String x:Key="TimeRange.Day30">Last 30 days</sys:String>
     <sys:String x:Key="TimeRange.All">All time</sys:String>
+
+    <!-- ── Topology page (physical floor layout, Phase A: JSON-configured read-only) ── -->
+    <sys:String x:Key="Topology.DefaultSiteName">Light Source Room</sys:String>
+    <sys:String x:Key="Topology.HeaderNormal">All normal</sys:String>
+    <sys:String x:Key="Topology.HeaderWarning">Attention: {0} channel(s) approaching or violating limits</sys:String>
+    <sys:String x:Key="Topology.HeaderAlarm">Alarm: {0} channel(s) violating limits</sys:String>
+    <sys:String x:Key="Topology.LegendNormal">Normal</sys:String>
+    <sys:String x:Key="Topology.LegendApproach">Approaching</sys:String>
+    <sys:String x:Key="Topology.LegendViolation">Violation</sys:String>
+    <sys:String x:Key="Topology.LegendNone">Offline / no data</sys:String>
+    <sys:String x:Key="Topology.RackSummary">Online {0}/{1}</sys:String>
+    <sys:String x:Key="Topology.SelectRackHint">Click a rack on the left to inspect slots and channels</sys:String>
+    <sys:String x:Key="Topology.ClickHint">Click for details</sys:String>
+    <sys:String x:Key="Topology.Unplaced">Unplaced devices (present in driver settings, not on topology)</sys:String>
+    <sys:String x:Key="Topology.UnknownDevice">Device not found in driver settings (check Driver settings or topology config)</sys:String>
+    <sys:String x:Key="Topology.NotConfigured">Topology not configured: define the site, racks and slots in config/TopologyConfig.json</sys:String>
 
     <!-- ── Overview page ─────────────────────────────────────────── -->
     <sys:String x:Key="Overview.PdList">PD Devices</sys:String>

@@ -17,6 +17,9 @@
         <DataTemplate DataType="{x:Type vm:OverviewViewModel}">
             <views:OverviewPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:TopologyViewModel}">
+            <views:TopologyPage/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:TrendViewModel}">
             <views:TrendPage/>
         </DataTemplate>
@@ -175,6 +178,7 @@
                         </Style>
                     </ListBox.ItemContainerStyle>
                     <ListBoxItem Content="{DynamicResource Nav.Overview}" Tag="📊"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Topology}" Tag="🗺"/>
                     <ListBoxItem Content="{DynamicResource Nav.Trend}" Tag="📈"/>
                     <ListBoxItem Content="{DynamicResource Nav.Alarm}" Tag="🔔"/>
                     <ListBoxItem Content="{DynamicResource Nav.Settings}" Tag="⚙"/>

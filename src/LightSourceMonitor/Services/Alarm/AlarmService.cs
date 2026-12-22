@@ -47,6 +47,21 @@ public class AlarmService : IAlarmService
         get { lock (_statusLock) return _currentStatus; }
     }
 
+    public TimeSpan LiveStateStaleAfter => StaleAfter;
+
+    public IReadOnlyDictionary<int, ChannelLiveStateSnapshot> GetLiveChannelStates()
+    {
+        lock (_statusLock)
+        {
+            var result = new Dictionary<int, ChannelLiveStateSnapshot>(_pdLiveStates.Count + _wmLiveStates.Count);
+            foreach (var (channelId, state) in _pdLiveStates)
+                result[channelId] = new ChannelLiveStateSnapshot((LiveChannelZone)state.Zone, state.Level, state.UpdatedAt);
+            foreach (var (wmChannelIndex, state) in _wmLiveStates)
+                result[WmAlarmChannelIds.Encode(wmChannelIndex)] = new ChannelLiveStateSnapshot((LiveChannelZone)state.Zone, state.Level, state.UpdatedAt);
+            return result;
+        }
+    }
+
     public AlarmService(
         IServiceProvider services,
         ILogger<AlarmService> logger,
@@ -57,6 +72,42 @@ public class AlarmService : IAlarmService
         _logger = logger;
         _emailService = emailService;
         _emailOptions = emailOptions.Value;
+    }
+
+    /// <summary>
+    /// 同通道活跃告警注册表：越限状态持续期间抑制重复告警事件（规模适配，TASK-005 后续项）。
+    /// 键 = ChannelId（PD 为 catalog Id，WM 为 WmAlarmChannelIds 编码值）。
+    /// 恢复（回到 Spec 内）→ 写 ResolvedAt 并移除；再次越限 → 新事件。
+    /// 收益：480 通道持续越限从 34.5 万行/小时 → 每通道 1 行（状态驱动，非周期驱动）。
+    /// </summary>
+    private readonly ConcurrentDictionary<int, AlarmEvent> _activeAlarmEvents = new();
+
+    /// <summary>通道恢复时解决活跃告警：写 ResolvedAt 到 DB（fire-and-forget，不阻塞评估循环）。</summary>
+    private void ResolveIfActive(int channelId, DateTime recoveredAt)
+    {
+        if (!_activeAlarmEvents.TryRemove(channelId, out var alarm))
+            return;
+
+        alarm.ResolvedAt = recoveredAt;
+        _ = TryResolveAlarmAsync(alarm);
+    }
+
+    private async Task TryResolveAlarmAsync(AlarmEvent alarm)
+    {
+        try
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+            db.AlarmEvents.Update(alarm);
+            await db.SaveChangesAsync();
+            _logger.LogInformation(
+                "Alarm resolved: channelId={ChannelId}, type={Type}, occurredAt={OccurredAt:O}, resolvedAt={ResolvedAt:O}",
+                alarm.ChannelId, alarm.AlarmType, alarm.OccurredAt, alarm.ResolvedAt);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save alarm resolution for channelId={ChannelId}", alarm.ChannelId);
+        }
     }
 
     public async Task EvaluateAsync(MeasurementRecord record, LaserChannel channel)
@@ -101,8 +152,19 @@ public class AlarmService : IAlarmService
 
         if (alarm == null)
         {
+            // 恢复：清除活跃告警（写 ResolvedAt），不产生新事件
+            ResolveIfActive(channel.Id, record.Timestamp);
             return;
         }
+
+        // ── 同通道重复抑制 ──
+        // 同类型告警持续越限期间：不重复落库 / 不重复触发事件 / 不重复发邮件
+        if (_activeAlarmEvents.TryGetValue(channel.Id, out var active) && active.AlarmType == alarm.AlarmType)
+            return;
+
+        // 类型切换（功率恢复→波长漂移等）：解决旧告警，落新事件
+        if (_activeAlarmEvents.ContainsKey(channel.Id))
+            ResolveIfActive(channel.Id, record.Timestamp);
 
         try
         {
@@ -115,6 +177,8 @@ public class AlarmService : IAlarmService
         {
             _logger.LogError(ex, "Failed to save alarm event");
         }
+
+        _activeAlarmEvents[channel.Id] = alarm;
 
         AlarmRaised.SafeInvoke(alarm, nameof(AlarmRaised));
         _logger.LogWarning("Alarm: {Type} on {Channel} — measured={Value:F3}, spec={Spec:F3}, delta={Delta:F3}",
@@ -140,13 +204,24 @@ public class AlarmService : IAlarmService
 
         var wlDelta = Math.Abs(measuredWavelengthNm - spec.SpecWavelengthNm);
         UpdateWmLiveState(wmChannelIndex, wlDelta, alarmDeltaNm);
+
+        var encodedChannelId = WmAlarmChannelIds.Encode(wmChannelIndex);
+
         if (wlDelta <= alarmDeltaNm)
+        {
+            // 恢复：清除活跃告警（写 ResolvedAt），不产生新事件
+            ResolveIfActive(encodedChannelId, occurredAt);
+            return;
+        }
+
+        // ── 同通道重复抑制：WM 波长持续越限期间只落一次事件 ──
+        if (_activeAlarmEvents.ContainsKey(encodedChannelId))
             return;
 
         var level = wlDelta > alarmDeltaNm * 1.5 ? AlarmLevel.Critical : AlarmLevel.Warning;
         var alarm = new AlarmEvent
         {
-            ChannelId = WmAlarmChannelIds.Encode(wmChannelIndex),
+            ChannelId = encodedChannelId,
             OccurredAt = occurredAt,
             AlarmType = AlarmType.WavelengthDrift,
             Level = level,
@@ -166,6 +241,8 @@ public class AlarmService : IAlarmService
         {
             _logger.LogError(ex, "Failed to save WM wavelength alarm event");
         }
+
+        _activeAlarmEvents[encodedChannelId] = alarm;
 
         AlarmRaised.SafeInvoke(alarm, nameof(AlarmRaised));
         _logger.LogWarning(

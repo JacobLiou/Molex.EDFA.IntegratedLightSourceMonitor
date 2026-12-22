@@ -37,6 +37,7 @@
 
     <!-- ── 导航 ───────────────────────────────────────────────────── -->
     <sys:String x:Key="Nav.Overview">总览</sys:String>
+    <sys:String x:Key="Nav.Topology">拓扑</sys:String>
     <sys:String x:Key="Nav.Trend">趋势</sys:String>
     <sys:String x:Key="Nav.Alarm">告警</sys:String>
     <sys:String x:Key="Nav.Settings">设置</sys:String>
@@ -78,6 +79,22 @@
     <sys:String x:Key="TimeRange.Day7">最近7天</sys:String>
     <sys:String x:Key="TimeRange.Day30">最近30天</sys:String>
     <sys:String x:Key="TimeRange.All">全部</sys:String>
+
+    <!-- ── 拓扑页（机房物理布局，Phase A：JSON 配置只读渲染）────────── -->
+    <sys:String x:Key="Topology.DefaultSiteName">光源机房</sys:String>
+    <sys:String x:Key="Topology.HeaderNormal">全部正常</sys:String>
+    <sys:String x:Key="Topology.HeaderWarning">需关注：{0} 个通道接近或超限</sys:String>
+    <sys:String x:Key="Topology.HeaderAlarm">告警：{0} 个通道超限</sys:String>
+    <sys:String x:Key="Topology.LegendNormal">正常</sys:String>
+    <sys:String x:Key="Topology.LegendApproach">接近</sys:String>
+    <sys:String x:Key="Topology.LegendViolation">超限</sys:String>
+    <sys:String x:Key="Topology.LegendNone">离线/无数据</sys:String>
+    <sys:String x:Key="Topology.RackSummary">在线 {0}/{1}</sys:String>
+    <sys:String x:Key="Topology.SelectRackHint">点击左侧机柜查看槽位与通道详情</sys:String>
+    <sys:String x:Key="Topology.ClickHint">点击查看详情</sys:String>
+    <sys:String x:Key="Topology.Unplaced">未放置设备（采集域存在、拓扑未摆放）</sys:String>
+    <sys:String x:Key="Topology.UnknownDevice">采集配置中未找到此设备（检查 Driver 设置或拓扑配置）</sys:String>
+    <sys:String x:Key="Topology.NotConfigured">拓扑未配置：在 config/TopologyConfig.json 中定义机房、机柜与槽位（详见 docs/architecture 拓扑说明）</sys:String>
 
     <!-- ── 总览页 ────────────────────────────────────────────────── -->
     <sys:String x:Key="Overview.PdList">PD 设备列表</sys:String>
