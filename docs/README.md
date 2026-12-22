@@ -11,7 +11,7 @@
 | [design/](design/) | 实现设计 | [Prototype.md](design/Prototype.md)（UI 原型）、[light_source_monitor_wpf.plan.md](design/light_source_monitor_wpf.plan.md)（实施计划） |
 | [verification/](verification/) | 验证策略与证据 | [验证策略.md](verification/验证策略.md) |
 | context/（预留） | 项目 / 业务 / 系统背景 | — |
-| spec/（预留） | 精确行为契约 | — |
+| [spec/](spec/) | 精确行为契约 | [TMS对接-客户端接口需求说明.md](spec/TMS对接-客户端接口需求说明.md)（对外接口契约） |
 
 ## 放置规则
 

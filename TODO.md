@@ -80,7 +80,7 @@
 - [x] **设置页 TMS 状态可见**：TMS 区显示最近一轮同步摘要（模式 / 各流条数 / 时间）
 - [x] **新增测试**：契约 payload 断言、游标推进/不重传、失败重试整窗、Simulated 零出网全游标推进、分批补传（10 项，217 项全绿）
 - [x] **WM/WBA 数据扩展**：采用**同步游标方案**（`LastXxxSyncedId` 按自增 Id 推进，三表不加列不迁移；重启不重传历史，失败下轮重试整窗——at-least-once 简单语义）；保留期交互（滞后超期告警）留待真接口联调时评估
-- [ ] **IT 问题清单**（接口到即问）：① 端点路径/方法 ② 鉴权（API key header / 内网免鉴权）③ payload schema（批量数组 or 单条、字段大小写）④ 响应契约（部分成功语义）⑤ **幂等/去重语义**（POST 成功但响应丢失 → 重试不重复入库，断点续传安全关键）⑥ 数据范围（只 PD 测量？含 WM/WBA/告警？）⑦ 频率限制（500/批 × 5min 可否）
+- [ ] **IT 问题清单**（接口到即问，已整理为对外文档 [TMS 对接需求说明](docs/spec/TMS对接-客户端接口需求说明.md) §7，可直接发 TMS 开发）：① 端点路径/方法 ② 鉴权（API key header / 内网免鉴权）③ payload schema（批量数组 or 单条、字段大小写）④ 响应契约（部分成功语义）⑤ **幂等/去重语义**（POST 成功但响应丢失 → 重试不重复入库，断点续传安全关键）⑥ 数据范围（只 PD 测量？含 WM/WBA/告警？）⑦ 频率限制（500/批 × 5min 可否）
 - [ ] 真接口就绪后：「只删已同步」保留约束重新评估（演进日志 #10 当时决策前提是"暂不对接"，条件已变）
 
 ## 3. P0.5 — 真机前冲刺（已完成，留档）
@@ -157,4 +157,5 @@
 | 2026-12-16 | 同事 "Multi Wave Station Verify" 项目对照分析（结论：UDL 仪器族调通可信但与我们仅 WM 交集，PD/WBA 为我方独有），报告沉淀为 [真机联调对照分析](docs/verification/真机联调对照-同事Verify项目分析.md)；登记三个真机现场确认项（GPIB 地址 20 vs 6、波长数据物理链路、C/L-band 通道 Spec 按真实 waveplan.csv） |
 | 2026-12-17 | 修复 WM 断线数据可信缺口（B+C）：真实模式失败一律返回 null（接口契约化）+ 30s 退避自动重连 + 读超时/对端关闭置离线下轮自愈；UI 无效行显示"—"（原已支持）；新增 WavelengthServiceDriverTests 3 项，215 项全绿 |
 | 2026-12-17 | 邮件趋势摘要加标准差（std 样本 n-1，纯文本兼容公司 API），Intension 零号意图（抖动量化）的最小落地；215 项全绿 |
-| 2026-12-17 | TMS 从候选池移入主线 §2-E（IT REST 接口临近）：登记 mock 准备清单——双模式 TmsService（Simulated/Rest）、接线上传循环（UploadIntervalSec 生效）、payload adapter 隔离、设置页同步状态、WM/WBA 同步游标设计（两表无 IsSyncedToTms 字段）、IT 问题清单（含幂等/去重语义与数据范围） || 2026-12-17 | TMS 简单版 Mock 实现完成（§2-E 前六项）：三流分型契约（pd/wm/wba 端点 + X-API-Key + 2xx 成功）+ Id 游标（at-least-once，重启不重传）+ Simulated/Rest 双模式 + BackgroundService 接线（UploadIntervalSec 生效）+ 设置页同步状态；契约自设计见技术方案 §TMS；端到端冒烟：Simulated 一轮 PD=500/WM=392/WBA=500 零出网；217 项全绿 |
+| 2026-12-17 | TMS 从候选池移入主线 §2-E（IT REST 接口临近）：登记 mock 准备清单——双模式 TmsService（Simulated/Rest）、接线上传循环（UploadIntervalSec 生效）、payload adapter 隔离、设置页同步状态、WM/WBA 同步游标设计（两表无 IsSyncedToTms 字段）、IT 问题清单（含幂等/去重语义与数据范围） |
+| 2026-12-17 | TMS 简单版 Mock 实现完成（§2-E 前六项）：三流分型契约（pd/wm/wba 端点 + X-API-Key + 2xx 成功）+ Id 游标（at-least-once，重启不重传）+ Simulated/Rest 双模式 + BackgroundService 接线（UploadIntervalSec 生效）+ 设置页同步状态；契约自设计见技术方案 §TMS；端到端冒烟：Simulated 一轮 PD=500/WM=392/WBA=500 零出网；217 项全绿 |

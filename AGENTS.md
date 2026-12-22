@@ -18,6 +18,7 @@
 | 架构与系统方案 | [docs/architecture/](docs/architecture/) |
 | UI 原型 / 实施设计 | [docs/design/](docs/design/) |
 | 验证策略与证据 | [docs/verification/](docs/verification/) |
+| 精确行为契约（外部接口对接文档） | [docs/spec/](docs/spec/)（[TMS 对接需求说明](docs/spec/TMS对接-客户端接口需求说明.md)） |
 | 决策历史（ADR） | [decisions/](decisions/) |
 | 当前工作 / 变更意图 | [tasks/](tasks/)（[演进日志](tasks/演进日志.md) + TASK-xxx） |
 | 待办清单与优先级 | [TODO.md](TODO.md) |
@@ -27,7 +28,7 @@
 | 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |
 | 运行时临时上下文（不入库） | `.agent/`（见其 README） |
 
-预留（内容出现时再建，勿提前占位）：`docs/context/`（业务背景）、`docs/spec/`（精确行为契约）、`skills/`、`evals/`。
+预留（内容出现时再建，勿提前占位）：`docs/context/`（业务背景）、`skills/`、`evals/`。
 
 ## 3. 权威优先级（多来源冲突时）
 
