@@ -3,12 +3,12 @@
   "nodes": [
     { "id": "rack-r1", "kind": "Rack", "x": 20, "y": 20, "label": "机柜 A1" },
     { "id": "dev-sim-pd-001", "kind": "Device", "x": 36, "y": 56, "deviceSn": "SIM-PD-001", "containerId": "rack-r1", "label": "PD 阵列" },
-    { "id": "rack-r2", "kind": "Rack", "x": 216, "y": 20, "label": "机柜 A2" },
+    { "id": "rack-r2", "kind": "Rack", "x": 440, "y": 20, "label": "机柜 A2" },
     { "id": "dev-wba-001", "kind": "Device", "x": 232, "y": 56, "deviceSn": "WBA-001", "containerId": "rack-r2", "label": "环境监测" },
     { "id": "rack-r3", "kind": "Rack", "x": 20, "y": 236, "label": "机柜 B1" },
     { "id": "dev-sim-pd-002", "kind": "Device", "x": 36, "y": 272, "deviceSn": "SIM-PD-002", "containerId": "rack-r3", "label": "PD 阵列" },
     { "id": "dev-wba-002", "kind": "Device", "x": 36, "y": 368, "deviceSn": "WBA-002", "containerId": "rack-r3", "label": "环境监测" },
-    { "id": "split-1", "kind": "Splitter", "x": 520, "y": 120, "label": "分光器 A", "portCount": 8 },
+    { "id": "split-1", "kind": "Splitter", "x": 560, "y": 300, "label": "分光器 A", "portCount": 8 },
     { "id": "station-a12", "kind": "Station", "x": 820, "y": 60, "label": "工位 A12" },
     { "id": "station-a13", "kind": "Station", "x": 820, "y": 200, "label": "工位 A13" }
   ],

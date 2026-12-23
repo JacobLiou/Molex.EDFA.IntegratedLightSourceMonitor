@@ -196,6 +196,24 @@ public partial class MainWindow : Window
             if (!string.Equals(device.ContainerId, targetRack.Id, StringComparison.OrdinalIgnoreCase))
                 failures.Add($"cross-rack: containerId='{device.ContainerId}' expected '{targetRack.Id}'");
             App.Log($"SELFTEST cross-rack: containerId='{device.ContainerId}' target='{targetRack.Id}'");
+
+            // 5b) 机柜内拖拽调序 + 自动校准：拖到另一成员下方 → 落座后顺序交换（Y 序）且左对齐
+            var other = _viewModel.Nodes.FirstOrDefault(n => n.Kind == TopologyNodeKind.Device
+                && n != device
+                && string.Equals(n.ContainerId, device.ContainerId, StringComparison.OrdinalIgnoreCase));
+            if (other is null)
+            {
+                failures.Add("reorder: no other member in target rack");
+            }
+            else
+            {
+                DragDeviceTo(device.X, other.Y + 10); // 拖到其下方（中心仍在框内 → 不释放）
+                if (device.Y <= other.Y)
+                    failures.Add($"reorder: device.Y={device.Y} should be below other.Y={other.Y} (slot order swap)");
+                if (Math.Abs(device.X - other.X) > 1)
+                    failures.Add($"calibrate: device.X={device.X} != other.X={other.X} (members should be left-aligned)");
+                App.Log($"SELFTEST reorder+calibrate: device=({device.X},{device.Y}) other=({other.X},{other.Y})");
+            }
         }
 
         // 6) 设备类型：内置三类型 + 自定义类型，SN 候选按类型过滤

@@ -8,11 +8,14 @@ using TopologyDesigner.Contract;
 namespace TopologyDesigner.ViewModels;
 
 /// <summary>
-/// 编辑器节点（可变工作副本）。尺寸常量与主程序 TopologyNodeViewModel 一致，保证编辑与运行视觉一致。
+/// 编辑器节点（可变工作副本）。宽度常量与主程序一致；设备卡高度用设计器模板实际渲染值
+/// （设计器卡不渲染通道 chips，与运行态卡高度不同——槽位布局以此为准防卡片重叠）。
 /// </summary>
 public partial class DesignerNodeViewModel : ObservableObject
 {
     private const double DeviceWidth = 300;
+    /// <summary>设计器设备卡实际渲染高度（见 Height 注释）。</summary>
+    private const double DeviceCardHeight = 74;
     private const double DeviceHeaderHeight = 48;
     private const double DeviceChipRowHeight = 34;
     private const double SplitterWidth = 120;
@@ -86,7 +89,9 @@ public partial class DesignerNodeViewModel : ObservableObject
 
     public double Height => Kind switch
     {
-        TopologyNodeKind.Device => DeviceHeaderHeight + DeviceChipRowHeight * ((ChannelCount + 7) / 8),
+        // 设计器设备卡实际渲染高度（徽章/SN/通道行 + Border 内边距；模板不渲染通道 chips，
+        // 与运行态卡不同）——槽位布局必须用此值，否则卡片会重叠（实测 74，UIA 核验）
+        TopologyNodeKind.Device => DeviceCardHeight,
         TopologyNodeKind.Splitter => SplitterHeight,
         TopologyNodeKind.Station => StationHeight,
         _ => RackHeight
@@ -237,13 +242,14 @@ public partial class DesignerViewModel : ObservableObject
     // 机柜是坐标源（rack.X/Y = 框原点，持久化），成员设备按 Y 序纵向落座其中
     // （真实机柜 = U 槽位：设备左对齐，间距 RackChildGap，网格对齐）：
     // - 拖入自动适配 = 松手全量落座：新成员按 Y 序插入正确槽位，框随内容生长
-    // - 拖拽调序 = 机柜内拖动改变 Y 序，松手重新落座（顺序交换）
+    // - 拖拽调序 = 机柜内拖动改变 Y 序，其余成员实时让位（空槽 = 落点预览），松手落座
     // - 自动校准 = 打开文档 / 任何拖拽结束后全量落座（位置永久整洁，无需手动整理）
-    // - 拖拽中被拖设备排除在槽位外（其余成员压实）：归属判定目标静止
-    //   （§19 修复的循环依赖语义保持：拖出 = 中心离开压实栈框；跨机柜 = 进入目标静止框）
+    // - 拖拽中被拖设备"占槽不落座"：框含其预定槽（其余成员围绕让位），但其渲染位置跟随鼠标。
+    //   框尺寸只依赖成员集（拖拽中恒定不呼吸）；机柜内挪动不误释放（框 ≠ 鼠标位置，
+    //   §19 的"框跟随鼠标"循环依赖不会复发）；拖出 = 中心离开全成员框。
     // 数据模型不变：ContainerId 仍是唯一事实源，v2 契约兼容（成员坐标持久化为落座后的绝对坐标）。
 
-    /// <summary>正在拖拽的节点（拖拽期间槽位布局排除它，见上方注释）。</summary>
+    /// <summary>正在拖拽的节点（拖拽期间"占槽不落座"，见上方注释）。</summary>
     private DesignerNodeViewModel? _draggedNode;
 
     private bool _refreshingFrames;
@@ -265,23 +271,23 @@ public partial class DesignerViewModel : ObservableObject
         }
     }
 
-    /// <summary>单个机柜落座：成员（排除被拖设备）按 Y 序纵向堆叠；框 = 标题条 + 边距 + 栈几何，随内容自适应。</summary>
+    /// <summary>
+    /// 单个机柜落座：全部成员按 Y 序纵向堆叠；框 = 标题条 + 边距 + 栈几何。
+    /// 被拖设备参与排序与框几何（其预定槽 = 其余成员让位后的空位）但 X/Y 不被赋值（跟随鼠标）。
+    /// </summary>
     private void LayoutRack(DesignerNodeViewModel rack, DesignerNodeViewModel? draggedDevice)
     {
-        rack.ContainedCount = Nodes.Count(n => n.Kind == TopologyNodeKind.Device
-            && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase));
-
-        var placed = Nodes
+        var members = Nodes
             .Where(n => n.Kind == TopologyNodeKind.Device
-                && n != draggedDevice
                 && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase))
             .OrderBy(n => n.Y).ThenBy(n => n.X)
             .ToList();
 
+        rack.ContainedCount = members.Count;
         rack.FrameX = rack.X;
         rack.FrameY = rack.Y;
 
-        if (placed.Count == 0)
+        if (members.Count == 0)
         {
             rack.FrameW = 220;
             rack.FrameH = 160;
@@ -293,13 +299,16 @@ public partial class DesignerViewModel : ObservableObject
         var maxRight = slotX;
         var maxBottom = slotY;
 
-        foreach (var child in placed)
+        foreach (var child in members)
         {
-            child.X = slotX;
-            child.Y = slotY;
+            if (child != draggedDevice) // 拖拽中：占槽不落座（渲染跟随鼠标，松手落座）
+            {
+                child.X = slotX;
+                child.Y = slotY;
+            }
+            maxRight = Math.Max(maxRight, slotX + child.Width);
+            maxBottom = Math.Max(maxBottom, slotY + child.Height);
             slotY = Snap(slotY + child.Height + RackChildGap);
-            maxRight = Math.Max(maxRight, child.X + child.Width);
-            maxBottom = Math.Max(maxBottom, child.Y + child.Height);
         }
 
         rack.FrameW = Math.Max(220, maxRight + RackPad - rack.X);
