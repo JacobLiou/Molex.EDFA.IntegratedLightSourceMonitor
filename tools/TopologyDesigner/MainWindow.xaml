@@ -767,5 +767,12 @@
                 <Run Text="{Binding DriverSourcePath, Mode=OneWay, TargetNullValue=（未加载设备清单）, StringFormat=' · 设备: {0}'}"/>
             </TextBlock>
         </DockPanel>
+
+        <!-- 保存成功轻量 toast（右下自动消失 2.5s；失败走模态弹框，不占此通道） -->
+        <Border x:Name="ToastBorder" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Background="#1F4A38" BorderBrush="#2E8B6A" BorderThickness="1" CornerRadius="6"
+                Padding="12,7" Margin="0,0,16,8" Visibility="Collapsed">
+            <TextBlock x:Name="ToastText" Foreground="#E8F5E9" FontSize="12"/>
+        </Border>
     </Grid>
 </Window>

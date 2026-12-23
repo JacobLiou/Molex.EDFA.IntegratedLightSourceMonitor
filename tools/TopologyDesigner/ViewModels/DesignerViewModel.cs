@@ -115,6 +115,9 @@ public partial class DesignerNodeViewModel : ObservableObject
 /// 编辑器光路边：端点 = 两端节点矩形的四边中点（连接锚点），自动取最优锚点对（线长最短）。
 /// 平行连线（同节点对）按 PairOrdinal 依次取次优锚点对，避免完全重合。
 /// </summary>
+/// <summary>保存反馈类别：成功（轻量 toast）/ 校验失败 / IO 失败（模态弹框）。</summary>
+public enum SaveFeedbackKind { Success, ValidationError, IOError }
+
 /// <summary>待摆放设备条目（采集域有、拓扑未放）：PD/WBA 徽章 + SN。</summary>
 public sealed class UnplacedDeviceEntry
 {
@@ -847,6 +850,9 @@ public partial class DesignerViewModel : ObservableObject
         SaveToFile(dialog.FileName);
     }
 
+    /// <summary>保存反馈事件（成功 toast / 失败模态弹框，由 MainWindow 订阅呈现）。</summary>
+    public event Action<string, SaveFeedbackKind>? SaveFeedback;
+
     private void SaveToFile(string path)
     {
         var settings = ExportSettings();
@@ -856,6 +862,7 @@ public partial class DesignerViewModel : ObservableObject
             HasValidationErrors = true;
             ValidationSummary = string.Join("; ", validation.Errors.Take(3));
             StatusText = "校验未通过，保存被阻止";
+            SaveFeedback?.Invoke($"校验未通过，无法保存：\n{ValidationSummary}", SaveFeedbackKind.ValidationError);
             return;
         }
 
@@ -876,10 +883,12 @@ public partial class DesignerViewModel : ObservableObject
             TopologyFilePath = path;
             IsDirty = false;
             StatusText = $"已保存 {Path.GetFileName(path)}（节点 {settings.Nodes.Count}，连线 {settings.Links.Count}）";
+            SaveFeedback?.Invoke(StatusText, SaveFeedbackKind.Success);
         }
         catch (Exception ex)
         {
             StatusText = $"保存失败：{ex.Message}";
+            SaveFeedback?.Invoke(StatusText, SaveFeedbackKind.IOError);
         }
     }
 

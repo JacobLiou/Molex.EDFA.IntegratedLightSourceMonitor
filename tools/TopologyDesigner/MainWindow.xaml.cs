@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 using Microsoft.Win32;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using Polyline = System.Windows.Shapes.Polyline;
@@ -24,6 +25,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         DataContext = _viewModel;
+        _viewModel.SaveFeedback += OnSaveFeedback;
 
         // 启动参数：[布局JSON路径]（可选，-- 开头的是模式开关如 --selftest）——直接打开指定布局
         var layoutPath = args.FirstOrDefault(a => !a.StartsWith("--", StringComparison.Ordinal));
@@ -347,6 +349,38 @@ public partial class MainWindow : Window
             return;
         _viewModel.EndWire(p.X, p.Y, canceled: false);
         Mouse.Capture(null);
+    }
+
+    // ── 保存反馈：成功 = 轻量 toast（自动消失），失败 = 模态弹框给原因 ──
+
+    private DispatcherTimer? _toastTimer;
+
+    private void OnSaveFeedback(string message, SaveFeedbackKind kind)
+    {
+        if (kind == SaveFeedbackKind.Success)
+        {
+            ShowToast(message);
+            return;
+        }
+
+        var title = kind == SaveFeedbackKind.ValidationError ? "保存被阻止" : "保存失败";
+        var icon = kind == SaveFeedbackKind.ValidationError ? MessageBoxImage.Warning : MessageBoxImage.Error;
+        MessageBox.Show(this, message, title, MessageBoxButton.OK, icon);
+    }
+
+    private void ShowToast(string message)
+    {
+        ToastText.Text = message;
+        ToastBorder.Visibility = Visibility.Visible;
+
+        _toastTimer?.Stop();
+        _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(2500) };
+        _toastTimer.Tick += (_, _) =>
+        {
+            _toastTimer.Stop();
+            ToastBorder.Visibility = Visibility.Collapsed;
+        };
+        _toastTimer.Start();
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -924,6 +958,30 @@ public partial class MainWindow : Window
         if (_viewModel.ExportSettings().BackgroundImage != "")
             failures.Add("background: ClearBackground did not clear stored path");
         App.Log("SELFTEST background: set/round-trip/clear verified");
+
+        // 20) 保存反馈事件：成功 = Success / 校验失败 = ValidationError（写临时文件，不碰真配置）
+        var feedbackLog = new List<(string Msg, SaveFeedbackKind Kind)>();
+        _viewModel.SaveFeedback += (msg, kind) => feedbackLog.Add((msg, kind));
+
+        var saveTempPath = Path.Combine(Path.GetTempPath(), $"designer-save-{Guid.NewGuid():N}.json");
+        _viewModel.TopologyFilePath = saveTempPath;
+        // 先补全所有空 SN（此前步骤产生的空 SN 设备）使校验通过，才能测到 Success 反馈；SN 必须唯一（否则变重复占位）
+        var snSeq = 0;
+        foreach (var n in _viewModel.Nodes.Where(n => n.Kind == TopologyNodeKind.Device && string.IsNullOrWhiteSpace(n.DeviceSn)))
+            n.DeviceSn = $"X-VALID-{++snSeq}";
+        _viewModel.SaveCommand.Execute(null);
+        if (!feedbackLog.Any(f => f.Kind == SaveFeedbackKind.Success))
+            failures.Add("save-feedback: no Success feedback after valid save");
+        if (!File.Exists(saveTempPath))
+            failures.Add("save-feedback: temp save file not written");
+        try { File.Delete(saveTempPath); } catch { }
+
+        // 制造校验失败（空 SN 设备）→ 反馈必须为 ValidationError
+        _viewModel.AddDeviceCommand.Execute("Otdr"); // 自定义类型无候选 → SN 为空 → 校验错误
+        _viewModel.SaveCommand.Execute(null);
+        if (!feedbackLog.Any(f => f.Kind == SaveFeedbackKind.ValidationError))
+            failures.Add("save-feedback: no ValidationError feedback after invalid save");
+        App.Log($"SELFTEST save-feedback: {feedbackLog.Count} events, kinds=[{string.Join(",", feedbackLog.Select(f => f.Kind).Distinct())}]");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
