@@ -147,6 +147,34 @@
                             Content="+ 工位" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
                     <TextBlock Text="拖动网格吸附 10px；设备拖入机柜框 = 自动归属（拖出解除）；拖机柜 = 整组移动；Delete 删除；ESC 取消连线" Foreground="#55556A" FontSize="10"
                                TextWrapping="Wrap" Margin="2,10,0,0"/>
+
+                    <!-- 待摆放设备（采集域有而拓扑未放）：拖出到画布即摆（双击 = 自动落点） -->
+                    <Separator Margin="0,12,0,8" Background="#334466"/>
+                    <TextBlock Text="待摆放设备" Foreground="#9898B0" FontSize="12" Margin="2,0,0,4"/>
+                    <TextBlock Text="{Binding UnplacedSummary, Mode=OneWay}" Foreground="#55556A" FontSize="10"
+                               TextWrapping="Wrap" Margin="2,0,0,6"/>
+                    <ScrollViewer MaxHeight="240" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl ItemsSource="{Binding UnplacedDevices}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:UnplacedDeviceEntry}">
+                                    <Border Background="#1B1B2F" BorderBrush="#334466" BorderThickness="1"
+                                            CornerRadius="4" Padding="6,4" Margin="0,0,0,4"
+                                            MouseLeftButtonDown="UnplacedItem_MouseLeftButtonDown"
+                                            Cursor="SizeAll" ToolTip="拖到画布摆放（双击 = 自动落点）">
+                                        <DockPanel>
+                                            <Border DockPanel.Dock="Left" Background="#3A2E1B" CornerRadius="3"
+                                                    Padding="4,0" Margin="0,0,6,0">
+                                                <TextBlock Text="{Binding Badge, Mode=OneWay}" FontFamily="Consolas"
+                                                           Foreground="#B0B0C8" FontSize="10"/>
+                                            </Border>
+                                            <TextBlock Text="{Binding Sn, Mode=OneWay}" Foreground="#E8E8F0"
+                                                       FontSize="11" VerticalAlignment="Center"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
                 </StackPanel>
             </Border>
 

@@ -38,9 +38,16 @@ public partial class MainWindow : Window
             _viewModel.DeleteSelectionCommand.Execute(null);
             e.Handled = true;
         }
-        else if (e.Key == Key.Escape && _viewModel.IsLinkMode)
+        else if (e.Key == Key.Escape)
         {
-            _viewModel.ClearLinkState();
+            if (_pendingPlace is not null)
+            {
+                _pendingPlace = null;
+                _viewModel.ClearDropTargets();
+                Mouse.Capture(null);
+            }
+            if (_viewModel.IsLinkMode)
+                _viewModel.ClearLinkState();
             Mouse.Capture(null); // 若正在橡皮筋，释放捕获
             e.Handled = true;
         }
@@ -106,6 +113,29 @@ public partial class MainWindow : Window
             _viewModel.SelectLinkCommand.Execute(link);
     }
 
+    // ── 待摆放面板拖出摆放 ──────────────────────────────────────────
+
+    private UnplacedDeviceEntry? _pendingPlace;
+
+    private void UnplacedItem_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_viewModel.IsLinkMode)
+            return; // 连线模式下不做摆放（避免交互混淆）
+        if (sender is not Border { DataContext: UnplacedDeviceEntry entry })
+            return;
+
+        if (e.ClickCount == 2)
+        {
+            _viewModel.PlaceUnplaced(entry.Sn, entry.DeviceType); // 双击 = 自动落点（无障碍备选）
+            e.Handled = true;
+            return;
+        }
+
+        _pendingPlace = entry;
+        Mouse.Capture(EditCanvas);
+        e.Handled = true;
+    }
+
     // ── 橡皮筋接线（Node-RED 式：连线模式内按住锚点拖出预览线）──────────
 
     private void Anchor_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
@@ -130,17 +160,29 @@ public partial class MainWindow : Window
 
     private void EditCanvas_MouseMove(object sender, MouseEventArgs e)
     {
+        var p = e.GetPosition(EditCanvas);
+        if (_pendingPlace is not null)
+        {
+            _viewModel.PreviewDropTarget(p.X, p.Y); // 待摆放拖出：悬停机柜高亮预览
+            return;
+        }
         if (!_viewModel.IsWireDragging)
             return;
-        var p = e.GetPosition(EditCanvas);
         _viewModel.UpdateWire(p.X, p.Y);
     }
 
     private void EditCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        var p = e.GetPosition(EditCanvas);
+        if (_pendingPlace is not null)
+        {
+            _viewModel.PlaceUnplaced(_pendingPlace.Sn, _pendingPlace.DeviceType, p.X, p.Y);
+            _pendingPlace = null;
+            Mouse.Capture(null);
+            return;
+        }
         if (!_viewModel.IsWireDragging)
             return;
-        var p = e.GetPosition(EditCanvas);
         _viewModel.EndWire(p.X, p.Y, canceled: false);
         Mouse.Capture(null);
     }
@@ -507,6 +549,38 @@ public partial class MainWindow : Window
         else if (linkLayers.Any(i => i < rackLayerIndex || i > freeLayerIndex))
             failures.Add($"z-order: link layers must be between rack ({rackLayerIndex}) and free ({freeLayerIndex}), got [{string.Join(",", linkLayers)}]");
         App.Log($"SELFTEST card-height+zorder: uniform 74, layers rack={rackLayerIndex} links=[{string.Join(",", linkLayers)}] free={freeLayerIndex}");
+
+        // 13) 待摆放设备面板：清单=启用的采集域−已摆放（WBA-003/004/005 在 appsettings 中为 Enabled=false，不入清单）
+        // 初始：4 台启用设备全部已摆放 → 清单空（✓ 全部已摆放）
+        if (_viewModel.UnplacedDevices.Count != 0)
+            failures.Add($"unplaced: expected 0 initially (all enabled devices placed), got {_viewModel.UnplacedDevices.Count}");
+
+        // 13a) 删除启用设备 WBA-002 → 回池（清单=[WBA-002]）
+        var wbaNode = _viewModel.Nodes.First(n => n.DeviceSn == "WBA-002");
+        _viewModel.SelectedNode = wbaNode;
+        _viewModel.DeleteSelectionCommand.Execute(null);
+        if (_viewModel.UnplacedDevices.Count != 1 || _viewModel.UnplacedDevices[0].Sn != "WBA-002")
+            failures.Add($"unplaced: expected [WBA-002] after delete, got [{string.Join(",", _viewModel.UnplacedDevices.Select(u => u.Sn))}]");
+
+        // 13b) 摆放到 rack-r1 框中心 → 归属 rack-r1，清单清空
+        var targetRack13 = _viewModel.RackNodes.First(r => r.Id == "rack-r1");
+        _viewModel.PlaceUnplaced("WBA-002", "Wba",
+            targetRack13.FrameX + targetRack13.FrameW / 2,
+            targetRack13.FrameY + targetRack13.FrameH / 2);
+        var placed = _viewModel.Nodes.FirstOrDefault(n => n.DeviceSn == "WBA-002");
+        if (placed is null)
+            failures.Add("unplaced: WBA-002 not placed");
+        else if (!string.Equals(placed.ContainerId, "rack-r1", StringComparison.OrdinalIgnoreCase))
+            failures.Add($"unplaced: WBA-002 containerId='{placed.ContainerId}' expected 'rack-r1'");
+        if (_viewModel.UnplacedDevices.Count != 0)
+            failures.Add($"unplaced: expected 0 after placing WBA-002, got {_viewModel.UnplacedDevices.Count}");
+
+        // 13c) 重复摆放同一 SN → 拒绝（节点数不变）
+        var nodesBeforeDup = _viewModel.Nodes.Count;
+        _viewModel.PlaceUnplaced("WBA-002", "Wba", 900, 500);
+        if (_viewModel.Nodes.Count != nodesBeforeDup)
+            failures.Add("unplaced: duplicate SN placement was not rejected");
+        App.Log("SELFTEST unplaced: empty-initial/delete-return/place-clear/dup-guard all verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

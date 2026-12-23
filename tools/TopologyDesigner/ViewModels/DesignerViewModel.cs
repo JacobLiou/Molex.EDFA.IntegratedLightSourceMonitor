@@ -113,6 +113,14 @@ public partial class DesignerNodeViewModel : ObservableObject
 /// 编辑器光路边：端点 = 两端节点矩形的四边中点（连接锚点），自动取最优锚点对（线长最短）。
 /// 平行连线（同节点对）按 PairOrdinal 依次取次优锚点对，避免完全重合。
 /// </summary>
+/// <summary>待摆放设备条目（采集域有、拓扑未放）：PD/WBA 徽章 + SN。</summary>
+public sealed class UnplacedDeviceEntry
+{
+    public string Sn { get; init; } = "";
+    public string DeviceType { get; init; } = "";
+    public string Badge => DeviceTypeCatalog.ForKey(DeviceType).Badge;
+}
+
 public partial class DesignerLinkViewModel : ObservableObject
 {
     public DesignerNodeViewModel FromNode { get; init; } = null!;
@@ -239,6 +247,14 @@ public partial class DesignerViewModel : ObservableObject
     /// <summary>机柜归属候选（"" = 不归属任何机柜）。</summary>
     public ObservableCollection<string> RackCandidates { get; } = new();
 
+    /// <summary>待摆放设备（采集域有而拓扑未放）：面板列出，拖出即摆。</summary>
+    public ObservableCollection<UnplacedDeviceEntry> UnplacedDevices { get; } = new();
+
+    /// <summary>待摆放摘要：未加载清单 / ✓ 全部已摆放 / N 台待摆放。</summary>
+    public string UnplacedSummary => CurrentDirectory == TopologyDeviceDirectory.Empty
+        ? "（未加载设备清单）"
+        : UnplacedDevices.Count == 0 ? "✓ 全部设备已摆放" : $"{UnplacedDevices.Count} 台待摆放（拖出放置）";
+
     /// <summary>连线源选择面板：当前设备的通道列表（"CH{index+1}"）。</summary>
     public ObservableCollection<string> LinkCandidateChannels { get; } = new();
 
@@ -276,6 +292,7 @@ public partial class DesignerViewModel : ObservableObject
             RecomputeCanvasExtent();
             MarkDirty();
             RefreshDeviceTypePalette();
+            RefreshUnplacedDevices();
         };
         Links.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); RefreshLinkPairOrdinals(); };
         RefreshRackCandidates();
@@ -574,6 +591,7 @@ public partial class DesignerViewModel : ObservableObject
             node.ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn, out var count) ? count : 0;
             UpdateSnCandidates(node);
         }
+        RefreshUnplacedDevices();
     }
 
     [RelayCommand]
@@ -825,6 +843,86 @@ public partial class DesignerViewModel : ObservableObject
         ValidationSummary = result.Errors.Count > 0
             ? string.Join("; ", result.Errors.Take(3)) + (result.Errors.Count > 3 ? " …" : "")
             : (result.Warnings.Count > 0 ? $"✓（{result.Warnings.Count} 提示）" : "✓");
+    }
+
+    // ── 待摆放设备（采集域 − 已摆放 SN；拖出即摆）────────────────────
+
+    private void RefreshUnplacedDevices()
+    {
+        var occupied = Nodes
+            .Where(n => n.Kind == TopologyNodeKind.Device)
+            .Select(n => (n.DeviceSn ?? "").Trim())
+            .Where(sn => sn.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        UnplacedDevices.Clear();
+        foreach (var sn in CurrentDirectory.PdSns.Where(sn => !occupied.Contains(sn)))
+            UnplacedDevices.Add(new UnplacedDeviceEntry { Sn = sn, DeviceType = "Pd" });
+        foreach (var sn in CurrentDirectory.WbaSns.Where(sn => !occupied.Contains(sn)))
+            UnplacedDevices.Add(new UnplacedDeviceEntry { Sn = sn, DeviceType = "Wba" });
+        OnPropertyChanged(nameof(UnplacedSummary));
+    }
+
+    /// <summary>自动落点摆放（双击待摆放条目）：空闲位置扫描。</summary>
+    public void PlaceUnplaced(string sn, string deviceType)
+    {
+        var (x, y) = FindSpawnPosition(300, 74);
+        PlaceUnplaced(sn, deviceType, x, y);
+    }
+
+    /// <summary>摆放设备到指定画布位置：网格吸附；落在机柜框上则归属并落座。重复 SN 拒绝（与校验一致）。</summary>
+    public void PlaceUnplaced(string sn, string deviceType, double x, double y)
+    {
+        sn = (sn ?? "").Trim();
+        if (sn.Length == 0)
+            return;
+        if (Nodes.Any(n => n.Kind == TopologyNodeKind.Device
+            && string.Equals((n.DeviceSn ?? "").Trim(), sn, StringComparison.OrdinalIgnoreCase)))
+        {
+            StatusText = $"设备 {sn} 已在拓扑中";
+            return;
+        }
+
+        PushUndo();
+        _captureSuppressed = true;
+        try
+        {
+            var node = new DesignerNodeViewModel(_channelCountBySn)
+            {
+                Id = NextNodeId(TopologyNodeKind.Device),
+                Kind = TopologyNodeKind.Device,
+                DeviceType = deviceType,
+                DeviceSn = sn,
+                X = Math.Max(0, Snap(x)),
+                Y = Math.Max(0, Snap(y))
+            };
+            node.PropertyChanged += OnNodePropertyChanged;
+            Nodes.Add(node);
+            UpdateSnCandidates(node);
+            SelectedNode = node;
+            SelectedLink = null;
+            UpdateMembershipByPosition(node); // 落在机柜框上 → 归属（随后落座）
+            ClearDropTargets();
+            LayoutAllRacks();
+            RefreshRackCandidates();
+            RefreshValidation();
+            StatusText = $"已摆放 {sn}" + (node.ContainerId.Length > 0 ? $" → {node.ContainerId}" : "");
+        }
+        finally { _captureSuppressed = false; }
+    }
+
+    /// <summary>从待摆放面板拖出时：悬停机柜框高亮预览（不改归属）。</summary>
+    public void PreviewDropTarget(double x, double y)
+    {
+        var hit = Nodes.FirstOrDefault(r => r.Kind == TopologyNodeKind.Rack && r.ContainsPoint(x, y));
+        foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            rack.IsDropTarget = ReferenceEquals(rack, hit);
+    }
+
+    public void ClearDropTargets()
+    {
+        foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            rack.IsDropTarget = false;
     }
 
     private void RefreshRackCandidates()
@@ -1439,6 +1537,8 @@ public partial class DesignerViewModel : ObservableObject
             or nameof(DesignerNodeViewModel.DeviceType))
         {
             RecordPropertyEdit(sender as DesignerNodeViewModel, e.PropertyName);
+            if (e.PropertyName == nameof(DesignerNodeViewModel.DeviceSn))
+                RefreshUnplacedDevices();
             MarkDirty();
             LayoutAllRacks();
             RefreshValidation();
