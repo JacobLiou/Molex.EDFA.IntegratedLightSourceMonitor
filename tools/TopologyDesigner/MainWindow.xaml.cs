@@ -703,6 +703,17 @@ public partial class MainWindow : Window
         }
         App.Log($"SELFTEST orthogonal: {_viewModel.Links.Count} links anchor-endpoint + h/v-only segments + no-dups");
 
+        // 16) 校验显示：短文本紧凑（不被工具栏遮挡）+ 全文留在 Summary 供 tooltip
+        if (!_viewModel.HasValidationErrors)
+            failures.Add("validation: expected errors from empty-SN devices");
+        if (!_viewModel.ValidationShortText.StartsWith("✗"))
+            failures.Add($"validation: short text '{_viewModel.ValidationShortText}' should start with ✗ on errors");
+        if (_viewModel.ValidationShortText.Length > 12)
+            failures.Add($"validation: short text too long for toolbar ('{_viewModel.ValidationShortText}')");
+        if (!_viewModel.ValidationSummary.Contains("DeviceSn") && !_viewModel.ValidationSummary.Contains("empty"))
+            failures.Add("validation: full summary should keep detail for tooltip");
+        App.Log($"SELFTEST validation-display: short='{_viewModel.ValidationShortText}' full-len={_viewModel.ValidationSummary.Length}");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

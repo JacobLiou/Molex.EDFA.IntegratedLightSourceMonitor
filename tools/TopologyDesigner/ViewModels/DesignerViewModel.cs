@@ -233,7 +233,7 @@ public partial class DesignerLinkViewModel : ObservableObject
 }
 
 /// <summary>
-/// 场站设计器主 ViewModel：对布局文件工作副本的增删改/拖动/连线，保存时校验 + 原子写盘。
+/// 机房拓扑设计器主 ViewModel：对布局文件工作副本的增删改/拖动/连线，保存时校验 + 原子写盘。
 /// 独立工具——只读写 JSON 文件，不连接任何硬件，不依赖主程序。
 /// </summary>
 public partial class DesignerViewModel : ObservableObject
@@ -886,6 +886,9 @@ public partial class DesignerViewModel : ObservableObject
         GraphHeight = Math.Max(600, Math.Max(rackExtentY, nodeExtentY) + CanvasMargin);
     }
 
+    /// <summary>校验短文本（工具栏紧凑指示；全文在 ValidationSummary 供 tooltip）。</summary>
+    [ObservableProperty] private string _validationShortText = "✓";
+
     private void RefreshValidation()
     {
         var result = ExportSettings().Validate(CurrentDirectory);
@@ -893,6 +896,9 @@ public partial class DesignerViewModel : ObservableObject
         ValidationSummary = result.Errors.Count > 0
             ? string.Join("; ", result.Errors.Take(3)) + (result.Errors.Count > 3 ? " …" : "")
             : (result.Warnings.Count > 0 ? $"✓（{result.Warnings.Count} 提示）" : "✓");
+        // 工具栏只放紧凑指示，长文本不再挤占/被保存按钮遮挡（用户截图反馈）
+        ValidationShortText = result.Errors.Count > 0 ? $"✗ {result.Errors.Count} 错误"
+            : result.Warnings.Count > 0 ? $"⚠ {result.Warnings.Count} 提示" : "✓";
     }
 
     // ── 键盘微调 / 复制 ────────────────────────────────────────────

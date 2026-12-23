@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:TopologyDesigner.ViewModels"
         xmlns:local="clr-namespace:TopologyDesigner"
-        Title="场站设计器 — 光源机房拓扑布局工具"
+        Title="机房拓扑设计器 — 集成光源布局工具"
         Width="1400" Height="900" MinWidth="1100" MinHeight="700"
         WindowStartupLocation="CenterScreen"
         Background="#151525"
@@ -27,6 +27,38 @@
                     <!-- 连线模式下锚点可命中：按住拖出橡皮筋连线（非连线模式不干扰节点拖拽） -->
                     <Setter Property="IsHitTestVisible" Value="True"/>
                 </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- 连线模式（特殊模式开关，与普通动作按钮区分）：紫色胶囊，未激活描边 / 激活实心 -->
+        <Style x:Key="LinkModeToggle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="#7C4DFF"/>
+            <Setter Property="BorderThickness" Value="1.5"/>
+            <Setter Property="Foreground" Value="#B0A0FF"/>
+            <Setter Property="Padding" Value="12,3"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="14" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+            <Style.Triggers>
+                <Trigger Property="IsChecked" Value="True">
+                    <Setter Property="Background" Value="#7C4DFF"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                    <Setter Property="BorderBrush" Value="#B0A0FF"/>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="BorderBrush" Value="#E8E8F0"/>
+                </Trigger>
             </Style.Triggers>
         </Style>
 
@@ -68,7 +100,7 @@
 
         <!-- 工具栏 -->
         <DockPanel Grid.Row="0" Margin="4,2,4,10">
-            <TextBlock Text="场站设计器" FontSize="16" FontWeight="SemiBold"
+            <TextBlock Text="机房拓扑设计器" FontSize="16" FontWeight="SemiBold"
                        Foreground="#E8E8F0" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <TextBlock Text="工程态（独立工具 · 只产出 JSON，不连接硬件）" Foreground="#448AFF" FontWeight="Bold"
                        VerticalAlignment="Center" Margin="0,0,16,0"/>
@@ -82,8 +114,8 @@
                 <Button Command="{Binding NewCommand}" Content="新建" Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
                 <Button Command="{Binding OpenCommand}" Content="打开布局…" Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
                 <Button Command="{Binding LoadDriverCommand}" Content="设备清单…" Padding="10,3" Margin="0,0,12,0" Cursor="Hand"/>
-                <ToggleButton IsChecked="{Binding IsLinkMode, Mode=TwoWay}" Content="连线模式"
-                              Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
+                <ToggleButton IsChecked="{Binding IsLinkMode, Mode=TwoWay}" Content="⇄ 连线模式"
+                              Style="{StaticResource LinkModeToggle}" Margin="0,0,8,0"/>
                 <Button Command="{Binding DeleteSelectionCommand}" Content="删除所选"
                         Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
                 <Button Command="{Binding UndoCommand}" Content="撤销" ToolTip="撤销 Ctrl+Z"
@@ -92,9 +124,10 @@
                         IsEnabled="{Binding CanRedo}" Padding="10,3" Margin="0,0,12,0" Cursor="Hand"/>
                 <TextBlock VerticalAlignment="Center" Foreground="#9898B0" FontSize="11" Margin="0,0,6,0" Text="机房名:"/>
                 <TextBox Text="{Binding SiteName, UpdateSourceTrigger=PropertyChanged}" Width="140" Padding="4,2"/>
-                <TextBlock VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0">
+                <TextBlock VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0"
+                           ToolTip="{Binding ValidationSummary, Mode=OneWay}">
                     <Run Text="校验:" Foreground="#9898B0"/>
-                    <Run Text="{Binding ValidationSummary, Mode=OneWay}">
+                    <Run Text="{Binding ValidationShortText, Mode=OneWay}">
                         <Run.Style>
                             <Style TargetType="Run">
                                 <Setter Property="Foreground" Value="#00E676"/>
