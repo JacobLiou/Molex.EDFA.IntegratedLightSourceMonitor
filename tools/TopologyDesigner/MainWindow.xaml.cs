@@ -360,6 +360,41 @@ public partial class MainWindow : Window
             failures.Add("undo drag: state != pre-drag snapshot");
         App.Log("SELFTEST undo-redo: no-move/add/multi-level/drag all verified");
 
+        // 10) 智能参考线：非网格参考线吸附（证明参考线 > 网格）+ 出阈值清除 + EndDrag 清空
+        // rack-r2 框右缘 = 776（非 10 网格值）：原始左缘 773 → 网格只会给 770，参考线必须吸附到 776
+        var refRack = _viewModel.RackNodes.First(r => string.Equals(r.Id, "rack-r2", StringComparison.OrdinalIgnoreCase));
+        var refRight = refRack.FrameX + refRack.FrameW;
+        var freeStation = _viewModel.Nodes.First(n => n.Kind == TopologyNodeKind.Station);
+
+        _viewModel.BeginDrag(freeStation);
+        _viewModel.Drag(freeStation, refRight - 3 - freeStation.X, 0);
+        if (Math.Abs(freeStation.X - refRight) > 0.01)
+            failures.Add($"smart-guide: X={freeStation.X}, expected snap to ref line {refRight} (grid would give {Math.Round((refRight - 3) / 10.0) * 10})");
+        if (_viewModel.GuideX != refRight)
+            failures.Add($"smart-guide: GuideX={_viewModel.GuideX}, expected {refRight}");
+
+        // Y 参考线：成员卡底缘（150+74=224，非网格）→ 原始顶缘 221 应吸附 224
+        var refMember = _viewModel.Nodes.First(n => n.Kind == TopologyNodeKind.Device
+            && string.Equals(n.ContainerId, "rack-r2", StringComparison.OrdinalIgnoreCase));
+        var refBottom = refMember.Y + refMember.Height;
+        _viewModel.Drag(freeStation, 0, refBottom - 3 - freeStation.Y);
+        if (Math.Abs(freeStation.Y - refBottom) > 0.01)
+            failures.Add($"smart-guide: Y={freeStation.Y}, expected snap to {refBottom}");
+        if (_viewModel.GuideY != refBottom)
+            failures.Add($"smart-guide: GuideY={_viewModel.GuideY}, expected {refBottom}");
+
+        // 移出阈值（负向到稀疏区）→ 参考线消失、回退网格吸附
+        _viewModel.Drag(freeStation, -200, 0);
+        if (_viewModel.GuideX is not null)
+            failures.Add($"smart-guide: GuideX should clear out of threshold (still {_viewModel.GuideX})");
+        if (Math.Abs(freeStation.X - Snap10(freeStation.X)) > 0.01)
+            failures.Add("smart-guide: fallback to grid snap failed");
+
+        _viewModel.EndDrag();
+        if (_viewModel.GuideX is not null || _viewModel.GuideY is not null)
+            failures.Add("smart-guide: guides not cleared on EndDrag");
+        App.Log("SELFTEST smart-guides: snap-to-ref/out-of-range/end-drag all verified");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

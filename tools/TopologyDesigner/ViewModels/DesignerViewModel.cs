@@ -210,6 +210,12 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private bool _canUndo;
     [ObservableProperty] private bool _canRedo;
 
+    /// <summary>智能参考线：当前激活的垂直参考线 X（null = 无）。拖拽对齐时由 SnapWithGuides 设置。</summary>
+    [ObservableProperty] private double? _guideX;
+
+    /// <summary>智能参考线：当前激活的水平参考线 Y（null = 无）。</summary>
+    [ObservableProperty] private double? _guideY;
+
     /// <summary>自测断言用。</summary>
     internal int UndoDepth => _undoStack.Count;
 
@@ -1015,6 +1021,8 @@ public partial class DesignerViewModel : ObservableObject
         SelectedNode = node;
         SelectedLink = null;
         CloseEditTransaction();
+        GuideX = null;
+        GuideY = null;
         _dragStartSnapshot = ExportSettings(); // 延迟快照：仅在真的位移过才入栈（点击不产生空撤销步）
         _dragMoved = false;
         _captureSuppressed = true;
@@ -1025,6 +1033,8 @@ public partial class DesignerViewModel : ObservableObject
     public void EndDrag()
     {
         _captureSuppressed = false;
+        GuideX = null;
+        GuideY = null;
         if (_draggedNode is null)
         {
             _dragStartSnapshot = null;
@@ -1047,8 +1057,8 @@ public partial class DesignerViewModel : ObservableObject
 
     public void Drag(DesignerNodeViewModel node, double deltaX, double deltaY)
     {
-        var newX = Math.Max(0, Snap(node.X + deltaX));
-        var newY = Math.Max(0, Snap(node.Y + deltaY));
+        var (newX, newY) = SnapWithGuides(node,
+            Math.Max(0, node.X + deltaX), Math.Max(0, node.Y + deltaY));
         if (newX != node.X || newY != node.Y)
             _dragMoved = true;
         node.X = newX;
@@ -1063,14 +1073,80 @@ public partial class DesignerViewModel : ObservableObject
     /// <summary>拖动机柜 = 组移动：父容器模型下移动坐标源 rack.X/Y，子项槽位由落座自动跟随。</summary>
     public void DragRack(DesignerNodeViewModel rack, double deltaX, double deltaY)
     {
-        var newX = Math.Max(0, Snap(rack.X + deltaX));
-        var newY = Math.Max(0, Snap(rack.Y + deltaY));
+        var (newX, newY) = SnapWithGuides(rack,
+            Math.Max(0, rack.X + deltaX), Math.Max(0, rack.Y + deltaY));
         if (newX != rack.X || newY != rack.Y)
             _dragMoved = true;
         rack.X = newX;
         rack.Y = newY;
         LayoutAllRacks();
         RecomputeCanvasExtent();
+    }
+
+    // ── 智能参考线（Draw.io 式 smart guides）────────────────────
+    // 对【原始拖拽位置】评估与其他图元的边线/中线（左中右 / 上中下）对齐：
+    // 阈值内 → 吸附到参考线并显示参考线（GuideX/GuideY）；否则退回 10px 网格吸附。
+    // 参考线吸附 > 网格吸附——意义恰在非网格参考线（机柜框右缘等由内容派生的几何）。
+    // 机柜框用 Frame 几何、其余节点用 X/Y/宽高；拖拽结束清空参考线。
+
+    private const double GuideThreshold = 5;
+
+    private (double X, double Y) SnapWithGuides(DesignerNodeViewModel node, double rawX, double rawY)
+    {
+        var w = node.Kind == TopologyNodeKind.Rack ? node.FrameW : node.Width;
+        var h = node.Kind == TopologyNodeKind.Rack ? node.FrameH : node.Height;
+        var candidatesX = new[] { rawX, rawX + w / 2, rawX + w };
+        var candidatesY = new[] { rawY, rawY + h / 2, rawY + h };
+
+        var bestX = GuideThreshold + 0.001;
+        var bestY = GuideThreshold + 0.001;
+        var adjustX = 0.0;
+        var adjustY = 0.0;
+        double? lineX = null;
+        double? lineY = null;
+
+        foreach (var other in Nodes)
+        {
+            if (ReferenceEquals(other, node))
+                continue;
+            var ox = other.Kind == TopologyNodeKind.Rack ? other.FrameX : other.X;
+            var oy = other.Kind == TopologyNodeKind.Rack ? other.FrameY : other.Y;
+            var ow = other.Kind == TopologyNodeKind.Rack ? other.FrameW : other.Width;
+            var oh = other.Kind == TopologyNodeKind.Rack ? other.FrameH : other.Height;
+
+            foreach (var refX in new[] { ox, ox + ow / 2, ox + ow })
+            {
+                foreach (var candidate in candidatesX)
+                {
+                    var delta = refX - candidate;
+                    if (Math.Abs(delta) < bestX)
+                    {
+                        bestX = Math.Abs(delta);
+                        adjustX = delta;
+                        lineX = refX;
+                    }
+                }
+            }
+            foreach (var refY in new[] { oy, oy + oh / 2, oy + oh })
+            {
+                foreach (var candidate in candidatesY)
+                {
+                    var delta = refY - candidate;
+                    if (Math.Abs(delta) < bestY)
+                    {
+                        bestY = Math.Abs(delta);
+                        adjustY = delta;
+                        lineY = refY;
+                    }
+                }
+            }
+        }
+
+        GuideX = lineX;
+        GuideY = lineY;
+        return (
+            Math.Max(0, lineX.HasValue ? rawX + adjustX : Snap(rawX)),
+            Math.Max(0, lineY.HasValue ? rawY + adjustY : Snap(rawY)));
     }
 
     private static double Snap(double value) => Math.Round(value / GridSnap) * GridSnap;

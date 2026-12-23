@@ -323,6 +323,36 @@
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
+
+                        <!-- 智能参考线（拖拽对齐时显示；null = 隐藏；拖拽结束清空） -->
+                        <Line X1="{Binding GuideX, Mode=OneWay, TargetNullValue=0}" X2="{Binding GuideX, Mode=OneWay, TargetNullValue=0}"
+                              Y1="0" Y2="{Binding GraphHeight, Mode=OneWay}"
+                              Stroke="#29B6F6" StrokeThickness="1" StrokeDashArray="4 3" IsHitTestVisible="False">
+                            <Line.Style>
+                                <Style TargetType="Line">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GuideX, Mode=OneWay}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Line.Style>
+                        </Line>
+                        <Line X1="0" X2="{Binding GraphWidth, Mode=OneWay}"
+                              Y1="{Binding GuideY, Mode=OneWay, TargetNullValue=0}" Y2="{Binding GuideY, Mode=OneWay, TargetNullValue=0}"
+                              Stroke="#29B6F6" StrokeThickness="1" StrokeDashArray="4 3" IsHitTestVisible="False">
+                            <Line.Style>
+                                <Style TargetType="Line">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding GuideY, Mode=OneWay}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Line.Style>
+                        </Line>
                     </Grid>
                 </ScrollViewer>
             </Border>
