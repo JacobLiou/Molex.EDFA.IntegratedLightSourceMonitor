@@ -310,7 +310,7 @@
                                     Content="{DynamicResource Topology.ViewPhysical}" Style="{StaticResource {x:Type RadioButton}}"/>
                     </StackPanel>
                 </Border>
-                <!-- 布局由独立设计器编辑落盘后自动重载（FileSystemWatcher + 去抖），无需手动按钮 -->
+                <!-- 布局只在启动时加载（设计器是前置步骤，改动必须重启监控软件才生效，不做运行中热加载） -->
                 <!-- 图例：每项独立原子单元，保证点+字横排居中、不受外部挤压散架 -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
@@ -341,7 +341,7 @@
 
             <!-- ══ 视图一：光路拓扑（通道→分光器→工位，边=通道区带）══ -->
             <Border Grid.Column="0" Grid.ColumnSpan="3" Background="#23233D" CornerRadius="8" Padding="12"
-                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
+                    Visibility="{Binding IsOriginalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -446,7 +446,7 @@
                             <MultiDataTrigger>
                                 <MultiDataTrigger.Conditions>
                                     <Condition Binding="{Binding IsConfigured}" Value="False"/>
-                                    <Condition Binding="{Binding IsPhysicalView}" Value="True"/>
+                                    <Condition Binding="{Binding IsOriginalView}" Value="True"/>
                                 </MultiDataTrigger.Conditions>
                                 <Setter Property="Visibility" Value="Visible"/>
                             </MultiDataTrigger>

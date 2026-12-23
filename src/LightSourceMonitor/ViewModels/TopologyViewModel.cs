@@ -341,41 +341,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
         UpdateHeaderStatus(_alarmService.CurrentStatus);
         RefreshZones();
-        SetupAutoReload();
-    }
-
-    // ── 布局自动重载（编译期 → 运行期：设计器落盘即自动应用，无需手动按钮）──
-    private FileSystemWatcher? _layoutWatcher;
-    private DispatcherTimer? _layoutDebounce;
-
-    private void SetupAutoReload()
-    {
-        var dir = Path.Combine(AppContext.BaseDirectory, "config");
-        if (!Directory.Exists(dir))
-            return;
-
-        _layoutWatcher = new FileSystemWatcher(dir, "TopologyConfig.json")
-        {
-            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
-            EnableRaisingEvents = true
-        };
-        _layoutWatcher.Changed += (_, _) => ScheduleAutoReload();
-        _layoutWatcher.Created += (_, _) => ScheduleAutoReload();
-        _layoutWatcher.Renamed += (_, _) => ScheduleAutoReload();
-
-        _layoutDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        _layoutDebounce.Tick += async (_, _) =>
-        {
-            _layoutDebounce.Stop();
-            await ReloadLayoutAsync();
-        };
-    }
-
-    /// <summary>去抖 500ms：文件系统事件密集时只在写盘稳定后重载一次（避免读到写途中的配置）。</summary>
-    private void ScheduleAutoReload()
-    {
-        _layoutDebounce?.Stop();
-        _layoutDebounce?.Start();
+        // 拓扑只在启动时加载（设计器是前置步骤，改动必须重启监控软件才生效，不做运行中热加载）
     }
 
     /// <summary>（重入）从配置重建运行视图（编辑器保存后的热重建路径）。</summary>
@@ -928,41 +894,12 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void SelectRack(TopologyNodeViewModel rack) => SelectedRack = rack;
 
-    /// <summary>
-    /// 重新加载布局：布局由独立设计器工具（tools/TopologyDesigner）编辑落盘后，
-    /// 运行态无需重启即可热应用（复用 Rebuild 热重建路径，事件订阅不重复）。
-    /// </summary>
-    [RelayCommand]
-    private async Task ReloadLayoutAsync()
-    {
-        try
-        {
-            var settings = await _configService.LoadTopologyAsync();
-
-            // 防御：空节点配置（可能写盘途中读到）不重建，保留上一份好布局——绝不拿半途数据打乱当前视图
-            if (settings.Nodes.Count == 0 && GraphNodes.Count > 0)
-            {
-                Log.Warning("ReloadLayout skipped: config has no nodes (possible mid-write), keeping last good layout");
-                return;
-            }
-
-            Rebuild(settings);
-            RefreshZones();
-        }
-        catch (Exception ex)
-        {
-            Log.Error(ex, "Failed to reload topology layout (kept last good layout)");
-        }
-    }
-
     public void Dispose()
     {
         if (_disposed)
             return;
         _disposed = true;
 
-        _layoutWatcher?.Dispose();
-        _layoutDebounce?.Stop();
         _acquisitionService.DataAcquired -= OnDataAcquired;
         _acquisitionService.WbaTelemetryAcquired -= OnWbaTelemetryAcquired;
         _acquisitionService.PdDeviceConnectionChanged -= OnPdDeviceConnectionChanged;
