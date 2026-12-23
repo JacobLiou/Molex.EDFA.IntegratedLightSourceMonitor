@@ -260,19 +260,18 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
-                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                          Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
-                                          MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
-                                        <Line.ContextMenu>
+                                    <Polyline Points="{Binding RoutePoints, Mode=OneWay}"
+                                              Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
+                                              MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
+                                        <Polyline.ContextMenu>
                                             <ContextMenu>
                                                 <MenuItem Header="删除连线  Delete" Click="LinkContext_Delete"/>
                                             </ContextMenu>
-                                        </Line.ContextMenu>
-                                        <Line.ToolTip>
+                                        </Polyline.ContextMenu>
+                                        <Polyline.ToolTip>
                                             <TextBlock Text="{Binding ToolTipText, Mode=OneWay}"/>
-                                        </Line.ToolTip>
-                                    </Line>
+                                        </Polyline.ToolTip>
+                                    </Polyline>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -284,11 +283,10 @@
                             </ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
-                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                          StrokeThickness="2" StrokeDashArray="4 2" IsHitTestVisible="False">
-                                        <Line.Style>
-                                            <Style TargetType="Line">
+                                    <Polyline Points="{Binding RoutePoints, Mode=OneWay}"
+                                              StrokeThickness="2" StrokeDashArray="4 2" StrokeLineJoin="Round" IsHitTestVisible="False">
+                                        <Polyline.Style>
+                                            <Style TargetType="Polyline">
                                                 <Setter Property="Stroke" Value="#7C4DFF"/>
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsSelected}" Value="True">
@@ -297,8 +295,8 @@
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
-                                        </Line.Style>
-                                    </Line>
+                                        </Polyline.Style>
+                                    </Polyline>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

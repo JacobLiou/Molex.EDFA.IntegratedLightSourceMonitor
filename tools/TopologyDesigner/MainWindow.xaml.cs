@@ -678,6 +678,31 @@ public partial class MainWindow : Window
             failures.Add("duplicate: device copy should clear SN (prevent duplicate occupancy)");
         App.Log("SELFTEST nudge+duplicate: coalesce/reorder/offset+undo/clear-sn all verified");
 
+        // 15) 正交折线：端点仍为锚点 + 全段水平或垂直 + 相邻无重复点
+        foreach (var link in _viewModel.Links)
+        {
+            var pts = link.RoutePoints;
+            if (pts.Count < 2)
+            {
+                failures.Add($"orthogonal: link '{link.ToolTipText}' has {pts.Count} points");
+                continue;
+            }
+            if (Math.Abs(pts[0].X - link.X1) > 0.01 || Math.Abs(pts[0].Y - link.Y1) > 0.01)
+                failures.Add($"orthogonal: route start != from-anchor for '{link.ToolTipText}'");
+            if (Math.Abs(pts[^1].X - link.X2) > 0.01 || Math.Abs(pts[^1].Y - link.Y2) > 0.01)
+                failures.Add($"orthogonal: route end != to-anchor for '{link.ToolTipText}'");
+            for (var i = 1; i < pts.Count; i++)
+            {
+                var dx = Math.Abs(pts[i].X - pts[i - 1].X);
+                var dy = Math.Abs(pts[i].Y - pts[i - 1].Y);
+                if (dx > 0.01 && dy > 0.01)
+                    failures.Add($"orthogonal: link '{link.ToolTipText}' has diagonal segment {pts[i - 1]}→{pts[i]}");
+                if (dx < 0.01 && dy < 0.01)
+                    failures.Add($"orthogonal: link '{link.ToolTipText}' has duplicate consecutive points");
+            }
+        }
+        App.Log($"SELFTEST orthogonal: {_viewModel.Links.Count} links anchor-endpoint + h/v-only segments + no-dups");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
@@ -159,16 +161,16 @@ public partial class DesignerLinkViewModel : ObservableObject
         (node.X + node.Width / 2, node.Y + node.Height)
     };
 
-    /// <summary>16 组锚点对按线长升序；取第 PairOrdinal 组（平行连线错开）。</summary>
-    private (double X1, double Y1, double X2, double Y2) Endpoints
+    /// <summary>16 组锚点对按线长升序；取第 PairOrdinal 组（平行连线错开）。Side：0=左 1=右（水平出入），2=上 3=下（垂直出入）。</summary>
+    private (double X1, double Y1, double X2, double Y2, int FromSide, int ToSide) Endpoints
     {
         get
         {
             var pair = AnchorsOf(FromNode)
-                .SelectMany(f => AnchorsOf(ToNode).Select(t => (F: f, T: t)))
+                .SelectMany((f, fi) => AnchorsOf(ToNode).Select((t, ti) => (F: f, T: t, FI: fi, TI: ti)))
                 .OrderBy(p => (p.F.X - p.T.X) * (p.F.X - p.T.X) + (p.F.Y - p.T.Y) * (p.F.Y - p.T.Y))
                 .ElementAt(PairOrdinal % 16);
-            return (pair.F.X, pair.F.Y, pair.T.X, pair.T.Y);
+            return (pair.F.X, pair.F.Y, pair.T.X, pair.T.Y, pair.FI, pair.TI);
         }
     }
 
@@ -176,6 +178,54 @@ public partial class DesignerLinkViewModel : ObservableObject
     public double Y1 => Endpoints.Y1;
     public double X2 => Endpoints.X2;
     public double Y2 => Endpoints.Y2;
+
+    /// <summary>正交折线路由点（端点仍严格为四边中点锚点）：同轴对 Z 形三段（中点坐标），
+    /// 混合对 L 形两段（源轴先行）；相邻重复点去重（共线时 Z 退化为直线）。</summary>
+    public PointCollection RoutePoints
+    {
+        get
+        {
+            var (x1, y1, x2, y2, fromSide, toSide) = Endpoints;
+            var fromHorizontal = fromSide <= 1;
+            var toHorizontal = toSide <= 1;
+
+            var points = new List<Point> { new(x1, y1) };
+            if (fromHorizontal && toHorizontal)
+            {
+                var midX = (x1 + x2) / 2;
+                points.Add(new Point(midX, y1));
+                points.Add(new Point(midX, y2));
+            }
+            else if (!fromHorizontal && !toHorizontal)
+            {
+                var midY = (y1 + y2) / 2;
+                points.Add(new Point(x1, midY));
+                points.Add(new Point(x2, midY));
+            }
+            else if (fromHorizontal)
+            {
+                points.Add(new Point(x2, y1)); // 源横出 → 目标纵入（L 形）
+            }
+            else
+            {
+                points.Add(new Point(x1, y2)); // 源纵出 → 目标横入（L 形）
+            }
+            points.Add(new Point(x2, y2));
+
+            var result = new PointCollection();
+            foreach (var p in points)
+            {
+                if (result.Count > 0)
+                {
+                    var last = result[^1];
+                    if (Math.Abs(last.X - p.X) < 0.01 && Math.Abs(last.Y - p.Y) < 0.01)
+                        continue;
+                }
+                result.Add(p);
+            }
+            return result;
+        }
+    }
 
     public string ToolTipText => FromChannelIndex >= 0
         ? $"{FromNode.DeviceSn} CH{FromChannelIndex + 1} → {ToNode.Label}"
