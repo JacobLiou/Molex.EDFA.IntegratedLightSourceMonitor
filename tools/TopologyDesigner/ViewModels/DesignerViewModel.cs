@@ -845,6 +845,53 @@ public partial class DesignerViewModel : ObservableObject
             : (result.Warnings.Count > 0 ? $"✓（{result.Warnings.Count} 提示）" : "✓");
     }
 
+    // ── 键盘微调 / 复制 ────────────────────────────────────────────
+
+    /// <summary>方向键微调：按网格步长移动；同节点连续微调合并为一步撤销（Nudge 事务）。
+    /// 设备微调后按中心点重判归属（与拖拽一致）；机柜微调 = 组移动（子项由落座跟随）。</summary>
+    public void NudgeNode(DesignerNodeViewModel node, double dx, double dy)
+    {
+        RecordPropertyEdit(node, "Nudge");
+        node.X = Math.Max(0, Snap(node.X + dx));
+        node.Y = Math.Max(0, Snap(node.Y + dy));
+        if (node.Kind == TopologyNodeKind.Device)
+            UpdateMembershipByPosition(node);
+        ClearDropTargets();
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
+    }
+
+    /// <summary>复制节点（Ctrl+D / 右键）：偏移 +20,+20；设备副本清空 SN（防重复占位校验错误），
+    /// 机柜复制为空机柜（不含子项）；Label 加"副本"后缀；一步可撤销。</summary>
+    public void DuplicateNode(DesignerNodeViewModel source)
+    {
+        PushUndo();
+        _captureSuppressed = true;
+        try
+        {
+            var node = new DesignerNodeViewModel(_channelCountBySn)
+            {
+                Id = NextNodeId(source.Kind),
+                Kind = source.Kind,
+                DeviceType = source.DeviceType,
+                DeviceSn = source.Kind == TopologyNodeKind.Device ? "" : source.DeviceSn,
+                Label = source.Label + " 副本",
+                X = Snap(source.X + 20),
+                Y = Snap(source.Y + 20),
+                PortCount = source.PortCount
+            };
+            node.PropertyChanged += OnNodePropertyChanged;
+            Nodes.Add(node);
+            UpdateSnCandidates(node);
+            SelectedNode = node;
+            SelectedLink = null;
+            RefreshRackCandidates();
+            RefreshValidation();
+            StatusText = source.Kind == TopologyNodeKind.Device ? "已复制（请分配新的 SN）" : "已复制";
+        }
+        finally { _captureSuppressed = false; }
+    }
+
     // ── 待摆放设备（采集域 − 已摆放 SN；拖出即摆）────────────────────
 
     private void RefreshUnplacedDevices()

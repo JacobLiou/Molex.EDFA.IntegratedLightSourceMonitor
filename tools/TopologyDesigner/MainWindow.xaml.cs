@@ -30,9 +30,38 @@ public partial class MainWindow : Window
             _viewModel.OpenFile(layoutPath);
     }
 
-    /// <summary>Delete 删除所选；ESC 取消连线；Ctrl+S 保存。</summary>
+    /// <summary>Delete 删除所选；ESC 取消；Ctrl+S 保存；Ctrl+Z/Y 撤销重做；Ctrl+D 复制；方向键微调。</summary>
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        // Ctrl+D 复制所选节点
+        if (e.Key == Key.D && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            if (_viewModel.SelectedNode is { } dupTarget)
+                _viewModel.DuplicateNode(dupTarget);
+            e.Handled = true;
+            return;
+        }
+
+        // 方向键微调（文本编辑态让位给输入框；Shift = 大步长 50px）
+        if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right)
+        {
+            if (Keyboard.FocusedElement is TextBoxBase)
+                return; // 编辑 Label/SN/机房名时，方向键归文本编辑器
+            if (_viewModel.SelectedNode is not { } nudgeTarget)
+                return;
+            var step = (Keyboard.Modifiers & ModifierKeys.Shift) != 0 ? 50.0 : 10.0;
+            var (dx, dy) = e.Key switch
+            {
+                Key.Up => (0.0, -step),
+                Key.Down => (0.0, step),
+                Key.Left => (-step, 0.0),
+                _ => (step, 0.0)
+            };
+            _viewModel.NudgeNode(nudgeTarget, dx, dy);
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Delete)
         {
             _viewModel.DeleteSelectionCommand.Execute(null);
@@ -111,6 +140,32 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Shapes.Line { DataContext: DesignerLinkViewModel link })
             _viewModel.SelectLinkCommand.Execute(link);
+    }
+
+    // ── 右键菜单（节点复制/删除、连线删除）─────────────────────────────
+
+    private void NodeContext_Duplicate(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: DesignerNodeViewModel node })
+            _viewModel.DuplicateNode(node);
+    }
+
+    private void NodeContext_Delete(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: DesignerNodeViewModel node })
+        {
+            _viewModel.SelectedNode = node;
+            _viewModel.DeleteSelectionCommand.Execute(null);
+        }
+    }
+
+    private void LinkContext_Delete(object sender, RoutedEventArgs e)
+    {
+        if (sender is MenuItem { DataContext: DesignerLinkViewModel link })
+        {
+            _viewModel.SelectLinkCommand.Execute(link);
+            _viewModel.DeleteSelectionCommand.Execute(null);
+        }
     }
 
     // ── 待摆放面板拖出摆放 ──────────────────────────────────────────
@@ -581,6 +636,47 @@ public partial class MainWindow : Window
         if (_viewModel.Nodes.Count != nodesBeforeDup)
             failures.Add("unplaced: duplicate SN placement was not rejected");
         App.Log("SELFTEST unplaced: empty-initial/delete-return/place-clear/dup-guard all verified");
+
+        // 14) 键盘/右键标配：方向键微调（合并事务）/ 成员调序 / Ctrl+D 复制
+        // 14a) 自由节点微调：X 按网格步长移动；同节点连续微调合并为一步撤销
+        var freeNode14 = _viewModel.Nodes.First(n => n.Id == "station-a13");
+        var depthBefore14 = _viewModel.UndoDepth;
+        var xBefore14 = freeNode14.X;
+        _viewModel.NudgeNode(freeNode14, 10, 0);
+        if (freeNode14.X != xBefore14 + 10)
+            failures.Add($"nudge: X={freeNode14.X}, expected {xBefore14 + 10}");
+        _viewModel.NudgeNode(freeNode14, 10, 0);
+        if (_viewModel.UndoDepth != depthBefore14 + 1)
+            failures.Add($"nudge: repeated nudges should coalesce into one undo step (depth {_viewModel.UndoDepth} != {depthBefore14 + 1})");
+
+        // 14b) 成员设备大步长调序：rack-r1 内 SIM-PD-001 下移越过 WBA-002 → 落座后顺序交换
+        var memberPd = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
+        var memberWba = _viewModel.Nodes.First(n => n.DeviceSn == "WBA-002");
+        _viewModel.NudgeNode(memberPd, 0, 100);
+        if (memberPd.Y <= memberWba.Y)
+            failures.Add($"nudge-member: device.Y={memberPd.Y} should be below other.Y={memberWba.Y} (slot reorder)");
+        if (Math.Abs(memberPd.X - memberWba.X) > 1)
+            failures.Add("nudge-member: members should stay left-aligned after settle");
+
+        // 14c) 复制工位：+1 节点、Label 带"副本"、X 偏移 +20、一步撤销删除副本
+        var countBeforeDup = _viewModel.Nodes.Count;
+        _viewModel.DuplicateNode(freeNode14);
+        var dup = _viewModel.Nodes.Last();
+        if (dup.Label != freeNode14.Label + " 副本")
+            failures.Add($"duplicate: Label='{dup.Label}' expected '{freeNode14.Label} 副本'");
+        if (dup.X != freeNode14.X + 20)
+            failures.Add($"duplicate: X={dup.X}, expected {freeNode14.X + 20}");
+        if (dup.Id == freeNode14.Id)
+            failures.Add("duplicate: new node reused source Id");
+        _viewModel.UndoCommand.Execute(null);
+        if (_viewModel.Nodes.Count != countBeforeDup)
+            failures.Add("duplicate: undo did not remove the copy");
+
+        // 14d) 复制设备：SN 清空（防重复占位校验错误）
+        _viewModel.DuplicateNode(memberPd);
+        if (_viewModel.Nodes.Last().DeviceSn != "")
+            failures.Add("duplicate: device copy should clear SN (prevent duplicate occupancy)");
+        App.Log("SELFTEST nudge+duplicate: coalesce/reorder/offset+undo/clear-sn all verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

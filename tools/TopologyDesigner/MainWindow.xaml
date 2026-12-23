@@ -201,6 +201,12 @@
                                     <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
                                            DragCompleted="EditNode_DragCompleted"
                                            Cursor="SizeAll">
+                                        <Thumb.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="复制  Ctrl+D" Click="NodeContext_Duplicate"/>
+                                                <MenuItem Header="删除  Delete" Click="NodeContext_Delete"/>
+                                            </ContextMenu>
+                                        </Thumb.ContextMenu>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Border Width="{Binding FrameW, Mode=OneWay}" Height="{Binding FrameH, Mode=OneWay}"
@@ -258,6 +264,11 @@
                                           X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
                                           Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
                                           MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
+                                        <Line.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="删除连线  Delete" Click="LinkContext_Delete"/>
+                                            </ContextMenu>
+                                        </Line.ContextMenu>
                                         <Line.ToolTip>
                                             <TextBlock Text="{Binding ToolTipText, Mode=OneWay}"/>
                                         </Line.ToolTip>
@@ -312,6 +323,12 @@
                                     <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
                                            DragCompleted="EditNode_DragCompleted"
                                            Cursor="SizeAll">
+                                        <Thumb.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="复制  Ctrl+D" Click="NodeContext_Duplicate"/>
+                                                <MenuItem Header="删除  Delete" Click="NodeContext_Delete"/>
+                                            </ContextMenu>
+                                        </Thumb.ContextMenu>
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Grid>
