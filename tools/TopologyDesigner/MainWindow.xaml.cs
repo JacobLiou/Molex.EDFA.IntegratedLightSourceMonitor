@@ -489,6 +489,25 @@ public partial class MainWindow : Window
             failures.Add("drop-target: highlight not cleared after EndDrag");
         App.Log("SELFTEST wire: non-device/device-channel/cancel/drop-target all verified");
 
+        // 12) 卡高统一（三类卡共用模板）+ 连线穿透 Z 序（机柜框 < 连线 < 设备卡）
+        foreach (var node in _viewModel.Nodes.Where(n => n.Kind != TopologyNodeKind.Rack))
+        {
+            if (Math.Abs(node.Height - 74) > 0.01)
+                failures.Add($"card-height: node '{node.Id}' ({node.Kind}) Height={node.Height}, expected 74 (shared template)");
+        }
+        // Z 序：连线 ItemsControl 必须位于机柜框层之后、设备层之前（穿透机柜框直达设备）
+        var canvasChildren = EditCanvas.Children.Cast<DependencyObject>().ToList();
+        var rackLayerIndex = canvasChildren.FindIndex(c => c is ItemsControl ic && ReferenceEquals(ic.ItemsSource, _viewModel.RackNodes));
+        var freeLayerIndex = canvasChildren.FindIndex(c => c is ItemsControl ic && ReferenceEquals(ic.ItemsSource, _viewModel.FreeNodes));
+        var linkLayers = canvasChildren.Select((c, i) => (c, i))
+            .Where(t => t.c is ItemsControl ic && ReferenceEquals(ic.ItemsSource, _viewModel.Links))
+            .Select(t => t.i).ToList();
+        if (rackLayerIndex < 0 || freeLayerIndex < 0 || linkLayers.Count != 2)
+            failures.Add($"z-order: layers not found (rack={rackLayerIndex} free={freeLayerIndex} links={linkLayers.Count})");
+        else if (linkLayers.Any(i => i < rackLayerIndex || i > freeLayerIndex))
+            failures.Add($"z-order: link layers must be between rack ({rackLayerIndex}) and free ({freeLayerIndex}), got [{string.Join(",", linkLayers)}]");
+        App.Log($"SELFTEST card-height+zorder: uniform 74, layers rack={rackLayerIndex} links=[{string.Join(",", linkLayers)}] free={freeLayerIndex}");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

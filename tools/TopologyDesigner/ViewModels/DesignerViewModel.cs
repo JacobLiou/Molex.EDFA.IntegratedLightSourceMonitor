@@ -14,12 +14,11 @@ namespace TopologyDesigner.ViewModels;
 public partial class DesignerNodeViewModel : ObservableObject
 {
     private const double DeviceWidth = 300;
-    /// <summary>设计器设备卡实际渲染高度（见 Height 注释）。</summary>
-    private const double DeviceCardHeight = 74;
+    /// <summary>设计器节点卡实际渲染高度：三类卡（Device/Splitter/Station）共用同一模板（徽章+SN+通道行+内边距），
+    /// 统一为实测值 74——锚点中点必须用它，否则线端点与圆点（模板居中）不重合。</summary>
+    private const double NodeCardHeight = 74;
     private const double SplitterWidth = 120;
-    private const double SplitterHeight = 64;
     private const double StationWidth = 150;
-    private const double StationHeight = 48;
     private const double RackWidth = 176;
     private const double RackHeight = 196;
 
@@ -89,11 +88,9 @@ public partial class DesignerNodeViewModel : ObservableObject
 
     public double Height => Kind switch
     {
-        // 设计器设备卡实际渲染高度（徽章/SN/通道行 + Border 内边距；模板不渲染通道 chips，
-        // 与运行态卡不同）——槽位布局必须用此值，否则卡片会重叠（实测 74，UIA 核验）
-        TopologyNodeKind.Device => DeviceCardHeight,
-        TopologyNodeKind.Splitter => SplitterHeight,
-        TopologyNodeKind.Station => StationHeight,
+        // 三类卡共用模板（不渲染通道 chips，与运行态卡不同）——统一实际渲染高度，
+        // 锚点中点与圆点（模板 VerticalAlignment.Center）才重合；槽位布局亦用此值防重叠
+        TopologyNodeKind.Device or TopologyNodeKind.Splitter or TopologyNodeKind.Station => NodeCardHeight,
         _ => RackHeight
     };
 

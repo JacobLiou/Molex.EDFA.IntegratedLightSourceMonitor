@@ -155,52 +155,6 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <Grid x:Name="EditCanvas" Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}"
                           MouseMove="EditCanvas_MouseMove" MouseLeftButtonUp="EditCanvas_MouseLeftButtonUp">
-                        <ItemsControl ItemsSource="{Binding Links}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
-                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                          Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
-                                          MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
-                                        <Line.ToolTip>
-                                            <TextBlock Text="{Binding ToolTipText, Mode=OneWay}"/>
-                                        </Line.ToolTip>
-                                    </Line>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                        <ItemsControl ItemsSource="{Binding Links}">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <Canvas/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
-                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
-                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
-                                          StrokeThickness="2" StrokeDashArray="4 2" IsHitTestVisible="False">
-                                        <Line.Style>
-                                            <Style TargetType="Line">
-                                                <Setter Property="Stroke" Value="#7C4DFF"/>
-                                                <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                                                        <Setter Property="Stroke" Value="#FFFFFF"/>
-                                                        <Setter Property="StrokeThickness" Value="3"/>
-                                                    </DataTrigger>
-                                                </Style.Triggers>
-                                            </Style>
-                                        </Line.Style>
-                                    </Line>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-
                         <!-- 机柜包围框层：父子从属可视化——框尺寸自适应子项，拖机柜 = 组移动 -->
                         <ItemsControl ItemsSource="{Binding RackNodes}">
                             <ItemsControl.ItemsPanel>
@@ -258,6 +212,54 @@
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- 连线层（命中 + 可见）：位于机柜框层之上、设备卡之下——
+                             连线穿透机柜框直达设备卡（机柜框背景不再遮断框内线段） -->
+                        <ItemsControl ItemsSource="{Binding Links}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
+                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
+                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
+                                          Stroke="Transparent" StrokeThickness="14" Cursor="Hand"
+                                          MouseLeftButtonDown="EditLink_MouseLeftButtonDown">
+                                        <Line.ToolTip>
+                                            <TextBlock Text="{Binding ToolTipText, Mode=OneWay}"/>
+                                        </Line.ToolTip>
+                                    </Line>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <ItemsControl ItemsSource="{Binding Links}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:DesignerLinkViewModel}">
+                                    <Line X1="{Binding X1, Mode=OneWay}" Y1="{Binding Y1, Mode=OneWay}"
+                                          X2="{Binding X2, Mode=OneWay}" Y2="{Binding Y2, Mode=OneWay}"
+                                          StrokeThickness="2" StrokeDashArray="4 2" IsHitTestVisible="False">
+                                        <Line.Style>
+                                            <Style TargetType="Line">
+                                                <Setter Property="Stroke" Value="#7C4DFF"/>
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                                                        <Setter Property="Stroke" Value="#FFFFFF"/>
+                                                        <Setter Property="StrokeThickness" Value="3"/>
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Line.Style>
+                                    </Line>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
