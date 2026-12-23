@@ -1,5 +1,5 @@
 {
-  "siteName": "光源机房 A",
+  "siteName": "光源机房 A-自动重载验证",
   "nodes": [
     { "id": "rack-r1", "kind": "Rack", "x": 20, "y": 20, "label": "机柜 A1" },
     { "id": "dev-sim-pd-001", "kind": "Device", "x": 36, "y": 56, "deviceSn": "SIM-PD-001", "containerId": "rack-r1", "label": "PD 阵列" },

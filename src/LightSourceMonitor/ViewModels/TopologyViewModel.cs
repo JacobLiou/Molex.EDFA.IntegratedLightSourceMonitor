@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.IO;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -235,6 +236,41 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
         UpdateHeaderStatus(_alarmService.CurrentStatus);
         RefreshZones();
+        SetupAutoReload();
+    }
+
+    // ── 布局自动重载（编译期 → 运行期：设计器落盘即自动应用，无需手动按钮）──
+    private FileSystemWatcher? _layoutWatcher;
+    private DispatcherTimer? _layoutDebounce;
+
+    private void SetupAutoReload()
+    {
+        var dir = Path.Combine(AppContext.BaseDirectory, "config");
+        if (!Directory.Exists(dir))
+            return;
+
+        _layoutWatcher = new FileSystemWatcher(dir, "TopologyConfig.json")
+        {
+            NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            EnableRaisingEvents = true
+        };
+        _layoutWatcher.Changed += (_, _) => ScheduleAutoReload();
+        _layoutWatcher.Created += (_, _) => ScheduleAutoReload();
+        _layoutWatcher.Renamed += (_, _) => ScheduleAutoReload();
+
+        _layoutDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        _layoutDebounce.Tick += async (_, _) =>
+        {
+            _layoutDebounce.Stop();
+            await ReloadLayoutAsync();
+        };
+    }
+
+    /// <summary>去抖 500ms：文件系统事件密集时只在写盘稳定后重载一次（避免读到写途中的配置）。</summary>
+    private void ScheduleAutoReload()
+    {
+        _layoutDebounce?.Stop();
+        _layoutDebounce?.Start();
     }
 
     /// <summary>（重入）从配置重建运行视图（编辑器保存后的热重建路径）。</summary>
@@ -765,12 +801,20 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         try
         {
             var settings = await _configService.LoadTopologyAsync();
+
+            // 防御：空节点配置（可能写盘途中读到）不重建，保留上一份好布局——绝不拿半途数据打乱当前视图
+            if (settings.Nodes.Count == 0 && GraphNodes.Count > 0)
+            {
+                Log.Warning("ReloadLayout skipped: config has no nodes (possible mid-write), keeping last good layout");
+                return;
+            }
+
             Rebuild(settings);
             RefreshZones();
         }
         catch (Exception ex)
         {
-            Log.Error(ex, "Failed to reload topology layout");
+            Log.Error(ex, "Failed to reload topology layout (kept last good layout)");
         }
     }
 
@@ -780,6 +824,8 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
             return;
         _disposed = true;
 
+        _layoutWatcher?.Dispose();
+        _layoutDebounce?.Stop();
         _acquisitionService.DataAcquired -= OnDataAcquired;
         _acquisitionService.WbaTelemetryAcquired -= OnWbaTelemetryAcquired;
         _acquisitionService.PdDeviceConnectionChanged -= OnPdDeviceConnectionChanged;

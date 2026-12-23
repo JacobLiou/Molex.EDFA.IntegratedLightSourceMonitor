@@ -310,9 +310,7 @@
                                     Content="{DynamicResource Topology.ViewOptical}" Style="{StaticResource {x:Type RadioButton}}"/>
                     </StackPanel>
                 </Border>
-                <Button Command="{Binding ReloadLayoutCommand}" Content="{DynamicResource Topology.ReloadLayout}"
-                        ToolTip="{DynamicResource Topology.ReloadLayoutHint}"
-                        Margin="0,0,16,0" Padding="10,2" Cursor="Hand"/>
+                <!-- 布局由独立设计器编辑落盘后自动重载（FileSystemWatcher + 去抖），无需手动按钮 -->
                 <!-- 图例：每项独立原子单元，保证点+字横排居中、不受外部挤压散架 -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
                     <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
