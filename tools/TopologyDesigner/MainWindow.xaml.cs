@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -44,6 +45,16 @@ public partial class MainWindow : Window
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
         {
             _viewModel.SaveCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Z && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            _viewModel.UndoCommand.Execute(null);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Y && Keyboard.Modifiers == ModifierKeys.Control)
+        {
+            _viewModel.RedoCommand.Execute(null);
             e.Handled = true;
         }
     }
@@ -296,6 +307,58 @@ public partial class MainWindow : Window
                 failures.Add($"anchors: {group.Count()} parallel links share endpoints (expected distinct anchor pairs)");
         }
         App.Log($"SELFTEST anchors: {_viewModel.Links.Count} links all on edge midpoints, parallel groups={parallelGroups.Count()}");
+
+        // 9) Undo/Redo（Memento 快照）：空拖不入栈 / 添加撤销重做 / 多级撤销 / 拖拽撤销
+        string Snap() => JsonSerializer.Serialize(_viewModel.ExportSettings(), TopologyJson.Options);
+
+        // 9a) 空拖（无位移）不产生撤销步
+        var depth0 = _viewModel.UndoDepth;
+        _viewModel.BeginDrag(device);
+        _viewModel.EndDrag();
+        if (_viewModel.UndoDepth != depth0)
+            failures.Add($"undo: no-move drag pushed entry (depth {_viewModel.UndoDepth} != {depth0})");
+
+        // 9b) 添加工位 → 撤销回到添加前（JSON 全等）→ 重做恢复
+        var beforeAdd = Snap();
+        _viewModel.AddNodeCommand.Execute("Station");
+        var afterAdd = Snap();
+        if (beforeAdd == afterAdd)
+            failures.Add("undo-prep: add station did not change state");
+        if (_viewModel.UndoDepth != depth0 + 1)
+            failures.Add($"undo: depth after add = {_viewModel.UndoDepth}, expected {depth0 + 1}");
+        _viewModel.UndoCommand.Execute(null);
+        var afterUndo = Snap();
+        if (afterUndo != beforeAdd)
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "debug-beforeAdd.json"), beforeAdd);
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "debug-afterUndo.json"), afterUndo);
+            failures.Add("undo: state != pre-add snapshot");
+        }
+        _viewModel.RedoCommand.Execute(null);
+        var afterRedo = Snap();
+        if (afterRedo != afterAdd)
+        {
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "debug-afterAdd.json"), afterAdd);
+            File.WriteAllText(Path.Combine(AppContext.BaseDirectory, "debug-afterRedo.json"), afterRedo);
+            failures.Add("redo: state != post-add snapshot");
+        }
+
+        // 9c) 多级撤销：连退两步 → 撤销工位添加 + Otdr 设备添加
+        _viewModel.UndoCommand.Execute(null); // 回到 beforeAdd
+        _viewModel.UndoCommand.Execute(null); // 回到 Otdr 添加前
+        if (_viewModel.Nodes.Any(n => n.DeviceType == "Otdr"))
+            failures.Add("undo multi-level: Otdr still present after two undos");
+
+        // 9d) 拖拽撤销（BeginDrag 延迟快照路径；VM API 直接调用，不依赖视觉树重建）
+        var currentDevice = _viewModel.Nodes.First(n => n.Kind == TopologyNodeKind.Device && n.DeviceSn == device.DeviceSn);
+        var beforeDrag = Snap();
+        _viewModel.BeginDrag(currentDevice);
+        _viewModel.Drag(currentDevice, 40, 40);
+        _viewModel.EndDrag();
+        _viewModel.UndoCommand.Execute(null);
+        if (Snap() != beforeDrag)
+            failures.Add("undo drag: state != pre-drag snapshot");
+        App.Log("SELFTEST undo-redo: no-move/add/multi-level/drag all verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

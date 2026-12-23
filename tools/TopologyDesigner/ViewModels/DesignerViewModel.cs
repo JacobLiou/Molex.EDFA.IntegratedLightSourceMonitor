@@ -195,6 +195,24 @@ public partial class DesignerViewModel : ObservableObject
     private int _nodeSeq;
     private bool _suppressDirty;
 
+    // ── 撤销/重做（Memento：ExportSettings 即完整深拷贝快照）──
+    // 捕获纪律：离散操作（增删/连线）操作前入栈前态；拖拽 BeginDrag 拍快照、EndDrag 仅在
+    // 真的位移过才入栈（点击不产生空撤销步）；属性编辑按（节点,属性）事务合并连续击键。
+    // _captureSuppressed：离散操作内部吞掉附随属性事件（一次操作 = 一步撤销）。
+    private readonly Stack<TopologySettings> _undoStack = new();
+    private readonly Stack<TopologySettings> _redoStack = new();
+    private TopologySettings? _dragStartSnapshot;
+    private bool _dragMoved;
+    private bool _captureSuppressed;
+    private DesignerNodeViewModel? _txnNode;
+    private string? _txnProperty;
+
+    [ObservableProperty] private bool _canUndo;
+    [ObservableProperty] private bool _canRedo;
+
+    /// <summary>自测断言用。</summary>
+    internal int UndoDepth => _undoStack.Count;
+
     public ObservableCollection<DesignerNodeViewModel> Nodes { get; } = new();
     public ObservableCollection<DesignerLinkViewModel> Links { get; } = new();
 
@@ -251,6 +269,9 @@ public partial class DesignerViewModel : ObservableObject
 
     // ── 节点分层（机柜包围框在底层，设备/分光器/工位在上层）──
 
+    /// <summary>加载（ApplySettings）期间挂起布局：逐个 Add 触发的中途落座会破坏文件里的原始 Y 序。</summary>
+    private bool _suspendLayout;
+
     private void SyncNodeLayers()
     {
         RackNodes.Clear();
@@ -259,7 +280,8 @@ public partial class DesignerViewModel : ObservableObject
         FreeNodes.Clear();
         foreach (var node in Nodes.Where(n => n.Kind != TopologyNodeKind.Rack))
             FreeNodes.Add(node);
-        LayoutAllRacks();
+        if (!_suspendLayout)
+            LayoutAllRacks();
     }
 
     // ── 机柜 = 父容器（槽位布局模型）─────────────────────────
@@ -374,6 +396,7 @@ public partial class DesignerViewModel : ObservableObject
         RefreshRackCandidates();
         RecomputeCanvasExtent();
         RefreshValidation();
+        ClearUndoHistory(); // 新文档 = 新历史
         StatusText = "新文档";
     }
 
@@ -408,6 +431,7 @@ public partial class DesignerViewModel : ObservableObject
 
             var directory = TopologyDeviceDirectory.Discover(path);
             ApplySettings(settings, directory, path);
+            ClearUndoHistory(); // 打开文档 = 新历史
             StatusText = versionWarning != "" ? versionWarning : $"已打开 {Path.GetFileName(path)}";
         }
         catch (Exception ex)
@@ -429,36 +453,47 @@ public partial class DesignerViewModel : ObservableObject
         SiteName = settings.SiteName;
         TopologyFilePath = path;
 
-        foreach (var node in settings.Nodes)
+        // 挂起中途布局：逐个 Add 触发的落座会把先加载的成员挪到槽 0，
+        // 破坏文件里的原始 Y 序（成员顺序 = 撤销重放/打开保真的关键）
+        _suspendLayout = true;
+        try
         {
-            var vm = new DesignerNodeViewModel(_channelCountBySn)
+            foreach (var node in settings.Nodes)
             {
-                Id = string.IsNullOrWhiteSpace(node.Id) ? NextNodeId(node.Kind) : node.Id,
-                Kind = node.Kind,
-                X = node.X,
-                Y = node.Y,
-                Label = node.Label,
-                DeviceSn = node.DeviceSn ?? "",
-                DeviceType = node.DeviceType ?? "",
-                ContainerId = node.ContainerId,
-                PortCount = node.PortCount,
-                ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn ?? "", out var count) ? count : 0
-            };
+                var vm = new DesignerNodeViewModel(_channelCountBySn)
+                {
+                    Id = string.IsNullOrWhiteSpace(node.Id) ? NextNodeId(node.Kind) : node.Id,
+                    Kind = node.Kind,
+                    X = node.X,
+                    Y = node.Y,
+                    Label = node.Label,
+                    DeviceSn = node.DeviceSn ?? "",
+                    DeviceType = node.DeviceType ?? "",
+                    ContainerId = node.ContainerId,
+                    PortCount = node.PortCount,
+                    ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn ?? "", out var count) ? count : 0
+                };
 
-            // 旧文件无 deviceType：从设备清单推导（Pd/Wba），与主程序运行态判定同源
-            if (vm.Kind == TopologyNodeKind.Device && string.IsNullOrWhiteSpace(vm.DeviceType))
-            {
-                var sn = (node.DeviceSn ?? "").Trim();
-                if (CurrentDirectory.PdSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
-                    vm.DeviceType = "Pd";
-                else if (CurrentDirectory.WbaSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
-                    vm.DeviceType = "Wba";
+                // 旧文件无 deviceType：从设备清单推导（Pd/Wba），与主程序运行态判定同源
+                if (vm.Kind == TopologyNodeKind.Device && string.IsNullOrWhiteSpace(vm.DeviceType))
+                {
+                    var sn = (node.DeviceSn ?? "").Trim();
+                    if (CurrentDirectory.PdSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
+                        vm.DeviceType = "Pd";
+                    else if (CurrentDirectory.WbaSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
+                        vm.DeviceType = "Wba";
+                }
+
+                UpdateSnCandidates(vm);
+                vm.PropertyChanged += OnNodePropertyChanged;
+                Nodes.Add(vm);
             }
-
-            UpdateSnCandidates(vm);
-            vm.PropertyChanged += OnNodePropertyChanged;
-            Nodes.Add(vm);
         }
+        finally
+        {
+            _suspendLayout = false;
+        }
+        LayoutAllRacks(); // 全部节点就位后单次落座（Y 序 = 文件原序）
 
         var nodeById = Nodes.ToDictionary(n => n.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var link in settings.Links)
@@ -636,6 +671,93 @@ public partial class DesignerViewModel : ObservableObject
         return result == System.Windows.MessageBoxResult.Yes;
     }
 
+    // ── 撤销 / 重做 ────────────────────────────────────────────
+
+    private void CloseEditTransaction()
+    {
+        _txnNode = null;
+        _txnProperty = null;
+    }
+
+    /// <summary>离散操作前调用：前态入栈 + 清重做栈（同时结束当前属性编辑事务）。</summary>
+    private void PushUndo()
+    {
+        if (_suppressDirty || _captureSuppressed)
+            return;
+        CloseEditTransaction();
+        _undoStack.Push(ExportSettings());
+        _redoStack.Clear();
+        CapUndoStack();
+        CanUndo = true;
+        CanRedo = false;
+    }
+
+    /// <summary>属性编辑捕获：同一（节点,属性）的连续击键合并为一步；换属性/换节点开新事务。</summary>
+    private void RecordPropertyEdit(DesignerNodeViewModel? node, string property)
+    {
+        if (_suppressDirty || _captureSuppressed)
+            return;
+        if (_txnNode == node && _txnProperty == property)
+            return;
+        PushUndo(); // 新事务：前态（含此前编辑的已生效状态）入栈
+        _txnNode = node;
+        _txnProperty = property;
+    }
+
+    private void CapUndoStack()
+    {
+        const int cap = 200;
+        if (_undoStack.Count <= cap)
+            return;
+        var items = _undoStack.ToArray(); // top = 最新
+        _undoStack.Clear();
+        for (var i = cap - 1; i >= 0; i--)
+            _undoStack.Push(items[i]);
+    }
+
+    [RelayCommand]
+    private void Undo()
+    {
+        if (_undoStack.Count == 0)
+            return;
+        CloseEditTransaction();
+        _redoStack.Push(ExportSettings());
+        Restore(_undoStack.Pop());
+        CanUndo = _undoStack.Count > 0;
+        CanRedo = true;
+        StatusText = "已撤销";
+    }
+
+    [RelayCommand]
+    private void Redo()
+    {
+        if (_redoStack.Count == 0)
+            return;
+        CloseEditTransaction();
+        _undoStack.Push(ExportSettings());
+        Restore(_redoStack.Pop());
+        CanUndo = true;
+        CanRedo = _redoStack.Count > 0;
+        StatusText = "已重做";
+    }
+
+    private void Restore(TopologySettings snapshot)
+    {
+        // ApplySettings 全程 _suppressDirty：不会误捕获；文件路径保持，工作副本标记为脏
+        ApplySettings(snapshot, CurrentDirectory, TopologyFilePath);
+        IsDirty = true;
+    }
+
+    private void ClearUndoHistory()
+    {
+        _undoStack.Clear();
+        _redoStack.Clear();
+        _dragStartSnapshot = null;
+        CanUndo = false;
+        CanRedo = false;
+        CloseEditTransaction();
+    }
+
     // ── 画布 / 校验 / 脏标记 ──────────────────────────────────
 
     private void MarkDirty()
@@ -644,7 +766,11 @@ public partial class DesignerViewModel : ObservableObject
             IsDirty = true;
     }
 
-    partial void OnSiteNameChanged(string value) => MarkDirty();
+    partial void OnSiteNameChanged(string value)
+    {
+        RecordPropertyEdit(null, nameof(SiteName));
+        MarkDirty();
+    }
 
     /// <summary>同节点对的平行连线按集合顺序分配 0..n 序号（连线端点取第 n 优锚点对，避免重合）。</summary>
     private void RefreshLinkPairOrdinals()
@@ -690,23 +816,39 @@ public partial class DesignerViewModel : ObservableObject
 
     // ── 元件添加 / 删除 ────────────────────────────────────────
 
-    private string NextNodeId(TopologyNodeKind kind) => $"{kind.ToString().ToLowerInvariant()}-{_nodeSeq++}";
+    private string NextNodeId(TopologyNodeKind kind)
+    {
+        // 重开文件/撤销重放后 _nodeSeq 复位，必须跳过已存在的 Id（否则新加节点撞 ID 校验错误）
+        string id;
+        do { id = $"{kind.ToString().ToLowerInvariant()}-{_nodeSeq++}"; }
+        while (Nodes.Any(n => string.Equals(n.Id, id, StringComparison.OrdinalIgnoreCase)));
+        return id;
+    }
 
     [RelayCommand]
     private void AddNode(string kindName)
     {
         var kind = Enum.TryParse<TopologyNodeKind>(kindName, true, out var parsed) ? parsed : TopologyNodeKind.Station;
-        AddNodeCore(kind);
+        PushUndo();
+        _captureSuppressed = true;
+        try { AddNodeCore(kind); }
+        finally { _captureSuppressed = false; }
     }
 
     /// <summary>按设备类型添加（元件面板类型按钮）：预填该类型首个未占用的 SN。</summary>
     [RelayCommand]
     private void AddDevice(string typeKey)
     {
-        var node = AddNodeCore(TopologyNodeKind.Device);
-        node.DeviceType = (typeKey ?? "").Trim();
-        node.DeviceSn = DefaultSnForType(node.DeviceType);
-        UpdateSnCandidates(node);
+        PushUndo();
+        _captureSuppressed = true;
+        try
+        {
+            var node = AddNodeCore(TopologyNodeKind.Device);
+            node.DeviceType = (typeKey ?? "").Trim();
+            node.DeviceSn = DefaultSnForType(node.DeviceType);
+            UpdateSnCandidates(node);
+        }
+        finally { _captureSuppressed = false; }
     }
 
     /// <summary>自定义设备类型：输入 Key → 添加该类型设备（Key 持久化于节点 deviceType 字段）。</summary>
@@ -839,19 +981,28 @@ public partial class DesignerViewModel : ObservableObject
     [RelayCommand]
     private void DeleteSelection()
     {
-        if (SelectedLink is { } link)
+        if (SelectedNode is null && SelectedLink is null)
+            return;
+
+        PushUndo();
+        _captureSuppressed = true;
+        try
         {
-            Links.Remove(link);
-            SelectedLink = null;
+            if (SelectedLink is { } link)
+            {
+                Links.Remove(link);
+                SelectedLink = null;
+            }
+            else if (SelectedNode is { } node)
+            {
+                // 删除节点同时删除端点引用它的所有连线
+                foreach (var attached in Links.Where(l => l.FromNode == node || l.ToNode == node).ToList())
+                    Links.Remove(attached);
+                Nodes.Remove(node);
+                SelectedNode = null;
+            }
         }
-        else if (SelectedNode is { } node)
-        {
-            // 删除节点同时删除端点引用它的所有连线
-            foreach (var attached in Links.Where(l => l.FromNode == node || l.ToNode == node).ToList())
-                Links.Remove(attached);
-            Nodes.Remove(node);
-            SelectedNode = null;
-        }
+        finally { _captureSuppressed = false; }
 
         RefreshRackCandidates();
         RefreshValidation();
@@ -863,23 +1014,45 @@ public partial class DesignerViewModel : ObservableObject
     {
         SelectedNode = node;
         SelectedLink = null;
+        CloseEditTransaction();
+        _dragStartSnapshot = ExportSettings(); // 延迟快照：仅在真的位移过才入栈（点击不产生空撤销步）
+        _dragMoved = false;
+        _captureSuppressed = true;
         _draggedNode = node; // 拖拽期间机柜框排除它（见 LayoutAllRacks 注释）
     }
 
-    /// <summary>拖拽结束：清排除标记 + 全量重算框（把设备包进最终归属的机柜）。</summary>
+    /// <summary>拖拽结束：清排除标记 + 全量重算框（把设备包进最终归属的机柜）；位移过才把前态入撤销栈。</summary>
     public void EndDrag()
     {
+        _captureSuppressed = false;
         if (_draggedNode is null)
+        {
+            _dragStartSnapshot = null;
             return;
+        }
         _draggedNode = null;
         LayoutAllRacks();
         RecomputeCanvasExtent();
+
+        if (_dragMoved && _dragStartSnapshot is not null)
+        {
+            _undoStack.Push(_dragStartSnapshot);
+            _redoStack.Clear();
+            CapUndoStack();
+            CanUndo = true;
+            CanRedo = false;
+        }
+        _dragStartSnapshot = null;
     }
 
     public void Drag(DesignerNodeViewModel node, double deltaX, double deltaY)
     {
-        node.X = Math.Max(0, Snap(node.X + deltaX));
-        node.Y = Math.Max(0, Snap(node.Y + deltaY));
+        var newX = Math.Max(0, Snap(node.X + deltaX));
+        var newY = Math.Max(0, Snap(node.Y + deltaY));
+        if (newX != node.X || newY != node.Y)
+            _dragMoved = true;
+        node.X = newX;
+        node.Y = newY;
         if (node.Kind == TopologyNodeKind.Device)
             UpdateMembershipByPosition(node);
         else
@@ -890,8 +1063,12 @@ public partial class DesignerViewModel : ObservableObject
     /// <summary>拖动机柜 = 组移动：父容器模型下移动坐标源 rack.X/Y，子项槽位由落座自动跟随。</summary>
     public void DragRack(DesignerNodeViewModel rack, double deltaX, double deltaY)
     {
-        rack.X = Math.Max(0, Snap(rack.X + deltaX));
-        rack.Y = Math.Max(0, Snap(rack.Y + deltaY));
+        var newX = Math.Max(0, Snap(rack.X + deltaX));
+        var newY = Math.Max(0, Snap(rack.Y + deltaY));
+        if (newX != rack.X || newY != rack.Y)
+            _dragMoved = true;
+        rack.X = newX;
+        rack.Y = newY;
         LayoutAllRacks();
         RecomputeCanvasExtent();
     }
@@ -984,6 +1161,7 @@ public partial class DesignerViewModel : ObservableObject
             && l.FromChannelIndex == _linkSourceChannelIndex);
         if (!exists)
         {
+            PushUndo();
             var link = new DesignerLinkViewModel
             {
                 FromNode = source,
@@ -1044,6 +1222,7 @@ public partial class DesignerViewModel : ObservableObject
             or nameof(DesignerNodeViewModel.PortCount) or nameof(DesignerNodeViewModel.ContainerId)
             or nameof(DesignerNodeViewModel.DeviceType))
         {
+            RecordPropertyEdit(sender as DesignerNodeViewModel, e.PropertyName);
             MarkDirty();
             LayoutAllRacks();
             RefreshValidation();

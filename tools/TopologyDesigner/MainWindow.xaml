@@ -79,7 +79,11 @@
                 <ToggleButton IsChecked="{Binding IsLinkMode, Mode=TwoWay}" Content="连线模式"
                               Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
                 <Button Command="{Binding DeleteSelectionCommand}" Content="删除所选"
-                        Padding="10,3" Margin="0,0,12,0" Cursor="Hand"/>
+                        Padding="10,3" Margin="0,0,8,0" Cursor="Hand"/>
+                <Button Command="{Binding UndoCommand}" Content="撤销" ToolTip="撤销 Ctrl+Z"
+                        IsEnabled="{Binding CanUndo}" Padding="10,3" Margin="0,0,6,0" Cursor="Hand"/>
+                <Button Command="{Binding RedoCommand}" Content="重做" ToolTip="重做 Ctrl+Y"
+                        IsEnabled="{Binding CanRedo}" Padding="10,3" Margin="0,0,12,0" Cursor="Hand"/>
                 <TextBlock VerticalAlignment="Center" Foreground="#9898B0" FontSize="11" Margin="0,0,6,0" Text="机房名:"/>
                 <TextBox Text="{Binding SiteName, UpdateSourceTrigger=PropertyChanged}" Width="140" Padding="4,2"/>
                 <TextBlock VerticalAlignment="Center" FontSize="11" Margin="10,0,0,0">
