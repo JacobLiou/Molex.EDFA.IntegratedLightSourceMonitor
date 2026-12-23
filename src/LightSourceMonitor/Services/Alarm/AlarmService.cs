@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LightSourceMonitor.Data;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
@@ -5,23 +6,22 @@ using LightSourceMonitor.Services.Email;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using System.Collections.Concurrent;
 
 namespace LightSourceMonitor.Services.Alarm;
 
 public class AlarmService : IAlarmService
 {
-    private const double UnifiedAlarmThreshold = 0.15;
     private readonly IServiceProvider _services;
     private readonly ILogger<AlarmService> _logger;
     private readonly IEmailService _emailService;
     private readonly AlarmEmailOptions _emailOptions;
-    private readonly ConcurrentDictionary<string, DateTime> _lastEmailSentUtc = new(StringComparer.OrdinalIgnoreCase);
+    private readonly AlarmIncidentLifecycle _lifecycle;
     private readonly SemaphoreSlim _emailSendGate = new(1, 1);
+    private readonly object _digestLock = new();
+    private readonly Dictionary<string, PendingDigest> _pendingDigests = new(StringComparer.OrdinalIgnoreCase);
+    private Task? _digestFlushTask;
+    private long _digestSequence;
 
-    // ── 全局塔灯状态（活跃区间追踪）──────────────────────────────
-    // 告警事件是"越限瞬间"的一次性记录；塔灯需要的是"当前还在不在限外"的持续状态。
-    // 每次评估（每周期每通道）实时刷新区带（正常/接近/超限），停止评估的通道按陈旧忽略。
     private enum LiveZone
     {
         Normal,
@@ -31,9 +31,19 @@ public class AlarmService : IAlarmService
 
     private sealed record ChannelLiveState(LiveZone Zone, AlarmLevel Level, DateTime UpdatedAt);
 
-    /// <summary>超此时长未再评估的通道状态视为陈旧（设备/服务静默），不计入塔灯。</summary>
-    private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(15);
+    private sealed class PendingDigest
+    {
+        public required string DeviceSn { get; init; }
+        public required AlarmType AlarmType { get; init; }
+        public required AlarmNotificationPhase Phase { get; init; }
+        public AlarmLevel Level { get; set; }
+        public DateTime OccurredAt { get; set; }
+        public DateTime DueAtUtc { get; init; }
+        public long Sequence { get; init; }
+        public Dictionary<int, AlarmDigestChannel> Items { get; } = new();
+    }
 
+    private static readonly TimeSpan StaleAfter = TimeSpan.FromMinutes(15);
     private readonly ConcurrentDictionary<int, ChannelLiveState> _pdLiveStates = new();
     private readonly ConcurrentDictionary<int, ChannelLiveState> _wmLiveStates = new();
     private readonly object _statusLock = new();
@@ -72,42 +82,7 @@ public class AlarmService : IAlarmService
         _logger = logger;
         _emailService = emailService;
         _emailOptions = emailOptions.Value;
-    }
-
-    /// <summary>
-    /// 同通道活跃告警注册表：越限状态持续期间抑制重复告警事件（规模适配，TASK-005 后续项）。
-    /// 键 = ChannelId（PD 为 catalog Id，WM 为 WmAlarmChannelIds 编码值）。
-    /// 恢复（回到 Spec 内）→ 写 ResolvedAt 并移除；再次越限 → 新事件。
-    /// 收益：480 通道持续越限从 34.5 万行/小时 → 每通道 1 行（状态驱动，非周期驱动）。
-    /// </summary>
-    private readonly ConcurrentDictionary<int, AlarmEvent> _activeAlarmEvents = new();
-
-    /// <summary>通道恢复时解决活跃告警：写 ResolvedAt 到 DB（fire-and-forget，不阻塞评估循环）。</summary>
-    private void ResolveIfActive(int channelId, DateTime recoveredAt)
-    {
-        if (!_activeAlarmEvents.TryRemove(channelId, out var alarm))
-            return;
-
-        alarm.ResolvedAt = recoveredAt;
-        _ = TryResolveAlarmAsync(alarm);
-    }
-
-    private async Task TryResolveAlarmAsync(AlarmEvent alarm)
-    {
-        try
-        {
-            using var scope = _services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
-            db.AlarmEvents.Update(alarm);
-            await db.SaveChangesAsync();
-            _logger.LogInformation(
-                "Alarm resolved: channelId={ChannelId}, type={Type}, occurredAt={OccurredAt:O}, resolvedAt={ResolvedAt:O}",
-                alarm.ChannelId, alarm.AlarmType, alarm.OccurredAt, alarm.ResolvedAt);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save alarm resolution for channelId={ChannelId}", alarm.ChannelId);
-        }
+        _lifecycle = new AlarmIncidentLifecycle(_emailOptions.ActivationSamples, _emailOptions.RecoverySamples);
     }
 
     public async Task EvaluateAsync(MeasurementRecord record, LaserChannel channel)
@@ -119,17 +94,21 @@ public class AlarmService : IAlarmService
 
         UpdatePdLiveState(channel.Id, powerDelta, channel.AlarmDelta, wlDelta);
 
-        AlarmEvent? alarm = null;
-
+        var assessment = new AlarmAssessment
+        {
+            ChannelId = channel.Id,
+            OccurredAt = record.Timestamp,
+            DeviceSn = channel.DeviceSN,
+            ChannelName = channel.ChannelName,
+            SpecMin = channel.SpecPowerMin,
+            SpecMax = channel.SpecPowerMax
+        };
         if (powerDelta > channel.AlarmDelta && channel.AlarmDelta > 0)
         {
-            var level = powerDelta > channel.AlarmDelta * 1.5 ? AlarmLevel.Critical : AlarmLevel.Warning;
-            alarm = new AlarmEvent
+            assessment = assessment with
             {
-                ChannelId = channel.Id,
-                OccurredAt = record.Timestamp,
-                AlarmType = AlarmType.PowerDrift,
-                Level = level,
+                ViolationType = AlarmType.PowerDrift,
+                Level = powerDelta > channel.AlarmDelta * 1.5 ? AlarmLevel.Critical : AlarmLevel.Warning,
                 MeasuredValue = record.Power,
                 SpecValue = (channel.SpecPowerMin + channel.SpecPowerMax) / 2.0,
                 Delta = powerDelta
@@ -137,54 +116,17 @@ public class AlarmService : IAlarmService
         }
         else if (wlDelta > 0.05 && channel.SpecWavelength > 0)
         {
-            var level = wlDelta > 0.1 ? AlarmLevel.Critical : AlarmLevel.Warning;
-            alarm = new AlarmEvent
+            assessment = assessment with
             {
-                ChannelId = channel.Id,
-                OccurredAt = record.Timestamp,
-                AlarmType = AlarmType.WavelengthDrift,
-                Level = level,
+                ViolationType = AlarmType.WavelengthDrift,
+                Level = wlDelta > 0.1 ? AlarmLevel.Critical : AlarmLevel.Warning,
                 MeasuredValue = record.Wavelength,
                 SpecValue = channel.SpecWavelength,
                 Delta = wlDelta
             };
         }
 
-        if (alarm == null)
-        {
-            // 恢复：清除活跃告警（写 ResolvedAt），不产生新事件
-            ResolveIfActive(channel.Id, record.Timestamp);
-            return;
-        }
-
-        // ── 同通道重复抑制 ──
-        // 同类型告警持续越限期间：不重复落库 / 不重复触发事件 / 不重复发邮件
-        if (_activeAlarmEvents.TryGetValue(channel.Id, out var active) && active.AlarmType == alarm.AlarmType)
-            return;
-
-        // 类型切换（功率恢复→波长漂移等）：解决旧告警，落新事件
-        if (_activeAlarmEvents.ContainsKey(channel.Id))
-            ResolveIfActive(channel.Id, record.Timestamp);
-
-        try
-        {
-            using var scope = _services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
-            db.AlarmEvents.Add(alarm);
-            await db.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to save alarm event");
-        }
-
-        _activeAlarmEvents[channel.Id] = alarm;
-
-        AlarmRaised.SafeInvoke(alarm, nameof(AlarmRaised));
-        _logger.LogWarning("Alarm: {Type} on {Channel} — measured={Value:F3}, spec={Spec:F3}, delta={Delta:F3}",
-            alarm.AlarmType, channel.ChannelName, alarm.MeasuredValue, alarm.SpecValue, alarm.Delta);
-
-        _ = TrySendEmailAsync(alarm, channel.DeviceSN, channel.ChannelName, channel.SpecPowerMin, channel.SpecPowerMax);
+        await ProcessAssessmentAsync(assessment);
     }
 
     public async Task EvaluateWavelengthServiceChannelAsync(
@@ -205,59 +147,225 @@ public class AlarmService : IAlarmService
         var wlDelta = Math.Abs(measuredWavelengthNm - spec.SpecWavelengthNm);
         UpdateWmLiveState(wmChannelIndex, wlDelta, alarmDeltaNm);
 
-        var encodedChannelId = WmAlarmChannelIds.Encode(wmChannelIndex);
-
-        if (wlDelta <= alarmDeltaNm)
+        var channelLabel = string.IsNullOrWhiteSpace(spec.ChannelName)
+            ? Services.Localization.L10n.GetFormat("Common.ChannelIndex", wmChannelIndex)
+            : spec.ChannelName.Trim();
+        var assessment = new AlarmAssessment
         {
-            // 恢复：清除活跃告警（写 ResolvedAt），不产生新事件
-            ResolveIfActive(encodedChannelId, occurredAt);
-            return;
+            ChannelId = WmAlarmChannelIds.Encode(wmChannelIndex),
+            OccurredAt = occurredAt,
+            DeviceSn = string.IsNullOrWhiteSpace(queryDeviceId) ? "WM" : queryDeviceId.Trim(),
+            ChannelName = channelLabel,
+            SpecValue = spec.SpecWavelengthNm,
+            Delta = wlDelta,
+            MeasuredValue = measuredWavelengthNm
+        };
+        if (wlDelta > alarmDeltaNm)
+        {
+            assessment = assessment with
+            {
+                ViolationType = AlarmType.WavelengthDrift,
+                Level = wlDelta > alarmDeltaNm * 2 ? AlarmLevel.Critical : AlarmLevel.Warning
+            };
         }
 
-        // ── 同通道重复抑制：WM 波长持续越限期间只落一次事件 ──
-        if (_activeAlarmEvents.ContainsKey(encodedChannelId))
-            return;
+        await ProcessAssessmentAsync(assessment);
+    }
 
-        var level = wlDelta > alarmDeltaNm * 1.5 ? AlarmLevel.Critical : AlarmLevel.Warning;
-        var alarm = new AlarmEvent
+    private async Task ProcessAssessmentAsync(AlarmAssessment assessment)
+    {
+        foreach (var action in _lifecycle.Evaluate(assessment))
         {
-            ChannelId = encodedChannelId,
-            OccurredAt = occurredAt,
-            AlarmType = AlarmType.WavelengthDrift,
-            Level = level,
-            MeasuredValue = measuredWavelengthNm,
-            SpecValue = spec.SpecWavelengthNm,
-            Delta = wlDelta
-        };
+            switch (action.Kind)
+            {
+                case AlarmIncidentActionKind.Started:
+                    if (!await SaveNewAlarmAsync(action.Incident)) continue;
+                    AlarmRaised.SafeInvoke(action.Incident, nameof(AlarmRaised));
+                    QueueNotification(action, AlarmNotificationPhase.Started);
+                    _logger.LogWarning("Alarm started: {Type} on {Channel} — level={Level}, peak={Delta:F3}",
+                        action.Incident.AlarmType, assessment.ChannelName, action.Incident.Level, action.Incident.Delta);
+                    break;
+                case AlarmIncidentActionKind.Escalated:
+                    if (!await SaveAlarmUpdateAsync(action.Incident, "escalation")) continue;
+                    QueueNotification(action, AlarmNotificationPhase.Escalated);
+                    _logger.LogWarning("Alarm escalated: channelId={ChannelId}, type={Type}, peak={Delta:F3}",
+                        action.Incident.ChannelId, action.Incident.AlarmType, action.Incident.Delta);
+                    break;
+                case AlarmIncidentActionKind.Recovered:
+                    if (!await SaveAlarmUpdateAsync(action.Incident, "recovery")) continue;
+                    QueueNotification(action, AlarmNotificationPhase.Recovered);
+                    _logger.LogInformation("Alarm recovered: channelId={ChannelId}, type={Type}, occurredAt={OccurredAt:O}, resolvedAt={ResolvedAt:O}",
+                        action.Incident.ChannelId, action.Incident.AlarmType, action.Incident.OccurredAt, action.Incident.ResolvedAt);
+                    break;
+            }
+        }
+    }
 
+    private async Task<bool> SaveNewAlarmAsync(AlarmEvent alarm)
+    {
         try
         {
             using var scope = _services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
             db.AlarmEvents.Add(alarm);
             await db.SaveChangesAsync();
+            return true;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to save WM wavelength alarm event");
+            _logger.LogError(ex, "Failed to save new alarm event; notification suppressed");
+            return false;
         }
-
-        _activeAlarmEvents[encodedChannelId] = alarm;
-
-        AlarmRaised.SafeInvoke(alarm, nameof(AlarmRaised));
-        _logger.LogWarning(
-            "WM alarm: WavelengthDrift on index {Index} — measured={Value:F3} nm, spec={Spec:F3} nm, delta={Delta:F3} nm",
-            wmChannelIndex, alarm.MeasuredValue, alarm.SpecValue, alarm.Delta);
-
-        var deviceSn = string.IsNullOrWhiteSpace(queryDeviceId) ? "WM" : queryDeviceId.Trim();
-        var channelLabel = string.IsNullOrWhiteSpace(spec.ChannelName)
-            ? Services.Localization.L10n.GetFormat("Common.ChannelIndex", wmChannelIndex)
-            : spec.ChannelName.Trim();
-        _ = TrySendEmailAsync(alarm, deviceSn, channelLabel, null, null);
     }
 
-    // ── 全局塔灯状态计算 ─────────────────────────────────────────
-    // 区带判定与总览页通道卡片颜色语义一致：>1.0×阈值=超限（红），>0.8×=接近（黄），其余=正常。
+    private async Task<bool> SaveAlarmUpdateAsync(AlarmEvent alarm, string stage)
+    {
+        try
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+            db.AlarmEvents.Update(alarm);
+            await db.SaveChangesAsync();
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to save alarm {Stage}; notification suppressed", stage);
+            return false;
+        }
+    }
+
+    private void QueueNotification(AlarmIncidentAction action, AlarmNotificationPhase phase)
+    {
+        var assessment = action.Assessment;
+        var deviceSn = string.IsNullOrWhiteSpace(assessment.DeviceSn) ? "UNKNOWN_SN" : assessment.DeviceSn.Trim();
+        var key = $"{deviceSn}_{action.Incident.AlarmType}_{phase}";
+        lock (_digestLock)
+        {
+            if (_pendingDigests.TryGetValue(key, out var existing)
+                && existing.Items.TryGetValue(action.Incident.ChannelId, out var existingItem)
+                && !ReferenceEquals(existingItem.Alarm, action.Incident))
+            {
+                key = $"{key}_{action.Incident.Id}";
+            }
+
+            if (!_pendingDigests.TryGetValue(key, out var pending))
+            {
+                pending = new PendingDigest
+                {
+                    DeviceSn = deviceSn,
+                    AlarmType = action.Incident.AlarmType,
+                    Phase = phase,
+                    Level = action.Incident.Level,
+                    OccurredAt = phase == AlarmNotificationPhase.Recovered
+                        ? assessment.OccurredAt
+                        : action.Incident.OccurredAt,
+                    DueAtUtc = DateTime.UtcNow.AddSeconds(Math.Clamp(_emailOptions.AggregationWindowSeconds, 0, 60)),
+                    Sequence = ++_digestSequence
+                };
+                _pendingDigests[key] = pending;
+            }
+            pending.Level = (AlarmLevel)Math.Max((int)pending.Level, (int)action.Incident.Level);
+            pending.Items[action.Incident.ChannelId] = new AlarmDigestChannel
+            {
+                Alarm = action.Incident,
+                ChannelName = assessment.ChannelName,
+                SpecMin = assessment.SpecMin,
+                SpecMax = assessment.SpecMax
+            };
+
+            if (_digestFlushTask?.IsCompleted != false)
+            {
+                _digestFlushTask = FlushPendingDigestsAsync();
+                _digestFlushTask.SafeFireAndForget("AlarmService.FlushPendingDigests");
+            }
+        }
+    }
+
+    private async Task FlushPendingDigestsAsync()
+    {
+        while (true)
+        {
+            PendingDigest? next;
+            lock (_digestLock)
+            {
+                next = _pendingDigests.Values.OrderBy(digest => digest.DueAtUtc).ThenBy(digest => digest.Sequence).FirstOrDefault();
+                if (next == null)
+                {
+                    _digestFlushTask = null;
+                    return;
+                }
+            }
+
+            var delay = next.DueAtUtc - DateTime.UtcNow;
+            if (delay > TimeSpan.Zero)
+                await Task.Delay(delay);
+
+            List<PendingDigest> ready;
+            lock (_digestLock)
+            {
+                var now = DateTime.UtcNow;
+                ready = _pendingDigests.Where(kvp => kvp.Value.DueAtUtc <= now)
+                    .OrderBy(kvp => kvp.Value.Sequence)
+                    .Select(kvp => kvp.Value)
+                    .ToList();
+                foreach (var key in _pendingDigests.Where(kvp => kvp.Value.DueAtUtc <= now).Select(kvp => kvp.Key).ToList())
+                    _pendingDigests.Remove(key);
+            }
+
+            foreach (var pending in ready)
+                await SendDigestAsync(pending);
+        }
+    }
+
+    private async Task SendDigestAsync(PendingDigest pending)
+    {
+        var digest = new AlarmDigest
+        {
+            DeviceSn = pending.DeviceSn,
+            AlarmType = pending.AlarmType,
+            Phase = pending.Phase,
+            Level = pending.Level,
+            OccurredAt = pending.OccurredAt,
+            Items = pending.Items.Values.OrderBy(item => item.ChannelName, StringComparer.OrdinalIgnoreCase).ToList()
+        };
+
+        await _emailSendGate.WaitAsync();
+        try
+        {
+            var sent = await _emailService.SendAlarmDigestAsync(digest);
+            if (sent)
+                await MarkDigestEmailSentAsync(digest.Items);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to send alarm digest: {Device}, {Type}, {Phase}",
+                digest.DeviceSn, digest.AlarmType, digest.Phase);
+        }
+        finally
+        {
+            _emailSendGate.Release();
+        }
+    }
+
+    private async Task MarkDigestEmailSentAsync(IReadOnlyList<AlarmDigestChannel> items)
+    {
+        try
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+            foreach (var item in items)
+            {
+                item.Alarm.EmailSent = true;
+                db.AlarmEvents.Update(item.Alarm);
+            }
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Alarm digest sent but EmailSent persistence failed");
+        }
+    }
 
     private static void Classify(double delta, double threshold, ref LiveZone zone, ref AlarmLevel level)
     {
@@ -331,73 +439,5 @@ public class AlarmService : IAlarmService
 
         if (previous != snapshot)
             GlobalStatusChanged.SafeInvoke(snapshot, nameof(GlobalStatusChanged));
-    }
-
-    private static string EmailThrottleKey(string? deviceSn, string? channelName, int channelId, AlarmType type)
-    {
-        var sn = string.IsNullOrWhiteSpace(deviceSn) ? "UNKNOWN_SN" : deviceSn.Trim();
-        var name = string.IsNullOrWhiteSpace(channelName) ? $"CH{channelId}" : channelName.Trim();
-        return $"{sn}_{name}_{type}";
-    }
-
-    private TimeSpan GetMinEmailInterval()
-    {
-        var m = _emailOptions.MinIntervalMinutes;
-        if (m < 30) m = 30;
-        if (m > 24 * 60) m = 24 * 60;
-        return TimeSpan.FromMinutes(m);
-    }
-
-    private async Task TrySendEmailAsync(AlarmEvent alarm, string? deviceSn, string? channelName, double? specMin, double? specMax)
-    {
-        if (!await _emailSendGate.WaitAsync(0))
-        {
-            _logger.LogDebug("Alarm email skipped: another send task is in progress");
-            return;
-        }
-
-        var key = EmailThrottleKey(deviceSn, channelName, alarm.ChannelId, alarm.AlarmType);
-        var interval = GetMinEmailInterval();
-        var nowUtc = DateTime.UtcNow;
-
-        try
-        {
-            if (_lastEmailSentUtc.TryGetValue(key, out var lastSentUtc) && nowUtc - lastSentUtc < interval)
-            {
-                _logger.LogDebug(
-                    "Alarm email suppressed (debounce): key={Key}, last={Last:O}, interval={Interval}",
-                    key, lastSentUtc, interval);
-                return;
-            }
-
-            // Reserve before await so concurrent background tasks cannot send duplicate mails.
-            _lastEmailSentUtc[key] = nowUtc;
-
-            await _emailService.SendAlarmEmailAsync(
-                alarm,
-                channelName,
-                deviceSn,
-                UnifiedAlarmThreshold,
-                specMin,
-                specMax);
-            alarm.EmailSent = true;
-            _logger.LogInformation(
-                "Alarm email sent: channelId={ChannelId}, type={Type}, level={Level}, occurredAt={OccurredAt:O}",
-                alarm.ChannelId, alarm.AlarmType, alarm.Level, alarm.OccurredAt);
-
-            using var scope = _services.CreateScope();
-            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
-            db.AlarmEvents.Update(alarm);
-            await db.SaveChangesAsync();
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Failed to send alarm email");
-            // Keep throttle reservation to avoid hammering a failing API; next window opens after interval.
-        }
-        finally
-        {
-            _emailSendGate.Release();
-        }
     }
 }

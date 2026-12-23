@@ -303,7 +303,15 @@ public partial class SettingsViewModel : ObservableObject
             await PersistEmailSettingsAsync();
 
             StatusMessage = L10n.Get("Settings.CallingEmailApi");
-            await _emailService.SendTestEmailAsync();
+            var sent = await _emailService.SendTestEmailAsync();
+            if (!sent)
+            {
+                EmailTestStatusIcon = "–";
+                EmailTestStatusColor = "#FFAB00";
+                EmailTestStatusText = L10n.Get("Settings.EmailSendSkipped");
+                StatusMessage = EmailTestStatusText;
+                return;
+            }
             _consecutiveEmailFailureCount = 0;
             EmailTestStatusIcon = "✔";
             EmailTestStatusColor = "#00E676";

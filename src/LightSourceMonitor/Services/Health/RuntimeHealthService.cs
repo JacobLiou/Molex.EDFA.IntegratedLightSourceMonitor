@@ -31,6 +31,7 @@ public sealed class RuntimeHealthService : BackgroundService, IRuntimeHealthServ
     private readonly ILogger<RuntimeHealthService> _logger;
     private readonly TimeProvider _timeProvider;
     private readonly WavelengthServiceSettings _wmSettings;
+    private readonly string _driverMode;
     private readonly object _gate = new();
     private readonly SemaphoreSlim _refreshGate = new(1, 1);
     private readonly Dictionary<string, SourceHealthState> _sources = new(StringComparer.OrdinalIgnoreCase);
@@ -83,6 +84,7 @@ public sealed class RuntimeHealthService : BackgroundService, IRuntimeHealthServ
 
         var startedAt = _timeProvider.GetLocalNow();
         var driver = driverOptions.Value;
+        _driverMode = driver.Mode;
         foreach (var device in driver.GetEffectiveDevices().Where(d => d.Channels.Any(c => c.IsEnabled)))
             AddSource($"PD:{device.DeviceSN}", AcquisitionSourceKind.Pd, device.DeviceSN, startedAt);
         if (_wmSettings.TableChannelCount > 0)
@@ -283,8 +285,10 @@ public sealed class RuntimeHealthService : BackgroundService, IRuntimeHealthServ
     {
         var configured = !string.IsNullOrWhiteSpace(_emailConfig.ApiUrl)
             && EmailConfig.SplitRecipients(_emailConfig.Recipients).Count > 0;
+        var simulatedBlocked = string.Equals(_driverMode, "Simulated", StringComparison.OrdinalIgnoreCase)
+            && !_emailConfig.AllowExternalSendInSimulated;
         var delivery = _emailService.DeliveryStatus;
-        var level = !configured
+        var level = !configured || simulatedBlocked
             ? RuntimeHealthLevel.Disabled
             : delivery.LastError != null
                 ? RuntimeHealthLevel.Warning
@@ -458,9 +462,15 @@ public sealed class RuntimeHealthService : BackgroundService, IRuntimeHealthServ
         _nextDailyAttempt = now + DailyRetryInterval;
         try
         {
-            await _emailService.SendHealthEmailAsync(
+            var sent = await _emailService.SendHealthEmailAsync(
                 HealthReportBuilder.BuildDailySubject(_localization, snapshot),
                 HealthReportBuilder.BuildDailyBody(_localization, snapshot), cancellationToken);
+            if (!sent)
+            {
+                _nextDailyAttempt = now.AddDays(1);
+                _logger.LogInformation("Daily runtime health email skipped by external-send policy; cursor not advanced");
+                return;
+            }
 
             var latest = await _configService.LoadEmailAsync(cancellationToken);
             latest.LastDailyHealthReportDate = today;

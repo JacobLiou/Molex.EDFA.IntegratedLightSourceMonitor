@@ -14,8 +14,10 @@ public sealed class SimulatedPdArrayDriver : IPdArrayDriver
     private readonly ILogger<SimulatedPdArrayDriver> _logger;
     private readonly IChannelCatalog _channelCatalog;
     private readonly DriverSettings _driverSettings;
+    private readonly string _scenario;
     private readonly Random _rng = new();
     private DateTime _startTime = DateTime.UtcNow;
+    private int _readCount;
     private bool _initialized;
 
     public bool IsOpen { get; private set; }
@@ -24,11 +26,14 @@ public sealed class SimulatedPdArrayDriver : IPdArrayDriver
     public SimulatedPdArrayDriver(
         ILogger<SimulatedPdArrayDriver> logger,
         IChannelCatalog channelCatalog,
-        IOptions<DriverSettings> driverOptions)
+        IOptions<DriverSettings> driverOptions,
+        IOptions<SimulationSettings> simulationOptions)
     {
         _logger = logger;
         _channelCatalog = channelCatalog;
         _driverSettings = driverOptions.Value;
+        _scenario = string.IsNullOrWhiteSpace(simulationOptions.Value.Scenario)
+            ? "Stable" : simulationOptions.Value.Scenario.Trim();
     }
 
     public bool Open(string instanceIdSubstring)
@@ -41,7 +46,8 @@ public sealed class SimulatedPdArrayDriver : IPdArrayDriver
         DeviceSN = dev?.DeviceSN ?? id;
         IsOpen = true;
         _startTime = DateTime.UtcNow;
-        _logger.LogInformation("Simulated PD Array opened: catalog key {DeviceSN} (open id {OpenId})", DeviceSN, id);
+        _readCount = 0;
+        _logger.LogInformation("Simulated PD Array opened: catalog key {DeviceSN} (open id {OpenId}), scenario={Scenario}", DeviceSN, id, _scenario);
         return true;
     }
 
@@ -61,22 +67,48 @@ public sealed class SimulatedPdArrayDriver : IPdArrayDriver
         int count = Math.Max(1, channelCount);
         var powers = new double[count];
         double elapsed = (DateTime.UtcNow - _startTime).TotalSeconds;
+        _readCount++;
 
         for (int i = 0; i < count; i++)
         {
             double center = GetSpecPowerCenterForChannel(i);
             double slowDrift = 0.018 * Math.Sin(2 * Math.PI * elapsed / 180.0 + i * 0.7);
             double fastDrift = 0.012 * Math.Sin(2 * Math.PI * elapsed / 30.0 + i * 1.3);
-            double noise = NextGaussian() * 0.032;
-            double spike = _rng.NextDouble() < 0.025
+            double noise = IsScenario("RandomNoise") ? NextGaussian() * 0.032 : 0;
+            double spike = IsScenario("RandomNoise") && _rng.NextDouble() < 0.025
                 ? (_rng.NextDouble() > 0.5 ? 1 : -1) * (0.18 + _rng.NextDouble() * 0.22)
-                : 0;
+                : GetScenarioOffset(i);
 
             powers[i] = Math.Round(center + slowDrift + fastDrift + noise + spike, 3);
         }
 
         return powers;
     }
+
+    private double GetScenarioOffset(int channelIndex)
+    {
+        var offset = Math.Max(GetAlarmDeltaForChannel(channelIndex) * 2, 0.3);
+        if (IsScenario("SingleSpike"))
+            return channelIndex == 0 && _readCount == 3 ? offset : 0;
+        if (IsScenario("SustainedAlarm"))
+            return channelIndex == 0 && _readCount >= 3 ? offset : 0;
+        if (IsScenario("MultiChannelAlarm"))
+            return channelIndex < 3 && _readCount >= 3 ? offset : 0;
+        if (IsScenario("Flapping"))
+            return channelIndex == 0 && _readCount >= 3 && _readCount % 2 == 1 ? offset : 0;
+        if (IsScenario("Recovery"))
+            return channelIndex == 0 && _readCount is >= 3 and <= 6 ? offset : 0;
+        return 0;
+    }
+
+    private double GetAlarmDeltaForChannel(int channelIndex)
+    {
+        var channel = _channelCatalog.GetEnabledChannels().FirstOrDefault(c =>
+            string.Equals(c.DeviceSN, DeviceSN, StringComparison.OrdinalIgnoreCase) && c.ChannelIndex == channelIndex);
+        return channel?.AlarmDelta > 0 ? channel.AlarmDelta : 0.15;
+    }
+
+    private bool IsScenario(string name) => string.Equals(_scenario, name, StringComparison.OrdinalIgnoreCase);
 
     private double GetSpecPowerCenterForChannel(int channelIndex)
     {

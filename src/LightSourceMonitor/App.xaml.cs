@@ -158,6 +158,7 @@ public partial class App : Application
                 services.AddSingleton<IOptions<TopologySettings>>(Options.Create(LoadTopologySettings()));
                 services.AddSingleton<ILocalizationService>(_localization);
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
+                services.Configure<SimulationSettings>(context.Configuration.GetSection("Simulation"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
                 services.AddHttpClient(nameof(EmailService));
 

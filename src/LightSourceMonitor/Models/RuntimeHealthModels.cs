@@ -95,6 +95,7 @@ public sealed record EmailDeliverySnapshot
     public DateTimeOffset? LastSuccessAt { get; init; }
     public string? LastError { get; init; }
     public string Operation { get; init; } = "";
+    public string LastSkippedReason { get; init; } = "";
     public int ConsecutiveFailures { get; init; }
 }
 

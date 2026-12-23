@@ -75,6 +75,14 @@ public sealed class FakeLocalizationService : ILocalizationService
         ["Email.DriftStable"] = "平稳",
         ["Email.DriftUp"] = "上升",
         ["Email.DriftDown"] = "下降",
+        ["Email.PhaseStarted"] = "事件开始",
+        ["Email.PhaseEscalated"] = "升级为严重",
+        ["Email.PhaseRecovered"] = "事件恢复",
+        ["Email.DigestRecoverySubject"] = "[恢复] 集成光源监控 - {0}（{1} 通道）",
+        ["Email.DigestPhase"] = "事件阶段: {0}",
+        ["Email.DigestCount"] = "涉及通道数: {0}",
+        ["Email.DigestChannelLine"] = "通道 {0}：测量 {1} / Spec {2} / 峰值偏差 {3} / 持续 {4}",
+        ["Email.DigestMore"] = "另有 {0} 个通道，详见告警页。",
 
         // TMS
         ["Tms.CycleError"] = "上传周期异常：{0}",

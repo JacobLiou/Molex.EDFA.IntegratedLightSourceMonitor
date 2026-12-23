@@ -38,7 +38,7 @@ public class AlarmServiceGlobalStatusTests : IDisposable
     public AlarmServiceGlobalStatusTests()
     {
         _service = new AlarmService(_db.Services, NullLogger<AlarmService>.Instance, _email,
-            Options.Create(new AlarmEmailOptions()));
+            AlarmTestOptions.Immediate());
         _service.GlobalStatusChanged += _statusChanges.Add;
     }
 

@@ -6,6 +6,7 @@ using LightSourceMonitor.Tests.TestHelpers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace LightSourceMonitor.Tests.Services;
@@ -31,7 +32,8 @@ public class EmailServiceTests : IDisposable
             NullLogger<EmailService>.Instance,
             _config,
             _provider.GetRequiredService<IServiceScopeFactory>(),
-            new FakeLocalizationService());
+            new FakeLocalizationService(),
+            Options.Create(new DriverSettings { Mode = "Hardware" }));
     }
 
     private static AlarmEvent MakeAlarm(AlarmLevel level = AlarmLevel.Critical) => new()
@@ -206,6 +208,68 @@ public class EmailServiceTests : IDisposable
         Assert.Contains("未配置", ex.Message);
         Assert.Empty(_server.Requests);
         Assert.NotNull(_service.DeliveryStatus.LastError);
+    }
+
+    [Fact]
+    public async Task AlarmDigest_ContainsMultipleChannelsInOnePayload()
+    {
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com", MinAlarmLevel = AlarmLevel.Warning };
+        var digest = new AlarmDigest
+        {
+            DeviceSn = "SN-A",
+            AlarmType = AlarmType.PowerDrift,
+            Phase = AlarmNotificationPhase.Started,
+            Level = AlarmLevel.Critical,
+            OccurredAt = DateTime.Now,
+            Items =
+            [
+                new AlarmDigestChannel { Alarm = MakeAlarm(), ChannelName = "CH1" },
+                new AlarmDigestChannel { Alarm = MakeAlarm(), ChannelName = "CH2" }
+            ]
+        };
+
+        var sent = await _service.SendAlarmDigestAsync(digest);
+
+        Assert.True(sent);
+        var request = Assert.Single(await _server.WaitRequestsAsync(1));
+        using var doc = JsonDocument.Parse(request.Body);
+        var body = doc.RootElement.GetProperty("body").GetString();
+        Assert.Contains("涉及通道数: 2", body);
+        Assert.Contains("通道 CH1", body);
+        Assert.Contains("通道 CH2", body);
+    }
+
+    [Fact]
+    public async Task SimulatedMode_DefaultBlocksEveryEmailPathWithoutNetwork()
+    {
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com", AllowExternalSendInSimulated = false };
+        var simulated = new EmailService(
+            _provider.GetRequiredService<IHttpClientFactory>(), NullLogger<EmailService>.Instance, _config,
+            _provider.GetRequiredService<IServiceScopeFactory>(), new FakeLocalizationService(),
+            Options.Create(new DriverSettings { Mode = "Simulated" }));
+        var digest = new AlarmDigest { Level = AlarmLevel.Critical, Items = [] };
+
+        Assert.False(await simulated.SendAlarmEmailAsync(MakeAlarm(), "CH1", "SN-A"));
+        Assert.False(await simulated.SendAlarmDigestAsync(digest));
+        Assert.False(await simulated.SendHealthEmailAsync("health", "body"));
+
+        Assert.Empty(_server.Requests);
+        Assert.Equal("SimulatedExternalSendDisabled", simulated.DeliveryStatus.LastSkippedReason);
+    }
+
+    [Fact]
+    public async Task SimulatedMode_ExplicitOverrideAllowsDeliberateSend()
+    {
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com", AllowExternalSendInSimulated = true };
+        var simulated = new EmailService(
+            _provider.GetRequiredService<IHttpClientFactory>(), NullLogger<EmailService>.Instance, _config,
+            _provider.GetRequiredService<IServiceScopeFactory>(), new FakeLocalizationService(),
+            Options.Create(new DriverSettings { Mode = "Simulated" }));
+
+        var sent = await simulated.SendHealthEmailAsync("health", "body");
+
+        Assert.True(sent);
+        Assert.Single(await _server.WaitRequestsAsync(1));
     }
 
     public void Dispose()

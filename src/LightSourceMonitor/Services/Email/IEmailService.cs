@@ -6,13 +6,14 @@ public interface IEmailService
 {
     EmailDeliverySnapshot DeliveryStatus { get; }
 
-    Task SendAlarmEmailAsync(
+    Task<bool> SendAlarmEmailAsync(
         AlarmEvent alarm,
         string? channelName = null,
         string? deviceSn = null,
         double? alarmThreshold = null,
         double? specMin = null,
         double? specMax = null);
-    Task SendTestEmailAsync();
-    Task SendHealthEmailAsync(string subject, string plainTextBody, CancellationToken cancellationToken = default);
+    Task<bool> SendAlarmDigestAsync(AlarmDigest digest, CancellationToken cancellationToken = default);
+    Task<bool> SendTestEmailAsync();
+    Task<bool> SendHealthEmailAsync(string subject, string plainTextBody, CancellationToken cancellationToken = default);
 }

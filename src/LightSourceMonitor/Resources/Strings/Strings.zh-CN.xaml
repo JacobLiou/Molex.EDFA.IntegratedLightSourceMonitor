@@ -562,4 +562,13 @@
     <sys:String x:Key="Health.SupportExported">支持包已导出：{0}（{1} 项）</sys:String>
     <sys:String x:Key="Health.SupportWarnings">；{0} 项警告，详见包内 manifest.json</sys:String>
     <sys:String x:Key="Health.SupportExportFailed">支持包导出失败：{0}</sys:String>
+    <sys:String x:Key="Email.PhaseStarted">事件开始</sys:String>
+    <sys:String x:Key="Email.PhaseEscalated">升级为严重</sys:String>
+    <sys:String x:Key="Email.PhaseRecovered">事件恢复</sys:String>
+    <sys:String x:Key="Email.DigestRecoverySubject">[恢复] 集成光源监控 - {0}（{1} 通道）</sys:String>
+    <sys:String x:Key="Email.DigestPhase">事件阶段: {0}</sys:String>
+    <sys:String x:Key="Email.DigestCount">涉及通道数: {0}</sys:String>
+    <sys:String x:Key="Email.DigestChannelLine">通道 {0}：测量 {1} / Spec {2} / 峰值偏差 {3} / 持续 {4}</sys:String>
+    <sys:String x:Key="Email.DigestMore">另有 {0} 个通道，详见告警页。</sys:String>
+    <sys:String x:Key="Settings.EmailSendSkipped">发送被跳过（Simulated 默认禁止真实外发，或当前配置无需发送）。</sys:String>
 </ResourceDictionary>

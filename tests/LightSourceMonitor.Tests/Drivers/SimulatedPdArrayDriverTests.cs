@@ -10,7 +10,7 @@ namespace LightSourceMonitor.Tests.Drivers;
 /// <summary>Simulated PD 阵列驱动（Simulated 模式红线守护：无需硬件即可完整走通）。</summary>
 public class SimulatedPdArrayDriverTests
 {
-    private static SimulatedPdArrayDriver CreateDriver()
+    private static SimulatedPdArrayDriver CreateDriver(string scenario = "Stable")
     {
         var driverSettings = new DriverSettings
         {
@@ -29,7 +29,8 @@ public class SimulatedPdArrayDriverTests
         };
         var catalog = new ChannelCatalog(Options.Create(driverSettings));
         return new SimulatedPdArrayDriver(
-            NullLogger<SimulatedPdArrayDriver>.Instance, catalog, Options.Create(driverSettings));
+            NullLogger<SimulatedPdArrayDriver>.Instance, catalog, Options.Create(driverSettings),
+            Options.Create(new SimulationSettings { Scenario = scenario }));
     }
 
     [Fact]
@@ -113,5 +114,63 @@ public class SimulatedPdArrayDriverTests
         Assert.False(driver.IsOpen);
         Assert.Equal(string.Empty, driver.DeviceSN);
         Assert.Null(driver.GetActualPower(4));
+    }
+
+    [Fact]
+    public void SingleSpike_ScenarioProducesOnlyOneAbnormalRead()
+    {
+        var driver = CreateDriver("SingleSpike");
+        driver.Open("SN-A");
+        driver.Initialize();
+
+        var first = driver.GetActualPower(4)!;
+        var second = driver.GetActualPower(4)!;
+        var spike = driver.GetActualPower(4)!;
+        var recovered = driver.GetActualPower(4)!;
+
+        Assert.True(first[0] < -9.75 && second[0] < -9.75);
+        Assert.True(spike[0] > -9.75);
+        Assert.True(recovered[0] < -9.75);
+    }
+
+    [Fact]
+    public void MultiChannelAlarm_ScenarioRaisesExactlyFirstThreeChannels()
+    {
+        var driver = CreateDriver("MultiChannelAlarm");
+        driver.Open("SN-A");
+        driver.Initialize();
+        driver.GetActualPower(4);
+        driver.GetActualPower(4);
+
+        var values = driver.GetActualPower(4)!;
+
+        Assert.True(values[0] > -9.75 && values[1] > -9.75 && values[2] > -9.75);
+        Assert.True(values[3] < -9.75);
+    }
+
+    [Fact]
+    public void FlappingAndRecovery_ScenariosAreDeterministic()
+    {
+        var flapping = CreateDriver("Flapping");
+        flapping.Open("SN-A");
+        flapping.Initialize();
+        flapping.GetActualPower(4);
+        flapping.GetActualPower(4);
+        var abnormal = flapping.GetActualPower(4)!;
+        var normal = flapping.GetActualPower(4)!;
+        Assert.True(abnormal[0] > -9.75);
+        Assert.True(normal[0] < -9.75);
+
+        var recovery = CreateDriver("Recovery");
+        recovery.Open("SN-A");
+        recovery.Initialize();
+        recovery.GetActualPower(4);
+        recovery.GetActualPower(4);
+        recovery.GetActualPower(4);
+        recovery.GetActualPower(4);
+        recovery.GetActualPower(4);
+        recovery.GetActualPower(4);
+        var recovered = recovery.GetActualPower(4)!;
+        Assert.True(recovered[0] < -9.75);
     }
 }

@@ -7,6 +7,7 @@ using LightSourceMonitor.Services.Localization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 
 namespace LightSourceMonitor.Services.Email;
 
@@ -17,6 +18,7 @@ public class EmailService : IEmailService
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILocalizationService _localization;
+    private readonly DriverSettings _driverSettings;
     private readonly object _deliveryLock = new();
     private EmailDeliverySnapshot _deliveryStatus = new();
 
@@ -30,16 +32,18 @@ public class EmailService : IEmailService
         ILogger<EmailService> logger,
         IRuntimeJsonConfigService runtimeJsonConfig,
         IServiceScopeFactory scopeFactory,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IOptions<DriverSettings> driverOptions)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _runtimeJsonConfig = runtimeJsonConfig;
         _scopeFactory = scopeFactory;
         _localization = localization;
+        _driverSettings = driverOptions.Value;
     }
 
-    public async Task SendAlarmEmailAsync(
+    public async Task<bool> SendAlarmEmailAsync(
         AlarmEvent alarm,
         string? channelName = null,
         string? deviceSn = null,
@@ -48,14 +52,16 @@ public class EmailService : IEmailService
         double? specMax = null)
     {
         var config = await GetEmailConfigAsync();
+        if (IsSimulatedSendBlocked(config))
+            return RecordSkipped("Alarm");
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl))
         {
             _logger.LogDebug("Email API not configured, skipping alarm email");
-            return;
+            return false;
         }
 
         if (alarm.Level < config.MinAlarmLevel)
-            return;
+            return false;
 
         var levelText = alarm.Level == AlarmLevel.Critical
             ? _localization.GetString("Email.LevelCritical")
@@ -96,11 +102,67 @@ public class EmailService : IEmailService
         // 纯文本趋势摘要（公司邮件 API 仅支持文本，无法附图）
         bodyLineList.AddRange(await BuildTrendSummaryAsync(alarm));
 
-        await SendPayloadAsync(config, subject, bodyLineList, "Alarm", CancellationToken.None);
+        var sent = await SendPayloadAsync(config, subject, bodyLineList, "Alarm", CancellationToken.None);
         _logger.LogInformation("Alarm email sent by HTTP API for channel {ChannelName} ({ChannelId})", channelText, alarm.ChannelId);
+        return sent;
     }
 
-    public async Task SendTestEmailAsync()
+    public async Task<bool> SendAlarmDigestAsync(AlarmDigest digest, CancellationToken cancellationToken = default)
+    {
+        var config = await GetEmailConfigAsync();
+        if (IsSimulatedSendBlocked(config))
+            return RecordSkipped("AlarmDigest");
+        if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl) || digest.Level < config.MinAlarmLevel)
+            return false;
+
+        var levelText = digest.Level == AlarmLevel.Critical
+            ? _localization.GetString("Email.LevelCritical")
+            : _localization.GetString("Email.LevelWarning");
+        var typeText = digest.AlarmType switch
+        {
+            AlarmType.PowerDrift => _localization.GetString("Alarm.Type.PowerDrift"),
+            AlarmType.WavelengthDrift => _localization.GetString("Alarm.Type.WavelengthDrift"),
+            AlarmType.DeviceOffline => _localization.GetString("Alarm.Type.DeviceOffline"),
+            _ => digest.AlarmType.ToString()
+        };
+        var phaseText = _localization.GetString(digest.Phase switch
+        {
+            AlarmNotificationPhase.Started => "Email.PhaseStarted",
+            AlarmNotificationPhase.Escalated => "Email.PhaseEscalated",
+            _ => "Email.PhaseRecovered"
+        });
+        var subject = digest.Phase == AlarmNotificationPhase.Recovered
+            ? _localization.GetFormat("Email.DigestRecoverySubject", typeText, digest.Items.Count)
+            : _localization.GetFormat("Email.Subject", levelText, $"{typeText} · {phaseText} ({digest.Items.Count})");
+        var bodyLines = new List<string>
+        {
+            _localization.GetFormat("Email.Time", digest.OccurredAt.ToString("yyyy-MM-dd HH:mm:ss")),
+            _localization.GetFormat("Email.Level", levelText),
+            _localization.GetFormat("Email.Type", typeText),
+            _localization.GetFormat("Email.DeviceSn", digest.DeviceSn),
+            _localization.GetFormat("Email.DigestPhase", phaseText),
+            _localization.GetFormat("Email.DigestCount", digest.Items.Count)
+        };
+
+        foreach (var item in digest.Items.Take(10))
+        {
+            var alarm = item.Alarm;
+            var duration = alarm.ResolvedAt.HasValue
+                ? (alarm.ResolvedAt.Value - alarm.OccurredAt).ToString(@"hh\:mm\:ss")
+                : "--";
+            bodyLines.Add(_localization.GetFormat("Email.DigestChannelLine",
+                item.ChannelName, alarm.MeasuredValue.ToString("F3"), alarm.SpecValue.ToString("F3"),
+                alarm.Delta.ToString("F3"), duration));
+        }
+        if (digest.Items.Count > 10)
+            bodyLines.Add(_localization.GetFormat("Email.DigestMore", digest.Items.Count - 10));
+        if (digest.Items.Count > 0)
+            bodyLines.AddRange(await BuildTrendSummaryAsync(digest.Items[0].Alarm));
+
+        return await SendPayloadAsync(config, subject, bodyLines, "AlarmDigest", cancellationToken);
+    }
+
+    public async Task<bool> SendTestEmailAsync()
     {
         var testAlarm = new AlarmEvent
         {
@@ -112,14 +174,16 @@ public class EmailService : IEmailService
             Delta = 0.345,
             ChannelId = 0
         };
-        await SendAlarmEmailAsync(testAlarm,
+        return await SendAlarmEmailAsync(testAlarm,
             _localization.GetString("Email.TestChannel"), "TEST-SN-001", 0.15, -12.200, -11.800);
     }
 
-    public async Task SendHealthEmailAsync(string subject, string plainTextBody,
+    public async Task<bool> SendHealthEmailAsync(string subject, string plainTextBody,
         CancellationToken cancellationToken = default)
     {
         var config = await GetEmailConfigAsync();
+        if (IsSimulatedSendBlocked(config))
+            return RecordSkipped("Health");
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl)
             || EmailConfig.SplitRecipients(config.Recipients).Count == 0)
         {
@@ -131,7 +195,7 @@ public class EmailService : IEmailService
 
         var bodyLines = plainTextBody.Replace("\r\n", "\n").Split('\n')
             .Select(line => System.Net.WebUtility.HtmlEncode(line) ?? "");
-        await SendPayloadAsync(config, subject, bodyLines, "Health", cancellationToken);
+        return await SendPayloadAsync(config, subject, bodyLines, "Health", cancellationToken);
     }
 
     /// <summary>
@@ -221,7 +285,7 @@ public class EmailService : IEmailService
         }
     }
 
-    private async Task SendPayloadAsync(EmailConfig config, string subject, IEnumerable<string> bodyLines,
+    private async Task<bool> SendPayloadAsync(EmailConfig config, string subject, IEnumerable<string> bodyLines,
         string operation, CancellationToken cancellationToken)
     {
         RecordAttempt(operation);
@@ -249,15 +313,36 @@ public class EmailService : IEmailService
                 {
                     LastSuccessAt = DateTimeOffset.Now,
                     LastError = null,
+                    LastSkippedReason = "",
                     ConsecutiveFailures = 0
                 };
             }
+            return true;
         }
         catch (Exception ex)
         {
             RecordFailure(ex);
             throw;
         }
+    }
+
+    private bool IsSimulatedSendBlocked(EmailConfig? config) =>
+        string.Equals(_driverSettings.Mode, "Simulated", StringComparison.OrdinalIgnoreCase)
+        && !(config?.AllowExternalSendInSimulated ?? false);
+
+    private bool RecordSkipped(string operation)
+    {
+        lock (_deliveryLock)
+        {
+            _deliveryStatus = _deliveryStatus with
+            {
+                Operation = operation,
+                LastError = null,
+                LastSkippedReason = "SimulatedExternalSendDisabled"
+            };
+        }
+        _logger.LogInformation("Email send blocked by Simulated external-send protection: {Operation}", operation);
+        return false;
     }
 
     private void RecordAttempt(string operation)
@@ -267,7 +352,8 @@ public class EmailService : IEmailService
             _deliveryStatus = _deliveryStatus with
             {
                 LastAttemptAt = DateTimeOffset.Now,
-                Operation = operation
+                Operation = operation,
+                LastSkippedReason = ""
             };
         }
     }
@@ -279,6 +365,7 @@ public class EmailService : IEmailService
             _deliveryStatus = _deliveryStatus with
             {
                 LastError = ex.Message,
+                LastSkippedReason = "",
                 ConsecutiveFailures = _deliveryStatus.ConsecutiveFailures + 1
             };
         }

@@ -26,6 +26,7 @@
 | 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 设备身份特征 | WBA 读模块信息（0x06：vendor/PN/SN/FW/HW）、PD 暴露 USB 描述符身份 + MFG 全文存档进诊断报告；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份，换口不丢数据连续性）；WBA 并行批量读取（30 台墙钟 60s→2s） | `WbaDriver.ReadModuleInfo` / `PdArrayDriver.EnumerateIdentities` / `WbaDeviceManager.ReadAllTelemetry`，真机验证 COM11 Nistica SN=Z021E60181，见 [TASK-005](tasks/TASK-005-设备身份特征读取.md) |
+| 告警生命周期与通知治理 | 连续 N 次开事件 / M 次恢复；同一事件开始、升级、恢复各通知一次；同设备短窗口多通道聚合；Simulated 默认零真实外发 + Stable/毛刺/持续/多通道/抖动/恢复剧本 | `AlarmIncidentLifecycle` + `AlarmDigest`；304 项全绿 + MultiChannel 6 事件/2 摘要/0 外发，见 [验证策略](docs/verification/验证策略.md) §9 |
 | 监控自身健康 | 顶栏「光源 / 自身」双状态 + 数据可信截至；健康页呈现 PD/WM/WBA 新鲜度、SQLite、邮件、TMS；采集/存储静默检测与 30min 节流自告警；每日健康邮件（默认关闭，持久化当日游标，失败 15min 重试） | `Services/Health` + `HealthViewModel`；287 项测试全绿 + Simulated UIA 五数据源验证，见 [验证策略](docs/verification/验证策略.md) §7 |
 | 数据保护与发布 | SQLite 每日在线备份（完整性检查 + 滚动 7 份 + 手动备份）、脱敏支持包、版本/提交/构建时间/配置指纹、统一 CI build/test/publish + GitHub Actions 产物归档 | `Services/Backup` / `Services/Support` / `scripts/ci.ps1`；293 项全绿、备份恢复与支持包泄漏测试、Simulated 一键操作、真实自包含 ZIP，见 [验证策略](docs/verification/验证策略.md) §8 |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
@@ -110,7 +111,8 @@
 
 - [x] 每日健康日报（已实现：当前健康 + 全部数据源最后成功点 + 24h 告警数 + 存储/通知/TMS 结果；默认关闭，可在健康页启用并设发送小时，持久化当日游标防重启重发，失败 15min 重试；24h 通知失败计数留待持久统计需求）
 - [x] "监控自身心跳"自告警（按 PD/WM/WBA 各自预期周期 3 倍且至少 30s 判静默，SQLite 有待写数据超期或写失败同样判异常；邮件按异常 key 30min 节流，恢复后再次异常可重新通知；看门狗仍负责进程死亡/冻结）
-- [ ] 告警去抖（连续 N 次超限才触发，滤瞬时毛刺）+ 恢复正常通知（防误报疲劳——告警系统的头号死因）
+- [x] 告警去抖（连续 N 次超限才触发，滤瞬时毛刺）+ 连续 M 次正常恢复 + 恢复通知（含持续时间/峰值）；开始/升级/恢复阶段去重，恢复后新事件可重新通知
+- [x] 同设备短窗口多通道邮件聚合（同类型/同阶段/同设备合并摘要，顺序发送；Ack、维护窗口与未确认升级仍属后续）
 - [ ] Webhook 通知（Teams / 企业微信 / 钉钉，复用现有 HTTP API + 节流架构；通道选择取决于 §2-D 反馈）
 - [ ] 车间塔灯 / 蜂鸣器（USB 继电器或串口控制，工业现场最直接）
 - [ ] SNMP Trap / MQTT 上报（对接既有网管 / IIoT 平台）
@@ -173,3 +175,4 @@
 | 2026-12-22 | 设备身份特征读取（TASK-005）：WBA `ReadModuleInfo`（0x06 厂商指令，vendor/PN/SN/FW/HW）、PD USB 描述符身份（`EnumerateIdentities`）+ MFG 全文存档进诊断报告（不再只进 30 天日志）；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份——换 COM/USB 口 SN 不变，数据连续性不破坏）；WBA 并行批量读取（`ReadAllTelemetry`，30 台墙钟 60s→2s，保 5s 采样红线）；真机验证 COM11 Nistica WBA SN=Z021E60181/FW=7.10.6；235 项全绿 |
 | 2026-12-23 | 监控自身健康中心落地：采集/存储真实事件驱动内存快照，顶栏双状态与全启用源最旧成功点「数据可信截至」，独立健康页（各源 cadence/最后成功/连续失败/动态静默阈值 + SQLite/邮件/TMS 最近结果）；采集静默与 SQLite 异常邮件自告警（30min/key 节流）；每日健康邮件（默认关闭、当日游标、失败重试）；修正 TMS 失败被汇总成“无数据”的状态缺口；287 项测试全绿 + Simulated UIA 五数据源/刷新/顶栏入口验证，见 [验证策略](docs/verification/验证策略.md) §7 |
 | 2026-12-23 | 数据保护与可重建交付：SQLite Backup API 每日在线备份（临时文件 + integrity_check + 滚动 7 份）与健康页手动备份；一键脱敏支持包（配置/日志/诊断/健康/版本，无完整 DB/密钥/收件人）；真实版本/短提交/构建时间/配置指纹；统一 `scripts/ci.ps1` + GitHub Actions 自包含产物；293 项全绿、备份恢复/泄漏测试、Simulated 一键操作与真实 ZIP 验证，见 [验证策略](docs/verification/验证策略.md) §8 |
+| 2026-12-23 | 告警生命周期与通知治理：连续 N 次开事件 / M 次恢复、Warning→Critical 升级、开始/升级/恢复通知去重、同设备短窗口多通道聚合且顺序发送；Simulated 默认禁止真实外发（全邮件路径），默认 Stable + 六类确定性场景；304 项全绿；MultiChannel 实测 6 事件 / 2 设备摘要 / 0 外发，Stable 0 新告警，见 [验证策略](docs/verification/验证策略.md) §9 |

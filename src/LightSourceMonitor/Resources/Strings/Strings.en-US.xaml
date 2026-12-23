@@ -558,4 +558,13 @@
     <sys:String x:Key="Health.SupportExported">Support package exported: {0} ({1} entries)</sys:String>
     <sys:String x:Key="Health.SupportWarnings">; {0} warning(s), see manifest.json</sys:String>
     <sys:String x:Key="Health.SupportExportFailed">Support package export failed: {0}</sys:String>
+    <sys:String x:Key="Email.PhaseStarted">Incident started</sys:String>
+    <sys:String x:Key="Email.PhaseEscalated">Escalated to critical</sys:String>
+    <sys:String x:Key="Email.PhaseRecovered">Incident recovered</sys:String>
+    <sys:String x:Key="Email.DigestRecoverySubject">[Recovered] Integrated Light Source Monitor - {0} ({1} channels)</sys:String>
+    <sys:String x:Key="Email.DigestPhase">Phase: {0}</sys:String>
+    <sys:String x:Key="Email.DigestCount">Channels: {0}</sys:String>
+    <sys:String x:Key="Email.DigestChannelLine">Channel {0}: measured {1} / Spec {2} / peak delta {3} / duration {4}</sys:String>
+    <sys:String x:Key="Email.DigestMore">{0} additional channel(s); see the alarms page.</sys:String>
+    <sys:String x:Key="Settings.EmailSendSkipped">Send skipped (Simulated blocks real external email by default, or no send is required by configuration).</sys:String>
 </ResourceDictionary>

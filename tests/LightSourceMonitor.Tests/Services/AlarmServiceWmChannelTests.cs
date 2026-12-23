@@ -25,7 +25,7 @@ public class AlarmServiceWmChannelTests : IDisposable
     public AlarmServiceWmChannelTests()
     {
         _service = new AlarmService(_db.Services, NullLogger<AlarmService>.Instance, _email,
-            Options.Create(new AlarmEmailOptions()));
+            AlarmTestOptions.Immediate());
         _service.AlarmRaised += _raised.Add;
     }
 

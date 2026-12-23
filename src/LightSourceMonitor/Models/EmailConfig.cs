@@ -16,6 +16,9 @@ public class EmailConfig
     public string LastDailyHealthReportDate { get; set; } = "";
     public DateTimeOffset? LastDailyHealthSuccessAt { get; set; }
 
+    /// <summary>模拟模式默认禁止任何真实邮件外发；仅回环/明示验收时允许打开。</summary>
+    public bool AllowExternalSendInSimulated { get; set; }
+
     /// <summary>将收件人存储串拆分为单个地址（容忍 ';' / ',' 混用与空白，忽略空项）。</summary>
     public static List<string> SplitRecipients(string? recipients) =>
         (recipients ?? "")

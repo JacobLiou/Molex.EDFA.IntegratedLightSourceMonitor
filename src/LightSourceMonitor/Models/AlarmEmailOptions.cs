@@ -1,10 +1,11 @@
 namespace LightSourceMonitor.Models;
 
 /// <summary>
-/// Throttle for HTTP alarm emails: same channel + alarm type is limited to one send per interval while the condition persists.
+/// Incident lifecycle and short-window alarm digest options.
 /// </summary>
 public class AlarmEmailOptions
 {
-    /// <summary>Minimum time between emails for the same channel and <see cref="AlarmType"/>.</summary>
-    public int MinIntervalMinutes { get; set; } = 30;
+    public int ActivationSamples { get; set; } = 3;
+    public int RecoverySamples { get; set; } = 3;
+    public int AggregationWindowSeconds { get; set; } = 10;
 }

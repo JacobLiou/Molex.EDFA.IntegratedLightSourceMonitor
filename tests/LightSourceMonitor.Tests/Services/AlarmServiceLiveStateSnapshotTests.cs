@@ -20,7 +20,7 @@ public class AlarmServiceLiveStateSnapshotTests : IDisposable
     public AlarmServiceLiveStateSnapshotTests()
     {
         _service = new AlarmService(_db.Services, NullLogger<AlarmService>.Instance, _email,
-            Options.Create(new AlarmEmailOptions()));
+            AlarmTestOptions.Immediate());
     }
 
     private static LaserChannel MakeChannel(int id) => new()
