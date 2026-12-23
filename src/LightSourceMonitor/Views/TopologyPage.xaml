@@ -300,14 +300,23 @@
                 <Button Command="{Binding ReloadLayoutCommand}" Content="{DynamicResource Topology.ReloadLayout}"
                         ToolTip="{DynamicResource Topology.ReloadLayoutHint}"
                         Margin="0,0,16,0" Padding="10,2" Cursor="Hand"/>
-                <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
-                <TextBlock Text="{DynamicResource Topology.LegendNormal}" Foreground="#9898B0" FontSize="11" Margin="0,0,12,0"/>
-                <Ellipse Width="9" Height="9" Fill="#FFAB00" Margin="0,0,4,0"/>
-                <TextBlock Text="{DynamicResource Topology.LegendApproach}" Foreground="#9898B0" FontSize="11" Margin="0,0,12,0"/>
-                <Ellipse Width="9" Height="9" Fill="#FF1744" Margin="0,0,4,0"/>
-                <TextBlock Text="{DynamicResource Topology.LegendViolation}" Foreground="#9898B0" FontSize="11" Margin="0,0,12,0"/>
-                <Ellipse Width="9" Height="9" Fill="#616161" Margin="0,0,4,0"/>
-                <TextBlock Text="{DynamicResource Topology.LegendNone}" Foreground="#9898B0" FontSize="11"/>
+                <!-- 图例：每项独立原子单元，保证点+字横排居中、不受外部挤压散架 -->
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse Width="9" Height="9" Fill="#00E676" Margin="0,0,4,0"/>
+                    <TextBlock Text="{DynamicResource Topology.LegendNormal}" Foreground="#9898B0" FontSize="11"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse Width="9" Height="9" Fill="#FFAB00" Margin="0,0,4,0"/>
+                    <TextBlock Text="{DynamicResource Topology.LegendApproach}" Foreground="#9898B0" FontSize="11"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,12,0">
+                    <Ellipse Width="9" Height="9" Fill="#FF1744" Margin="0,0,4,0"/>
+                    <TextBlock Text="{DynamicResource Topology.LegendViolation}" Foreground="#9898B0" FontSize="11"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Ellipse Width="9" Height="9" Fill="#616161" Margin="0,0,4,0"/>
+                    <TextBlock Text="{DynamicResource Topology.LegendNone}" Foreground="#9898B0" FontSize="11"/>
+                </StackPanel>
             </StackPanel>
         </DockPanel>
 
