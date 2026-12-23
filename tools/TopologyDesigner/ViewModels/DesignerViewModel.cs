@@ -314,6 +314,91 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private bool _isDirty;
     [ObservableProperty] private DesignerNodeViewModel? _selectedNode;
     [ObservableProperty] private DesignerLinkViewModel? _selectedLink;
+
+    /// <summary>多选集合（框选 / Ctrl 加选）。单选 SelectedNode 仍是属性面板对象（集合中最后点击者）。</summary>
+    public ObservableCollection<DesignerNodeViewModel> SelectedNodes { get; } = new();
+
+    /// <summary>对齐工具使能：≥2 个选中节点。</summary>
+    public bool CanAlignSelection => SelectedNodes.Count >= 2;
+
+    /// <summary>等距分布使能：≥3 个选中节点。</summary>
+    public bool CanDistributeSelection => SelectedNodes.Count >= 3;
+
+    /// <summary>统一选择入口：重置 IsSelected 视觉 + 单选指向集合末尾 + 对齐使能通知。</summary>
+    public void SetSelection(IEnumerable<DesignerNodeViewModel> nodes)
+    {
+        foreach (var old in SelectedNodes)
+            old.IsSelected = false;
+        SelectedNodes.Clear();
+        foreach (var node in nodes)
+        {
+            SelectedNodes.Add(node);
+            node.IsSelected = true;
+        }
+        _syncingSelection = true;
+        SelectedNode = SelectedNodes.LastOrDefault();
+        _syncingSelection = false;
+        OnPropertyChanged(nameof(CanAlignSelection));
+        OnPropertyChanged(nameof(CanDistributeSelection));
+    }
+
+    /// <summary>单选（点选/添加/摆放等路径）。</summary>
+    public void SelectSingle(DesignerNodeViewModel node) => SetSelection(new[] { node });
+
+    /// <summary>Ctrl+点击：切换节点在多选集合中的成员资格。</summary>
+    public void ToggleInSelection(DesignerNodeViewModel node)
+    {
+        if (SelectedNodes.Contains(node))
+            SetSelection(SelectedNodes.Where(n => n != node));
+        else
+            SetSelection(SelectedNodes.Append(node));
+    }
+
+    // ── 框选（marquee）──
+    [ObservableProperty] private bool _isMarqueeActive;
+    [ObservableProperty] private double _marqueeX;
+    [ObservableProperty] private double _marqueeY;
+    [ObservableProperty] private double _marqueeW;
+    [ObservableProperty] private double _marqueeH;
+    private double _marqueeStartX;
+    private double _marqueeStartY;
+
+    public void BeginMarquee(double x, double y)
+    {
+        IsMarqueeActive = true;
+        _marqueeStartX = x;
+        _marqueeStartY = y;
+        MarqueeX = x;
+        MarqueeY = y;
+        MarqueeW = 0;
+        MarqueeH = 0;
+    }
+
+    public void UpdateMarquee(double x, double y)
+    {
+        if (!IsMarqueeActive)
+            return;
+        MarqueeX = Math.Min(x, _marqueeStartX);
+        MarqueeY = Math.Min(y, _marqueeStartY);
+        MarqueeW = Math.Abs(x - _marqueeStartX);
+        MarqueeH = Math.Abs(y - _marqueeStartY);
+    }
+
+    public void EndMarquee(double x, double y)
+    {
+        if (!IsMarqueeActive)
+            return;
+        UpdateMarquee(x, y);
+        IsMarqueeActive = false;
+        var hits = Nodes.Where(n => RectsOverlapArea(
+                n.Kind == TopologyNodeKind.Rack ? (n.FrameX, n.FrameY, n.FrameW, n.FrameH) : (n.X, n.Y, n.Width, n.Height),
+                (MarqueeX, MarqueeY, MarqueeW, MarqueeH)))
+            .ToList();
+        SetSelection(hits);
+    }
+
+    private static bool RectsOverlapArea((double X, double Y, double W, double H) a, (double X, double Y, double W, double H) b) =>
+        a.X < b.X + b.W && a.X + a.W > b.X && a.Y < b.Y + b.H && a.Y + a.H > b.Y;
     [ObservableProperty] private bool _isLinkMode;
 
     // ── 橡皮筋接线（Node-RED 式：按住锚点拖出预览线，落点成线）──
@@ -338,6 +423,52 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private double _zoom = 1.0;
     [ObservableProperty] private double _zoomCenterX;
     [ObservableProperty] private double _zoomCenterY;
+
+    /// <summary>底图（机房照片描摹）：显示用绝对路径（空 = 无底图）。</summary>
+    [ObservableProperty] private string _backgroundImagePath = "";
+
+    /// <summary>底图不透明度（0–1，默认 0.35，持久化）。</summary>
+    [ObservableProperty] private double _backgroundOpacity = 0.35;
+
+    /// <summary>底图存储路径（相对布局目录或绝对；导出时写回）。</summary>
+    private string _backgroundImageStored = "";
+
+    /// <summary>设置底图（文件选择由窗口完成）：相对布局目录的路径存相对（可移植），一步可撤销。</summary>
+    public void SetBackground(string imagePath)
+    {
+        PushUndo();
+        _backgroundImageStored = imagePath;
+        ApplyBackgroundPath();
+        MarkDirty();
+    }
+
+    public void ClearBackground()
+    {
+        if (_backgroundImageStored.Length == 0 && BackgroundImagePath.Length == 0)
+            return;
+        PushUndo();
+        _backgroundImageStored = "";
+        BackgroundImagePath = "";
+        MarkDirty();
+    }
+
+    /// <summary>按当前布局文件目录解析存储路径为显示用绝对路径（文件缺失则提示并隐藏底图）。</summary>
+    private void ApplyBackgroundPath()
+    {
+        if (string.IsNullOrWhiteSpace(_backgroundImageStored))
+        {
+            BackgroundImagePath = "";
+            return;
+        }
+        var full = Path.IsPathRooted(_backgroundImageStored)
+            ? _backgroundImageStored
+            : Path.GetFullPath(Path.Combine(
+                TopologyFilePath is null ? Environment.CurrentDirectory : Path.GetDirectoryName(Path.GetFullPath(TopologyFilePath))!,
+                _backgroundImageStored));
+        BackgroundImagePath = File.Exists(full) ? full : "";
+        if (!File.Exists(full))
+            StatusText = $"底图文件不存在：{full}";
+    }
 
     /// <summary>以指定画布点为缩放中心，按倍率缩放（夹紧 0.25x–4x）。</summary>
     public void ZoomAt(double factor, double centerX, double centerY)
@@ -495,7 +626,7 @@ public partial class DesignerViewModel : ObservableObject
         TopologyFilePath = null;
         IsDirty = false;
         _suppressDirty = false;
-        SelectedNode = null;
+        SetSelection(System.Linq.Enumerable.Empty<DesignerNodeViewModel>());
         SelectedLink = null;
         RefreshRackCandidates();
         RecomputeCanvasExtent();
@@ -556,6 +687,9 @@ public partial class DesignerViewModel : ObservableObject
         _nodeSeq = 0;
         SiteName = settings.SiteName;
         TopologyFilePath = path;
+        _backgroundImageStored = settings.BackgroundImage ?? "";
+        BackgroundOpacity = settings.BackgroundOpacity > 0 ? settings.BackgroundOpacity : 0.35;
+        ApplyBackgroundPath();
 
         // 挂起中途布局：逐个 Add 触发的落座会把先加载的成员挪到槽 0，
         // 破坏文件里的原始 Y 序（成员顺序 = 撤销重放/打开保真的关键）
@@ -627,7 +761,7 @@ public partial class DesignerViewModel : ObservableObject
             Links.Add(linkVm);
         }
 
-        SelectedNode = null;
+        SetSelection(System.Linq.Enumerable.Empty<DesignerNodeViewModel>());
         SelectedLink = null;
         IsDirty = false;
         _suppressDirty = false;
@@ -727,6 +861,17 @@ public partial class DesignerViewModel : ObservableObject
 
         try
         {
+            // 底图路径：位于保存目录内则存相对（布局可移植），目录外保留绝对路径
+            if (Path.IsPathRooted(settings.BackgroundImage))
+            {
+                var targetDir = Path.GetDirectoryName(Path.GetFullPath(path))!;
+                var full = Path.GetFullPath(settings.BackgroundImage);
+                if (full.StartsWith(targetDir, StringComparison.OrdinalIgnoreCase))
+                    settings.BackgroundImage = Path.GetRelativePath(targetDir, full);
+                _backgroundImageStored = settings.BackgroundImage;
+                ApplyBackgroundPath();
+            }
+
             TopologyJson.Save(path, settings);
             TopologyFilePath = path;
             IsDirty = false;
@@ -745,6 +890,8 @@ public partial class DesignerViewModel : ObservableObject
     {
         Version = 2,
         SiteName = SiteName.Trim(),
+        BackgroundImage = _backgroundImageStored,
+        BackgroundOpacity = BackgroundOpacity,
         Nodes = Nodes.Select(n => new TopologyNodeSettings
         {
             Id = n.Id,
@@ -955,13 +1102,83 @@ public partial class DesignerViewModel : ObservableObject
             node.PropertyChanged += OnNodePropertyChanged;
             Nodes.Add(node);
             UpdateSnCandidates(node);
-            SelectedNode = node;
+            SelectSingle(node);
             SelectedLink = null;
             RefreshRackCandidates();
             RefreshValidation();
             StatusText = source.Kind == TopologyNodeKind.Device ? "已复制（请分配新的 SN）" : "已复制";
         }
         finally { _captureSuppressed = false; }
+    }
+
+    // ── 对齐 / 分布（多选工具，作用集同组移动排除规则）─────────────
+
+    [RelayCommand]
+    private void AlignLeft()
+    {
+        if (!CanAlignSelection)
+            return;
+        PushUndo();
+        var set = GetMoveSet(SelectedNodes.First());
+        var minX = set.Min(n => n.X);
+        foreach (var n in set)
+            n.X = minX;
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
+    }
+
+    [RelayCommand]
+    private void AlignTop()
+    {
+        if (!CanAlignSelection)
+            return;
+        PushUndo();
+        var set = GetMoveSet(SelectedNodes.First());
+        var minY = set.Min(n => n.Y);
+        foreach (var n in set)
+            n.Y = minY;
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
+    }
+
+    [RelayCommand]
+    private void DistributeHorizontal()
+    {
+        if (!CanDistributeSelection)
+            return;
+        PushUndo();
+        var set = GetMoveSet(SelectedNodes.First()).OrderBy(n => n.X).ToList();
+        var minLeft = set.First().X;
+        var maxRight = set.Max(n => n.X + n.Width);
+        var gap = (maxRight - minLeft - set.Sum(n => n.Width)) / (set.Count - 1);
+        var x = minLeft;
+        foreach (var n in set)
+        {
+            n.X = Snap(x);
+            x += n.Width + gap;
+        }
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
+    }
+
+    [RelayCommand]
+    private void DistributeVertical()
+    {
+        if (!CanDistributeSelection)
+            return;
+        PushUndo();
+        var set = GetMoveSet(SelectedNodes.First()).OrderBy(n => n.Y).ToList();
+        var minTop = set.First().Y;
+        var maxBottom = set.Max(n => n.Y + n.Height);
+        var gap = (maxBottom - minTop - set.Sum(n => n.Height)) / (set.Count - 1);
+        var y = minTop;
+        foreach (var n in set)
+        {
+            n.Y = Snap(y);
+            y += n.Height + gap;
+        }
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
     }
 
     // ── 待摆放设备（采集域 − 已摆放 SN；拖出即摆）────────────────────
@@ -1018,7 +1235,7 @@ public partial class DesignerViewModel : ObservableObject
             node.PropertyChanged += OnNodePropertyChanged;
             Nodes.Add(node);
             UpdateSnCandidates(node);
-            SelectedNode = node;
+            SelectSingle(node);
             SelectedLink = null;
             UpdateMembershipByPosition(node); // 落在机柜框上 → 归属（随后落座）
             ClearDropTargets();
@@ -1120,7 +1337,7 @@ public partial class DesignerViewModel : ObservableObject
 
         node.PropertyChanged += OnNodePropertyChanged;
         Nodes.Add(node);
-        SelectedNode = node;
+        SelectSingle(node);
         SelectedLink = null;
         RefreshRackCandidates();
         RefreshValidation();
@@ -1231,13 +1448,25 @@ public partial class DesignerViewModel : ObservableObject
                 Links.Remove(link);
                 SelectedLink = null;
             }
-            else if (SelectedNode is { } node)
+            else
             {
-                // 删除节点同时删除端点引用它的所有连线
-                foreach (var attached in Links.Where(l => l.FromNode == node || l.ToNode == node).ToList())
-                    Links.Remove(attached);
-                Nodes.Remove(node);
-                SelectedNode = null;
+                var toDelete = SelectedNodes.Count > 0 ? SelectedNodes.ToList()
+                    : SelectedNode is { } single ? new List<DesignerNodeViewModel> { single }
+                    : new List<DesignerNodeViewModel>();
+                foreach (var node in toDelete)
+                {
+                    // 删除节点同时删除端点引用它的所有连线
+                    foreach (var attached in Links.Where(l => l.FromNode == node || l.ToNode == node).ToList())
+                        Links.Remove(attached);
+                    if (node.Kind == TopologyNodeKind.Rack)
+                    {
+                        // 删除机柜：成员解除归属（避免悬空容器引用）
+                        foreach (var member in Nodes.Where(n => string.Equals(n.ContainerId, node.Id, StringComparison.OrdinalIgnoreCase)))
+                            member.ContainerId = "";
+                    }
+                    Nodes.Remove(node);
+                }
+                SetSelection(Array.Empty<DesignerNodeViewModel>());
             }
         }
         finally { _captureSuppressed = false; }
@@ -1250,7 +1479,8 @@ public partial class DesignerViewModel : ObservableObject
 
     public void BeginDrag(DesignerNodeViewModel node)
     {
-        SelectedNode = node;
+        if (!SelectedNodes.Contains(node))
+            SelectSingle(node); // 点选未选中节点 = 单选；已选节点保留多选（组移动）
         SelectedLink = null;
         CloseEditTransaction();
         GuideX = null;
@@ -1274,7 +1504,11 @@ public partial class DesignerViewModel : ObservableObject
             _dragStartSnapshot = null;
             return;
         }
+        var leader = _draggedNode;
         _draggedNode = null;
+        // 组内其余设备也按各自中心判归属（leader 已逐 delta 评估）
+        foreach (var device in GetMoveSet(leader).Where(n => n.Kind == TopologyNodeKind.Device && !ReferenceEquals(n, leader)))
+            UpdateMembershipByPosition(device);
         LayoutAllRacks();
         RecomputeCanvasExtent();
 
@@ -1293,15 +1527,39 @@ public partial class DesignerViewModel : ObservableObject
     {
         var (newX, newY) = SnapWithGuides(node,
             Math.Max(0, node.X + deltaX), Math.Max(0, node.Y + deltaY));
-        if (newX != node.X || newY != node.Y)
+        var dx = newX - node.X;
+        var dy = newY - node.Y;
+        if (dx != 0 || dy != 0)
             _dragMoved = true;
+
         node.X = newX;
         node.Y = newY;
+        // 组移动：多选时其余节点按相同增量（已选机柜的成员由落座跟随，不重复位移）
+        foreach (var other in GetMoveSet(node).Where(n => !ReferenceEquals(n, node)))
+        {
+            other.X = Math.Max(0, Snap(other.X + dx));
+            other.Y = Math.Max(0, Snap(other.Y + dy));
+        }
+
         if (node.Kind == TopologyNodeKind.Device)
             UpdateMembershipByPosition(node);
         else
             LayoutAllRacks();
         RecomputeCanvasExtent();
+    }
+
+    /// <summary>组移动/对齐的作用集：多选时排除已选机柜的成员（它们随机柜落座跟随，避免双份位移）。</summary>
+    private List<DesignerNodeViewModel> GetMoveSet(DesignerNodeViewModel leader)
+    {
+        if (!SelectedNodes.Contains(leader) || SelectedNodes.Count <= 1)
+            return new List<DesignerNodeViewModel> { leader };
+        var selectedRacks = SelectedNodes
+            .Where(n => n.Kind == TopologyNodeKind.Rack)
+            .Select(n => n.Id)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return SelectedNodes
+            .Where(n => !selectedRacks.Contains(n.ContainerId))
+            .ToList();
     }
 
     /// <summary>拖动机柜 = 组移动：父容器模型下移动坐标源 rack.X/Y，子项槽位由落座自动跟随。</summary>
@@ -1402,7 +1660,7 @@ public partial class DesignerViewModel : ObservableObject
     {
         if (!IsLinkMode)
         {
-            SelectedNode = node;
+            SelectSingle(node);
             SelectedLink = null;
             return;
         }
@@ -1519,7 +1777,7 @@ public partial class DesignerViewModel : ObservableObject
     private void SelectLink(DesignerLinkViewModel link)
     {
         SelectedLink = link;
-        SelectedNode = null;
+        SetSelection(System.Linq.Enumerable.Empty<DesignerNodeViewModel>());
     }
 
     // ── 橡皮筋接线（与点选状态机共存的另一条路径）────────────────
@@ -1633,12 +1891,19 @@ public partial class DesignerViewModel : ObservableObject
 
     // ── 属性联动（节点属性编辑 → 脏标记 + 校验刷新）──────────
 
+    /// <summary>SetSelection 内部赋值护栏（防递归重建多选集合）。</summary>
+    private bool _syncingSelection;
+
     partial void OnSelectedNodeChanged(DesignerNodeViewModel? oldValue, DesignerNodeViewModel? newValue)
     {
-        if (oldValue is not null)
-            oldValue.IsSelected = false;
+        if (_syncingSelection)
+            return;
+        // 选择不变量：外部直接赋值 SelectedNode（测试/上下文菜单等）→ 自动同步为单选，
+        // 否则 DeleteSelection 等会读到陈旧的多选集合（真实踩坑：误删非目标节点）
         if (newValue is not null)
-            newValue.IsSelected = true;
+            SetSelection(new[] { newValue });
+        else if (SelectedNodes.Count > 0)
+            SetSelection(Array.Empty<DesignerNodeViewModel>());
     }
 
     private void OnNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)

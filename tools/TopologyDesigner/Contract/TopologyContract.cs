@@ -27,6 +27,12 @@ public class TopologySettings
 
     public string SiteName { get; set; } = "";
 
+    /// <summary>底图图片路径（机房照片描摹；相对布局文件目录或绝对路径）。v2 附加可选字段，主程序忽略。</summary>
+    public string BackgroundImage { get; set; } = "";
+
+    /// <summary>底图不透明度（0–1，默认 0.35）。v2 附加可选字段，主程序忽略。</summary>
+    public double BackgroundOpacity { get; set; } = 0.35;
+
     public List<TopologyNodeSettings> Nodes { get; set; } = new();
     public List<TopologyLinkSettings> Links { get; set; } = new();
 

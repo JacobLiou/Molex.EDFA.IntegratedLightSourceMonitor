@@ -209,6 +209,28 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ScrollViewer>
+                    <!-- 对齐工具（多选时使能）：左对齐/顶对齐/横纵等距分布 -->
+                    <Separator Margin="0,12,0,8" Background="#334466"/>
+                    <TextBlock Text="对齐（多选）" Foreground="#9898B0" FontSize="12" Margin="2,0,0,6"/>
+                    <UniformGrid Columns="2">
+                        <Button Command="{Binding AlignLeftCommand}" Content="左对齐" IsEnabled="{Binding CanAlignSelection}"
+                                Margin="0,0,4,4" Padding="4,2" Cursor="Hand"/>
+                        <Button Command="{Binding AlignTopCommand}" Content="顶对齐" IsEnabled="{Binding CanAlignSelection}"
+                                Margin="0,0,0,4" Padding="4,2" Cursor="Hand"/>
+                        <Button Command="{Binding DistributeHorizontalCommand}" Content="横向等距" IsEnabled="{Binding CanDistributeSelection}"
+                                Margin="0,0,4,0" Padding="4,2" Cursor="Hand"/>
+                        <Button Command="{Binding DistributeVerticalCommand}" Content="纵向等距" IsEnabled="{Binding CanDistributeSelection}"
+                                Padding="4,2" Cursor="Hand"/>
+                    </UniformGrid>
+
+                    <!-- 底图（机房照片描摹）：选择图片 / 清除 / 不透明度 -->
+                    <Separator Margin="0,12,0,8" Background="#334466"/>
+                    <TextBlock Text="底图" Foreground="#9898B0" FontSize="12" Margin="2,0,0,6"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                        <Button Content="选择…" Click="Background_Choose" Padding="6,2" Margin="0,0,6,0" Cursor="Hand"/>
+                        <Button Content="清除" Click="Background_Clear" Padding="6,2" Cursor="Hand"/>
+                    </StackPanel>
+                    <Slider Minimum="0" Maximum="1" Value="{Binding BackgroundOpacity, Mode=TwoWay}" SmallChange="0.05" Margin="2,0"/>
                 </StackPanel>
             </Border>
 
@@ -217,12 +239,33 @@
                 <ScrollViewer x:Name="CanvasScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <Grid x:Name="EditCanvas" Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}"
                           MouseMove="EditCanvas_MouseMove" MouseLeftButtonUp="EditCanvas_MouseLeftButtonUp"
+                          MouseLeftButtonDown="EditCanvas_MouseLeftButtonDown"
                           MouseWheel="EditCanvas_MouseWheel" PreviewMouseLeftButtonDown="EditCanvas_PreviewMouseLeftButtonDown">
                         <!-- 缩放：LayoutTransform 以鼠标位置为中心（滚动条随缩放后范围自动调整） -->
                         <Grid.LayoutTransform>
                             <ScaleTransform ScaleX="{Binding Zoom, Mode=OneWay}" ScaleY="{Binding Zoom, Mode=OneWay}"
                                             CenterX="{Binding ZoomCenterX, Mode=OneWay}" CenterY="{Binding ZoomCenterY, Mode=OneWay}"/>
                         </Grid.LayoutTransform>
+
+                        <!-- 底图（机房照片描摹，最底层；空路径隐藏） -->
+                        <Image Source="{Binding BackgroundImagePath, Mode=OneWay}" Opacity="{Binding BackgroundOpacity, Mode=OneWay}"
+                               Stretch="Uniform" Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}"
+                               IsHitTestVisible="False">
+                            <Image.Style>
+                                <Style TargetType="Image">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding BackgroundImagePath, Mode=OneWay}" Value="">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding BackgroundImagePath, Mode=OneWay}" Value="{x:Null}">
+                                            <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Image.Style>
+                        </Image>
+
                         <!-- 机柜包围框层：父子从属可视化——框尺寸自适应子项，拖机柜 = 组移动 -->
                         <ItemsControl ItemsSource="{Binding RackNodes}">
                             <ItemsControl.ItemsPanel>
@@ -391,7 +434,46 @@
                                                                         </Style.Triggers>
                                                                     </Style>
                                                                 </Border.Style>
-                                                                <TextBlock FontFamily="Consolas" Foreground="#B0B0C8" FontSize="11" Text="{Binding TypeBadge, Mode=OneWay}"/>
+                                                                <StackPanel Orientation="Horizontal">
+                                                                    <!-- 设备类型图标库：PD 闪电 / WM λ / WBA 温度计 / 默认方块 -->
+                                                                    <ContentControl Margin="0,0,4,0" VerticalAlignment="Center">
+                                                                        <ContentControl.Style>
+                                                                            <Style TargetType="ContentControl">
+                                                                                <Setter Property="Content">
+                                                                                    <Setter.Value>
+                                                                                        <TextBlock Text="▣" Foreground="#9898B0" FontSize="11"/>
+                                                                                    </Setter.Value>
+                                                                                </Setter>
+                                                                                <Style.Triggers>
+                                                                                    <DataTrigger Binding="{Binding DeviceType}" Value="Pd">
+                                                                                        <Setter Property="Content">
+                                                                                            <Setter.Value>
+                                                                                                <Path Data="M6,1 L2,8 H5 L4,13 L10,5 H7 L8,1 Z"
+                                                                                                      Fill="#448AFF" Stretch="Uniform" Width="10" Height="12"/>
+                                                                                            </Setter.Value>
+                                                                                        </Setter>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding DeviceType}" Value="Wm">
+                                                                                        <Setter Property="Content">
+                                                                                            <Setter.Value>
+                                                                                                <TextBlock Text="λ" Foreground="#00E676" FontSize="12" FontFamily="Segoe UI"/>
+                                                                                            </Setter.Value>
+                                                                                        </Setter>
+                                                                                    </DataTrigger>
+                                                                                    <DataTrigger Binding="{Binding DeviceType}" Value="Wba">
+                                                                                        <Setter Property="Content">
+                                                                                            <Setter.Value>
+                                                                                                <Path Data="M5,1 A2,2 0 0,0 3,3 V8 A3.5,3.5 0 1,0 7,8 V3 A2,2 0 0,0 5,1 Z"
+                                                                                                      Fill="#FFAB00" Stretch="Uniform" Width="10" Height="12"/>
+                                                                                            </Setter.Value>
+                                                                                        </Setter>
+                                                                                    </DataTrigger>
+                                                                                </Style.Triggers>
+                                                                            </Style>
+                                                                        </ContentControl.Style>
+                                                                    </ContentControl>
+                                                                    <TextBlock FontFamily="Consolas" Foreground="#B0B0C8" FontSize="11" Text="{Binding TypeBadge, Mode=OneWay}" VerticalAlignment="Center"/>
+                                                                </StackPanel>
                                                             </Border>
                                                             <TextBlock Text="{Binding Label}" Foreground="#9898B0" FontSize="11" VerticalAlignment="Center"/>
                                                         </DockPanel>
@@ -445,6 +527,24 @@
                                 </Style>
                             </Line.Style>
                         </Line>
+
+                        <!-- 框选矩形（空白处拖出选区；Canvas 包装使 Canvas.Left/Top 生效） -->
+                        <Canvas IsHitTestVisible="False">
+                            <Rectangle Width="{Binding MarqueeW, Mode=OneWay}" Height="{Binding MarqueeH, Mode=OneWay}"
+                                       Canvas.Left="{Binding MarqueeX, Mode=OneWay}" Canvas.Top="{Binding MarqueeY, Mode=OneWay}"
+                                       Stroke="#29B6F6" StrokeThickness="1" StrokeDashArray="4 2" Fill="#29B6F618">
+                                <Rectangle.Style>
+                                    <Style TargetType="Rectangle">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsMarqueeActive, Mode=OneWay}" Value="True">
+                                                <Setter Property="Visibility" Value="Visible"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Rectangle.Style>
+                            </Rectangle>
+                        </Canvas>
 
                         <!-- 橡皮筋接线预览线（源锚点 → 鼠标位置；仅连线模式拖拽中可见） -->
                         <Line X1="{Binding WireX1, Mode=OneWay}" Y1="{Binding WireY1, Mode=OneWay}"

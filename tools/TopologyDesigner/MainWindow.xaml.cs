@@ -5,7 +5,9 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Microsoft.Win32;
 using Ellipse = System.Windows.Shapes.Ellipse;
+using Polyline = System.Windows.Shapes.Polyline;
 using TopologyDesigner.ViewModels;
 using TopologyDesigner.Contract;
 
@@ -133,6 +135,12 @@ public partial class MainWindow : Window
             return;
         }
 
+        if ((Keyboard.Modifiers & ModifierKeys.Control) != 0)
+        {
+            _viewModel.ToggleInSelection(node); // Ctrl+点击 = 加选/减选（不进入拖拽）
+            return;
+        }
+
         _viewModel.BeginDrag(node);
     }
 
@@ -188,6 +196,21 @@ public partial class MainWindow : Window
         }
     }
 
+    // ── 底图选择 / 清除 ────────────────────────────────────────────
+
+    private void Background_Choose(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = "选择机房底图（照片描摹）",
+            Filter = "图片 (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp|所有文件 (*.*)|*.*"
+        };
+        if (dialog.ShowDialog() == true)
+            _viewModel.SetBackground(dialog.FileName);
+    }
+
+    private void Background_Clear(object sender, RoutedEventArgs e) => _viewModel.ClearBackground();
+
     // ── 待摆放面板拖出摆放 ──────────────────────────────────────────
 
     private UnplacedDeviceEntry? _pendingPlace;
@@ -233,6 +256,19 @@ public partial class MainWindow : Window
         e.Handled = true; // 阻止冒泡到 Thumb（避免误触发节点拖拽/点选）
     }
 
+    private void EditCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_spacePan || _viewModel.IsLinkMode)
+            return; // 平移/连线模式不框选
+        if (e.OriginalSource is Polyline)
+            return; // 线上 = 选中连线（其事件已处理选择）
+
+        var p = e.GetPosition(EditCanvas);
+        _viewModel.BeginMarquee(p.X, p.Y); // 空白处按下 = 框选（节点上由 Thumb 吞事件不到这里）
+        Mouse.Capture(EditCanvas);
+        e.Handled = true;
+    }
+
     private void EditCanvas_MouseMove(object sender, MouseEventArgs e)
     {
         if (_panStart is { } panOrigin)
@@ -244,6 +280,11 @@ public partial class MainWindow : Window
         }
 
         var p = e.GetPosition(EditCanvas);
+        if (_viewModel.IsMarqueeActive)
+        {
+            _viewModel.UpdateMarquee(p.X, p.Y);
+            return;
+        }
         if (_pendingPlace is not null)
         {
             _viewModel.PreviewDropTarget(p.X, p.Y); // 待摆放拖出：悬停机柜高亮预览
@@ -289,6 +330,12 @@ public partial class MainWindow : Window
         }
 
         var p = e.GetPosition(EditCanvas);
+        if (_viewModel.IsMarqueeActive)
+        {
+            _viewModel.EndMarquee(p.X, p.Y);
+            Mouse.Capture(null);
+            return;
+        }
         if (_pendingPlace is not null)
         {
             _viewModel.PlaceUnplaced(_pendingPlace.Sn, _pendingPlace.DeviceType, p.X, p.Y);
@@ -790,6 +837,93 @@ public partial class MainWindow : Window
         if (Math.Abs(_viewModel.Zoom - 1.0) > 0.001)
             failures.Add($"zoom: restore to 1.0 failed (Zoom={_viewModel.Zoom})");
         App.Log("SELFTEST zoom: center/min-clamp/max-clamp/restore all verified");
+
+        // 18) 多选/框选/对齐/分布/组操作
+        // 18a) 框选：两个自由节点位置构造选区 → 命中 2 个
+        var msA = _viewModel.Nodes.First(n => n.Id == "station-a12");
+        var msB = _viewModel.Nodes.First(n => n.Id == "split-1");
+        var msMinX = Math.Min(msA.X, msB.X) - 5;
+        var msMinY = Math.Min(msA.Y, msB.Y) - 5;
+        var msMaxX = Math.Max(msA.X + msA.Width, msB.X + msB.Width) + 5;
+        var msMaxY = Math.Max(msA.Y + msA.Height, msB.Y + msB.Height) + 5;
+        _viewModel.BeginMarquee(msMinX, msMinY);
+        _viewModel.UpdateMarquee(msMaxX, msMaxY);
+        _viewModel.EndMarquee(msMaxX, msMaxY);
+        if (_viewModel.SelectedNodes.Count != 2 || !_viewModel.SelectedNodes.Contains(msA) || !_viewModel.SelectedNodes.Contains(msB))
+            failures.Add($"marquee: expected [station-a12, split-1], got [{string.Join(",", _viewModel.SelectedNodes.Select(n => n.Id))}]");
+        if (!_viewModel.CanAlignSelection)
+            failures.Add("marquee: CanAlignSelection should be true for 2 selections");
+
+        // 18b) 左对齐收敛 minX + 撤销恢复各自原值（撤销重建 VM，重新解析引用）
+        var a0 = msA.X;
+        var b0 = msB.X;
+        var expectMinX = Math.Min(a0, b0);
+        _viewModel.AlignLeftCommand.Execute(null);
+        if (msA.X != expectMinX || msB.X != expectMinX)
+            failures.Add($"align-left: X not converged to {expectMinX} (a={msA.X} b={msB.X})");
+        _viewModel.UndoCommand.Execute(null);
+        var msA2 = _viewModel.Nodes.First(n => n.Id == "station-a12");
+        var msB2 = _viewModel.Nodes.First(n => n.Id == "split-1");
+        if (msA2.X != a0 || msB2.X != b0)
+            failures.Add("align-left: undo did not restore positions");
+
+        // 18c) 组移动：多选后拖 leader，其余按相同增量（相对位置保持）
+        _viewModel.SetSelection(new[] { msA2, msB2 });
+        var ax = msA2.X;
+        var bx = msB2.X;
+        var ay = msA2.Y;
+        var by = msB2.Y;
+        _viewModel.BeginDrag(msA2);
+        _viewModel.Drag(msA2, 40, 20);
+        _viewModel.EndDrag();
+        var actualDx = msA2.X - ax;
+        var actualDy = msA2.Y - ay;
+        if (Math.Abs(msB2.X - bx - actualDx) > 0.01 || Math.Abs(msB2.Y - by - actualDy) > 0.01)
+            failures.Add($"group-move: follower moved ({msB2.X - bx},{msB2.Y - by}), leader moved ({actualDx},{actualDy})");
+
+        // 18d) 横向等距分布（3 个自由节点）：相邻 gap 一致（±网格容差）
+        var d1 = msA2;
+        var d2 = msB2;
+        var d3 = _viewModel.Nodes.First(n => n.Id == "station-a13");
+        _viewModel.SetSelection(new[] { d1, d2, d3 });
+        _viewModel.DistributeHorizontalCommand.Execute(null);
+        var sorted = new[] { d1, d2, d3 }.OrderBy(n => n.X).ToList();
+        var gap1 = sorted[1].X - (sorted[0].X + sorted[0].Width);
+        var gap2 = sorted[2].X - (sorted[1].X + sorted[1].Width);
+        if (Math.Abs(gap1 - gap2) > 10)
+            failures.Add($"distribute-h: gaps unequal ({gap1} vs {gap2})");
+
+        // 18e) 组删除：多选两个节点一并删除，撤销整体恢复
+        _viewModel.SetSelection(new[] { d1, d3 });
+        var countBeforeDel = _viewModel.Nodes.Count;
+        _viewModel.DeleteSelectionCommand.Execute(null);
+        if (_viewModel.Nodes.Count != countBeforeDel - 2)
+            failures.Add($"group-delete: expected -2 nodes, got {countBeforeDel - _viewModel.Nodes.Count}");
+        _viewModel.UndoCommand.Execute(null);
+        if (_viewModel.Nodes.Count != countBeforeDel)
+            failures.Add("group-delete: undo did not restore both nodes");
+        App.Log("SELFTEST multi: marquee/align-left+undo/group-move/distribute/group-delete all verified");
+
+        // 19) 底图：设置/持久化 round-trip（v2 附加字段，主程序忽略）+ 清除
+        _viewModel.SetBackground("floorplan-demo.png");
+        var exportedBg = _viewModel.ExportSettings();
+        if (exportedBg.BackgroundImage != "floorplan-demo.png")
+            failures.Add($"background: stored '{exportedBg.BackgroundImage}'");
+        if (exportedBg.BackgroundOpacity <= 0)
+            failures.Add("background: opacity should be > 0");
+        var tempBgPath = Path.Combine(Path.GetTempPath(), $"designer-bg-{Guid.NewGuid():N}.json");
+        try
+        {
+            TopologyJson.Save(tempBgPath, exportedBg);
+            var reloadedBg = TopologyJson.Load(tempBgPath);
+            if (reloadedBg.BackgroundImage != "floorplan-demo.png" || reloadedBg.BackgroundOpacity <= 0)
+                failures.Add("background: round-trip lost fields");
+        }
+        finally { try { File.Delete(tempBgPath); } catch { } }
+        _viewModel.ClearBackground();
+        if (_viewModel.ExportSettings().BackgroundImage != "")
+            failures.Add("background: ClearBackground did not clear stored path");
+        App.Log("SELFTEST background: set/round-trip/clear verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
