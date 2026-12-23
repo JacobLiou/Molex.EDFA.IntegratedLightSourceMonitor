@@ -48,6 +48,8 @@ public class AcquisitionService : IAcquisitionService
     public event Action<WavelengthTableSnapshot>? WavelengthTableUpdated;
     public event Action<IReadOnlyDictionary<string, WbaTelemetrySnapshot>>? WbaTelemetryAcquired;
     public event Action<DateTime>? AcquisitionCycleCompleted;
+    public event Action<AcquisitionSampleResult>? SourceSampleCompleted;
+    public event Action<StorageWriteResult>? StorageWriteCompleted;
     public event Action<bool>? PdConnectionChanged;
     public event Action<IReadOnlyDictionary<string, bool>>? PdDeviceConnectionChanged;
 
@@ -245,6 +247,9 @@ public class AcquisitionService : IAcquisitionService
                     var readChannelCount = orderedChannels.Max(c => c.ChannelIndex) + 1;
                     if (!_pdDriverManager.TryReadPower(deviceSn, readChannelCount, out var powers))
                     {
+                        SourceSampleCompleted.SafeInvoke(new AcquisitionSampleResult(
+                            $"PD:{deviceSn}", AcquisitionSourceKind.Pd, deviceSn, now,
+                            false, 0, false), nameof(SourceSampleCompleted));
                         _deviceReconnectCounters[deviceSn] = _deviceReconnectCounters.GetValueOrDefault(deviceSn) + 1;
                         if (_deviceReconnectCounters[deviceSn] % 30 == 0)
                         {
@@ -257,6 +262,9 @@ public class AcquisitionService : IAcquisitionService
 
                     _deviceReconnectCounters[deviceSn] = 0;
                     _deviceStates[deviceSn] = true;
+                    SourceSampleCompleted.SafeInvoke(new AcquisitionSampleResult(
+                        $"PD:{deviceSn}", AcquisitionSourceKind.Pd, deviceSn, now,
+                        true, orderedChannels.Count, true), nameof(SourceSampleCompleted));
 
                     for (int i = 0; i < orderedChannels.Count; i++)
                     {
@@ -284,9 +292,16 @@ public class AcquisitionService : IAcquisitionService
                     try
                     {
                         wlTable = await BuildWavelengthTableSnapshotAsync(now, ct);
+                        var validCount = wlTable.Rows.Count(r => r.IsValid);
+                        SourceSampleCompleted.SafeInvoke(new AcquisitionSampleResult(
+                            "WM", AcquisitionSourceKind.Wm, wlTable.QueryDeviceId ?? "WM", now,
+                            validCount > 0, validCount, true), nameof(SourceSampleCompleted));
                     }
                     catch (Exception ex)
                     {
+                        SourceSampleCompleted.SafeInvoke(new AcquisitionSampleResult(
+                            "WM", AcquisitionSourceKind.Wm, "WM", now,
+                            false, 0, false, ex.Message), nameof(SourceSampleCompleted));
                         _logger.LogWarning(ex, "Wavelength table sweep failed");
                     }
                 }
@@ -297,6 +312,10 @@ public class AcquisitionService : IAcquisitionService
                     // 串行版在 30+ 台时会把 5s PD 采样拖垮（规模适配，TASK-005）
                     foreach (var (wbaSn, wbaTelemetry) in _wbaDeviceManager.ReadAllTelemetry())
                     {
+                        var success = wbaTelemetry != null;
+                        SourceSampleCompleted.SafeInvoke(new AcquisitionSampleResult(
+                            $"WBA:{wbaSn}", AcquisitionSourceKind.Wba, wbaSn, now,
+                            success, success ? 1 : 0, success), nameof(SourceSampleCompleted));
                         if (wbaTelemetry != null)
                             wbaBatch[wbaSn] = wbaTelemetry;
                     }
@@ -309,27 +328,13 @@ public class AcquisitionService : IAcquisitionService
                         LastWavelengthTable = wlTable;
                         WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
                         await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
-                        try
-                        {
-                            await PersistWmSnapshotAsync(db, wlTable, ct);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Failed to persist WM trend snapshot");
-                        }
+                        await PersistWmSnapshotTrackedAsync(db, wlTable, ct);
                     }
 
                     if (wbaBatch.Count > 0)
                     {
                         WbaTelemetryAcquired.SafeInvoke(wbaBatch, nameof(WbaTelemetryAcquired));
-                        try
-                        {
-                            await PersistWbaBatchAsync(db, wbaBatch, ct);
-                        }
-                        catch (Exception ex)
-                        {
-                            _logger.LogError(ex, "Failed to persist WBA trend batch");
-                        }
+                        await PersistWbaBatchTrackedAsync(db, wbaBatch, ct);
                     }
 
                     _sampleCount++;
@@ -348,27 +353,13 @@ public class AcquisitionService : IAcquisitionService
                     LastWavelengthTable = wlTable;
                     WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
                     await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
-                    try
-                    {
-                        await PersistWmSnapshotAsync(db, wlTable, ct);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to persist WM trend snapshot");
-                    }
+                    await PersistWmSnapshotTrackedAsync(db, wlTable, ct);
                 }
 
                 if (wbaBatch.Count > 0)
                 {
                     WbaTelemetryAcquired.SafeInvoke(wbaBatch, nameof(WbaTelemetryAcquired));
-                    try
-                    {
-                        await PersistWbaBatchAsync(db, wbaBatch, ct);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Failed to persist WBA trend batch");
-                    }
+                    await PersistWbaBatchTrackedAsync(db, wbaBatch, ct);
                 }
 
                 _sampleCount++;
@@ -379,9 +370,13 @@ public class AcquisitionService : IAcquisitionService
                     {
                         db.MeasurementRecords.AddRange(batch.Values);
                         await db.SaveChangesAsync(ct);
+                        StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Pd, true),
+                            nameof(StorageWriteCompleted));
                     }
                     catch (Exception ex)
                     {
+                        StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Pd, false, ex.Message),
+                            nameof(StorageWriteCompleted));
                         _logger.LogError(ex, "Failed to write measurement batch to DB");
                     }
                 }
@@ -449,6 +444,40 @@ public class AcquisitionService : IAcquisitionService
                 throw new InvalidOperationException("DeviceSN must not be empty in Driver.Devices");
             if (string.IsNullOrWhiteSpace(device.UsbAddress))
                 throw new InvalidOperationException($"UsbAddress must not be empty for device {device.DeviceSN}");
+        }
+    }
+
+    private async Task PersistWmSnapshotTrackedAsync(MonitorDbContext db, WavelengthTableSnapshot snapshot,
+        CancellationToken ct)
+    {
+        try
+        {
+            await PersistWmSnapshotAsync(db, snapshot, ct);
+            StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Wm, true),
+                nameof(StorageWriteCompleted));
+        }
+        catch (Exception ex)
+        {
+            StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Wm, false, ex.Message),
+                nameof(StorageWriteCompleted));
+            _logger.LogError(ex, "Failed to persist WM trend snapshot");
+        }
+    }
+
+    private async Task PersistWbaBatchTrackedAsync(MonitorDbContext db,
+        IReadOnlyDictionary<string, WbaTelemetrySnapshot> batch, CancellationToken ct)
+    {
+        try
+        {
+            await PersistWbaBatchAsync(db, batch, ct);
+            StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Wba, true),
+                nameof(StorageWriteCompleted));
+        }
+        catch (Exception ex)
+        {
+            StorageWriteCompleted.SafeInvoke(new StorageWriteResult(StorageStreamKind.Wba, false, ex.Message),
+                nameof(StorageWriteCompleted));
+            _logger.LogError(ex, "Failed to persist WBA trend batch");
         }
     }
 

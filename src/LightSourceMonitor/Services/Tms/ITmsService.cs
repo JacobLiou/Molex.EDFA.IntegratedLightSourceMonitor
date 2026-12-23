@@ -1,3 +1,5 @@
+using LightSourceMonitor.Models;
+
 namespace LightSourceMonitor.Services.Tms;
 
 /// <summary>
@@ -17,4 +19,7 @@ public interface ITmsService
 
     /// <summary>最近一轮同步状态摘要（设置页展示）。</summary>
     string SyncStatusSummary { get; }
+
+    /// <summary>结构化最近执行结果（运行健康页；失败与无新数据严格区分）。</summary>
+    TmsSyncSnapshot SyncStatus { get; }
 }

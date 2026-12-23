@@ -10,6 +10,12 @@ public class EmailConfig
     public string Recipients { get; set; } = "";
     public AlarmLevel MinAlarmLevel { get; set; } = AlarmLevel.Critical;
 
+    /// <summary>每日健康邮件默认关闭，避免部署/演示时在未确认通知策略前自动发信。</summary>
+    public bool DailyHealthEnabled { get; set; }
+    public int DailyHealthHour { get; set; } = 8;
+    public string LastDailyHealthReportDate { get; set; } = "";
+    public DateTimeOffset? LastDailyHealthSuccessAt { get; set; }
+
     /// <summary>将收件人存储串拆分为单个地址（容忍 ';' / ',' 混用与空白，忽略空项）。</summary>
     public static List<string> SplitRecipients(string? recipients) =>
         (recipients ?? "")

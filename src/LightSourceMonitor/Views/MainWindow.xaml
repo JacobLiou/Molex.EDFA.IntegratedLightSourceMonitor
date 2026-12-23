@@ -26,6 +26,9 @@
         <DataTemplate DataType="{x:Type vm:AlarmViewModel}">
             <views:AlarmPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HealthViewModel}">
+            <views:HealthPage/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <views:SettingsPage/>
         </DataTemplate>
@@ -72,8 +75,9 @@
                     <TextBlock Text="{Binding LastAcquisitionTime}" Foreground="#E8E8F0" FontFamily="Consolas"
                                VerticalAlignment="Center" Margin="0,0,20,0"/>
 
+                    <TextBlock Text="{DynamicResource App.SourceStatusLabel}" Foreground="#9898B0" VerticalAlignment="Center" Margin="0,0,5,0"/>
                     <!-- 全局塔灯：绿=正常（呼吸）黄=该关注（常亮）红=该行动/失明（闪烁），悬停看明细 -->
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,16,0"
                                 ToolTip="{Binding GlobalStatusTooltip}">
                         <Ellipse Width="18" Height="18" Margin="0,0,8,0" VerticalAlignment="Center">
                             <Ellipse.Style>
@@ -135,6 +139,17 @@
                         <TextBlock Text="{Binding GlobalStatusText}" Foreground="#E8E8F0" VerticalAlignment="Center"
                                    FontWeight="SemiBold"/>
                     </StackPanel>
+
+                    <Button Command="{Binding ShowHealthCommand}" Cursor="Hand" Background="Transparent"
+                            AutomationProperties.Name="{DynamicResource App.SystemHealthButton}"
+                            BorderThickness="0" Padding="4" ToolTip="{Binding SystemHealthTooltip}">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource App.SystemHealthLabel}" Foreground="#9898B0" Margin="0,0,5,0"/>
+                            <Ellipse Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                                     Fill="{Binding SystemHealth, Converter={StaticResource HealthLevelToBrush}}"/>
+                            <TextBlock Text="{Binding SystemHealthText}" Foreground="#E8E8F0" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </Grid>
         </Border>
@@ -181,6 +196,7 @@
                     <ListBoxItem Content="{DynamicResource Nav.Topology}" Tag="🗺"/>
                     <ListBoxItem Content="{DynamicResource Nav.Trend}" Tag="📈"/>
                     <ListBoxItem Content="{DynamicResource Nav.Alarm}" Tag="🔔"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Health}" Tag="H"/>
                     <ListBoxItem Content="{DynamicResource Nav.Settings}" Tag="⚙"/>
                 </ListBox>
             </DockPanel>

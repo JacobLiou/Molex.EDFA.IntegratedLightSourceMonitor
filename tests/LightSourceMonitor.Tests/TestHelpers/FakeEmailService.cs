@@ -10,7 +10,9 @@ public sealed class FakeEmailService : IEmailService
         double? SpecMin, double? SpecMax);
 
     public List<Call> Calls { get; } = new();
+    public List<(string Subject, string Body)> HealthCalls { get; } = new();
     public Exception? ThrowOnSend { get; set; }
+    public EmailDeliverySnapshot DeliveryStatus { get; private set; } = new();
 
     public Task SendAlarmEmailAsync(
         AlarmEvent alarm,
@@ -27,4 +29,19 @@ public sealed class FakeEmailService : IEmailService
     }
 
     public Task SendTestEmailAsync() => Task.CompletedTask;
+
+    public Task SendHealthEmailAsync(string subject, string plainTextBody,
+        CancellationToken cancellationToken = default)
+    {
+        HealthCalls.Add((subject, plainTextBody));
+        DeliveryStatus = DeliveryStatus with { LastAttemptAt = DateTimeOffset.Now, Operation = "Health" };
+        if (ThrowOnSend != null)
+        {
+            DeliveryStatus = DeliveryStatus with { LastError = ThrowOnSend.Message };
+            throw ThrowOnSend;
+        }
+
+        DeliveryStatus = DeliveryStatus with { LastSuccessAt = DateTimeOffset.Now, LastError = null };
+        return Task.CompletedTask;
+    }
 }

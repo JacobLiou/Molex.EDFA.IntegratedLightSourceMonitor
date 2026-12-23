@@ -145,7 +145,6 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
         _acquisitionService.DataAcquired += OnDataAcquired;
         _acquisitionService.WavelengthTableUpdated += OnWavelengthTableUpdated;
         _acquisitionService.WbaTelemetryAcquired += OnWbaTelemetryAcquired;
-        _acquisitionService.AcquisitionCycleCompleted += OnAcquisitionCycleCompleted;
         _acquisitionService.PdConnectionChanged += OnPdConnectionChanged;
         _acquisitionService.PdDeviceConnectionChanged += OnPdDeviceConnectionChanged;
         _alarmService.AlarmRaised += OnAlarmRaised;
@@ -477,7 +476,6 @@ public partial class OverviewViewModel : ObservableObject, IDisposable
         _acquisitionService.DataAcquired -= OnDataAcquired;
         _acquisitionService.WavelengthTableUpdated -= OnWavelengthTableUpdated;
         _acquisitionService.WbaTelemetryAcquired -= OnWbaTelemetryAcquired;
-        _acquisitionService.AcquisitionCycleCompleted -= OnAcquisitionCycleCompleted;
         _acquisitionService.PdConnectionChanged -= OnPdConnectionChanged;
         _acquisitionService.PdDeviceConnectionChanged -= OnPdDeviceConnectionChanged;
         _alarmService.AlarmRaised -= OnAlarmRaised;

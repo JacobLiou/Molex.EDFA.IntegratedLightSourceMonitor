@@ -15,6 +15,7 @@
             <conv:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
             <conv:LocalizedFormatConverter x:Key="LocFormat"/>
             <conv:TopologyZoneToBrushConverter x:Key="ZoneToBrush"/>
+            <conv:HealthLevelToBrushConverter x:Key="HealthLevelToBrush"/>
 
             <!-- Global Styles -->
             <Style x:Key="MonoValueText" TargetType="TextBlock">

@@ -29,8 +29,14 @@ public class TmsUploadService : BackgroundService, ITmsService
     private readonly ILogger<TmsUploadService> _logger;
     private readonly HttpClient _httpClient;
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
+    private bool _cycleHadFailure;
+    private string? _cycleFailureError;
 
     public string SyncStatusSummary { get; private set; } = Services.Localization.L10n.Get("Common.NotRun");
+    public TmsSyncSnapshot SyncStatus { get; private set; } = new()
+    {
+        Summary = Services.Localization.L10n.Get("Common.NotRun")
+    };
 
     public TmsUploadService(
         IServiceProvider services,
@@ -70,6 +76,7 @@ public class TmsUploadService : BackgroundService, ITmsService
             {
                 _logger.LogError(ex, "TMS upload cycle failed");
                 SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.CycleError", ex.Message);
+                SyncStatus = SyncStatus with { LastError = ex.Message, Summary = SyncStatusSummary };
             }
         }
 
@@ -83,17 +90,22 @@ public class TmsUploadService : BackgroundService, ITmsService
         if (!config.IsEnabled)
         {
             SyncStatusSummary = Services.Localization.L10n.Get("Tms.Disabled");
+            SyncStatus = SyncStatus with { LastError = null, Summary = SyncStatusSummary };
             return;
         }
 
+        SyncStatus = SyncStatus with { LastAttemptAt = DateTimeOffset.Now };
         var simulated = IsSimulatedMode(config);
         if (!simulated && string.IsNullOrWhiteSpace(config.BaseUrl))
         {
             SyncStatusSummary = Services.Localization.L10n.Get("Tms.NoBaseUrl");
+            SyncStatus = SyncStatus with { LastError = SyncStatusSummary, Summary = SyncStatusSummary };
             _logger.LogWarning("TMS upload skipped: Rest mode without BaseUrl");
             return;
         }
 
+        _cycleHadFailure = false;
+        _cycleFailureError = null;
         using var scope = _services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
 
@@ -102,17 +114,37 @@ public class TmsUploadService : BackgroundService, ITmsService
         var uploadedWba = await UploadWbaAsync(db, config, simulated, cancellationToken);
         var total = uploadedPd + uploadedWm + uploadedWba;
 
+        if (total > 0)
+            await _runtimeJsonConfig.SaveTmsAsync(config, cancellationToken);
+
+        if (_cycleHadFailure)
+        {
+            SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.CycleError", _cycleFailureError);
+            SyncStatus = SyncStatus with { LastError = _cycleFailureError, Summary = SyncStatusSummary };
+            return;
+        }
+
         if (total == 0)
         {
             SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.NoData",
                 ModeText(simulated), config.LastPdSyncedId, config.LastWmSyncedId, config.LastWbaSyncedId);
+            SyncStatus = SyncStatus with
+            {
+                LastSuccessAt = DateTimeOffset.Now,
+                LastError = null,
+                Summary = SyncStatusSummary
+            };
             return;
         }
 
-        // 游标推进后持久化——重启从新游标继续，不重传历史
-        await _runtimeJsonConfig.SaveTmsAsync(config, cancellationToken);
         SyncStatusSummary = Services.Localization.L10n.GetFormat("Tms.Uploaded",
             ModeText(simulated), uploadedPd, uploadedWm, uploadedWba, DateTime.Now.ToString("HH:mm:ss"));
+        SyncStatus = SyncStatus with
+        {
+            LastSuccessAt = DateTimeOffset.Now,
+            LastError = null,
+            Summary = SyncStatusSummary
+        };
         _logger.LogInformation(
             "TMS upload cycle done ({Mode}): PD={Pd}, WM={Wm}, WBA={Wba}",
             ModeText(simulated), uploadedPd, uploadedWm, uploadedWba);
@@ -244,6 +276,8 @@ public class TmsUploadService : BackgroundService, ITmsService
             using var response = await _httpClient.SendAsync(request, ct);
             if (!response.IsSuccessStatusCode)
             {
+                _cycleHadFailure = true;
+                _cycleFailureError = $"{(int)response.StatusCode} {response.ReasonPhrase}".Trim();
                 _logger.LogWarning("TMS upload failed: {Url} -> {StatusCode}", url, response.StatusCode);
                 return false;
             }
@@ -252,6 +286,8 @@ public class TmsUploadService : BackgroundService, ITmsService
         }
         catch (Exception ex)
         {
+            _cycleHadFailure = true;
+            _cycleFailureError = ex.Message;
             _logger.LogError(ex, "TMS upload error: {Url}", url);
             return false;
         }

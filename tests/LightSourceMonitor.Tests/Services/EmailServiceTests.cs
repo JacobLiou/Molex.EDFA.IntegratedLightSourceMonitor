@@ -165,6 +165,49 @@ public class EmailServiceTests : IDisposable
         Assert.Contains("通道名称: 未知通道", body);
     }
 
+    [Fact]
+    public async Task HealthEmail_SendsPayloadAndRecordsSuccess()
+    {
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com" };
+
+        await _service.SendHealthEmailAsync("Health subject", "line1\r\nline2");
+
+        var request = Assert.Single(await _server.WaitRequestsAsync(1));
+        using var doc = JsonDocument.Parse(request.Body);
+        Assert.Equal("Health subject", doc.RootElement.GetProperty("subject").GetString());
+        Assert.Equal("line1<br/>line2", doc.RootElement.GetProperty("body").GetString());
+        Assert.Equal("Health", _service.DeliveryStatus.Operation);
+        Assert.NotNull(_service.DeliveryStatus.LastSuccessAt);
+        Assert.Null(_service.DeliveryStatus.LastError);
+    }
+
+    [Fact]
+    public async Task HealthEmail_HttpFailureRecordsError()
+    {
+        _server.ResponseStatus = System.Net.HttpStatusCode.InternalServerError;
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com" };
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.SendHealthEmailAsync("Health subject", "body"));
+
+        Assert.Contains("500", _service.DeliveryStatus.LastError);
+        Assert.Equal(1, _service.DeliveryStatus.ConsecutiveFailures);
+        Assert.Null(_service.DeliveryStatus.LastSuccessAt);
+    }
+
+    [Fact]
+    public async Task HealthEmail_Unconfigured_ThrowsWithoutNetwork()
+    {
+        _config.Email = new() { ApiUrl = "", Recipients = "" };
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.SendHealthEmailAsync("Health subject", "body"));
+
+        Assert.Contains("未配置", ex.Message);
+        Assert.Empty(_server.Requests);
+        Assert.NotNull(_service.DeliveryStatus.LastError);
+    }
+
     public void Dispose()
     {
         _provider.Dispose();

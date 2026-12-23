@@ -151,6 +151,9 @@ public class TmsUploadServiceTests : IDisposable
         await _service.RunUploadCycleAsync(); // 不应抛出
         await _server.WaitRequestsAsync(1);
         Assert.Equal(0, _config.Tms.LastPdSyncedId); // 游标不推进
+        Assert.NotNull(_service.SyncStatus.LastError);
+        Assert.Null(_service.SyncStatus.LastSuccessAt);
+        Assert.DoesNotContain("无新数据", _service.SyncStatusSummary);
 
         // 服务恢复后重试整窗（at-least-once）
         _server.ResponseStatus = System.Net.HttpStatusCode.OK;
@@ -158,6 +161,8 @@ public class TmsUploadServiceTests : IDisposable
         var requests = await _server.WaitRequestsAsync(2);
         Assert.Equal(2, requests.Count);
         Assert.True(_config.Tms.LastPdSyncedId > 0);
+        Assert.Null(_service.SyncStatus.LastError);
+        Assert.NotNull(_service.SyncStatus.LastSuccessAt);
     }
 
     [Fact]

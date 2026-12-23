@@ -16,6 +16,8 @@ public interface IAcquisitionService
     event Action<WavelengthTableSnapshot>? WavelengthTableUpdated;
     event Action<IReadOnlyDictionary<string, WbaTelemetrySnapshot>>? WbaTelemetryAcquired;
     event Action<DateTime>? AcquisitionCycleCompleted; // 采集周期完成，传递统一的采集时间戳
+    event Action<AcquisitionSampleResult>? SourceSampleCompleted;
+    event Action<StorageWriteResult>? StorageWriteCompleted;
     event Action<bool>? PdConnectionChanged;
     event Action<IReadOnlyDictionary<string, bool>>? PdDeviceConnectionChanged;
     Task StartAsync(CancellationToken cancellationToken = default);

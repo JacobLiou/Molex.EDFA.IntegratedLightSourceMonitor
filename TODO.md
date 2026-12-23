@@ -26,6 +26,7 @@
 | 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 设备身份特征 | WBA 读模块信息（0x06：vendor/PN/SN/FW/HW）、PD 暴露 USB 描述符身份 + MFG 全文存档进诊断报告；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份，换口不丢数据连续性）；WBA 并行批量读取（30 台墙钟 60s→2s） | `WbaDriver.ReadModuleInfo` / `PdArrayDriver.EnumerateIdentities` / `WbaDeviceManager.ReadAllTelemetry`，真机验证 COM11 Nistica SN=Z021E60181，见 [TASK-005](tasks/TASK-005-设备身份特征读取.md) |
+| 监控自身健康 | 顶栏「光源 / 自身」双状态 + 数据可信截至；健康页呈现 PD/WM/WBA 新鲜度、SQLite、邮件、TMS；采集/存储静默检测与 30min 节流自告警；每日健康邮件（默认关闭，持久化当日游标，失败 15min 重试） | `Services/Health` + `HealthViewModel`；287 项测试全绿 + Simulated UIA 五数据源验证，见 [验证策略](docs/verification/验证策略.md) §7 |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
 
 ### 🟡 代码就绪、未真机验证（**当前核心阻塞**）
@@ -106,8 +107,8 @@
 
 ### a. 告警链路强化（无人值守视角的第一优先候选）
 
-- [ ] 每日健康日报（心跳邮件："过去 24h 正常 / 0 告警 / 邮件发送失败 N 次"——链路静默失效探针）
-- [ ] "监控自身心跳"自告警：最后采集时间超 N 分钟 → 发邮件（看门狗只覆盖进程死亡/冻结，管不到"活着但采集停转"）
+- [x] 每日健康日报（已实现：当前健康 + 全部数据源最后成功点 + 24h 告警数 + 存储/通知/TMS 结果；默认关闭，可在健康页启用并设发送小时，持久化当日游标防重启重发，失败 15min 重试；24h 通知失败计数留待持久统计需求）
+- [x] "监控自身心跳"自告警（按 PD/WM/WBA 各自预期周期 3 倍且至少 30s 判静默，SQLite 有待写数据超期或写失败同样判异常；邮件按异常 key 30min 节流，恢复后再次异常可重新通知；看门狗仍负责进程死亡/冻结）
 - [ ] 告警去抖（连续 N 次超限才触发，滤瞬时毛刺）+ 恢复正常通知（防误报疲劳——告警系统的头号死因）
 - [ ] Webhook 通知（Teams / 企业微信 / 钉钉，复用现有 HTTP API + 节流架构；通道选择取决于 §2-D 反馈）
 - [ ] 车间塔灯 / 蜂鸣器（USB 继电器或串口控制，工业现场最直接）
@@ -169,3 +170,4 @@
 | 2026-12-22 | 主窗口全局状态塔灯完成（死灯→物理塔灯）：AlarmService 新增活跃区带追踪（每周期评估刷新通道 正常/接近/超限，恢复即回绿，陈旧 15min 防呆）聚合 GlobalAlarmSnapshot；绿呼吸/黄常亮（接近区 0.8×或 Warning 级）/红闪烁（Critical 级或 PD 离线）+ 悬停明细 tooltip；区带阈值与总览卡片一致；新增 AlarmServiceGlobalStatusTests 8 项，225 项全绿，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 2026-12-22 | 边缘/平台分工边界确立（演进日志 #15 → [Intension §6](docs/intention/Intension.md)）：本工具 = 近场传感采集 + 边缘抖动检测 + 告警铃，不做大型数据分析——长期聚合/跨机柜对比/良率关联/预测 ML/管理大盘归 TMS；依赖 5s 原始流的抖动判定因数据物理约束必须留在本机（TMS 只拿稀疏化数据）；候选池 §4 相应标注 → TMS 侧 |
 | 2026-12-22 | 设备身份特征读取（TASK-005）：WBA `ReadModuleInfo`（0x06 厂商指令，vendor/PN/SN/FW/HW）、PD USB 描述符身份（`EnumerateIdentities`）+ MFG 全文存档进诊断报告（不再只进 30 天日志）；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份——换 COM/USB 口 SN 不变，数据连续性不破坏）；WBA 并行批量读取（`ReadAllTelemetry`，30 台墙钟 60s→2s，保 5s 采样红线）；真机验证 COM11 Nistica WBA SN=Z021E60181/FW=7.10.6；235 项全绿 |
+| 2026-12-23 | 监控自身健康中心落地：采集/存储真实事件驱动内存快照，顶栏双状态与全启用源最旧成功点「数据可信截至」，独立健康页（各源 cadence/最后成功/连续失败/动态静默阈值 + SQLite/邮件/TMS 最近结果）；采集静默与 SQLite 异常邮件自告警（30min/key 节流）；每日健康邮件（默认关闭、当日游标、失败重试）；修正 TMS 失败被汇总成“无数据”的状态缺口；287 项测试全绿 + Simulated UIA 五数据源/刷新/顶栏入口验证，见 [验证策略](docs/verification/验证策略.md) §7 |

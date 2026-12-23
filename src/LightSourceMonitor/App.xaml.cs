@@ -22,6 +22,7 @@ using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
+using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Runtime;
@@ -230,6 +231,9 @@ public partial class App : Application
                 services.AddSingleton<IAcquisitionService, AcquisitionService>();
                 services.AddSingleton<ITmsService, TmsUploadService>();
                 services.AddHostedService(sp => (TmsUploadService)sp.GetRequiredService<ITmsService>()); // 上传循环接线：同单例实例周期执行
+                services.AddSingleton(TimeProvider.System);
+                services.AddSingleton<IRuntimeHealthService, RuntimeHealthService>();
+                services.AddHostedService(sp => (RuntimeHealthService)sp.GetRequiredService<IRuntimeHealthService>());
                 services.AddSingleton<ITrendService, TrendService>();
                 services.AddHostedService<DataRetentionService>();
 
@@ -238,6 +242,7 @@ public partial class App : Application
                 services.AddTransient<TopologyViewModel>();
                 services.AddTransient<TrendViewModel>();
                 services.AddTransient<AlarmViewModel>();
+                services.AddTransient<HealthViewModel>();
                 services.AddTransient<SettingsViewModel>();
 
                 services.AddSingleton<MainWindow>();
@@ -275,15 +280,6 @@ public partial class App : Application
         await _host.StartAsync();
 
         var acq = _host.Services.GetRequiredService<IAcquisitionService>();
-        var mainVm = _host.Services.GetRequiredService<MainViewModel>();
-        acq.DataAcquired += _ =>
-        {
-            try
-            {
-                Current?.Dispatcher?.Invoke(() => mainVm.UpdateLastAcquisitionTime());
-            }
-            catch (Exception) { /* shutdown race */ }
-        };
         await acq.StartAsync();
         Log.Information("Acquisition service started");
     }

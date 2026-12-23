@@ -1,9 +1,11 @@
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using CommunityToolkit.Mvvm.Messaging;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
+using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
 using Microsoft.Extensions.Options;
 using Serilog;
@@ -23,6 +25,7 @@ public partial class MainViewModel : ObservableObject
     private readonly IServiceProvider _services;
     private readonly ILocalizationService _localization;
     private readonly IAlarmService _alarmService;
+    private readonly IRuntimeHealthService _healthService;
     private readonly DispatcherTimer _uptimeTimer;
     private DateTime _startTime;
     private readonly Dictionary<int, object?> _pageCache = new();
@@ -37,6 +40,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _globalStatusText = "";
     [ObservableProperty] private string _globalStatusTooltip = "";
     [ObservableProperty] private string _lastAcquisitionTime = "--";
+    [ObservableProperty] private RuntimeHealthLevel _systemHealth = RuntimeHealthLevel.Unknown;
+    [ObservableProperty] private string _systemHealthText = "";
+    [ObservableProperty] private string _systemHealthTooltip = "";
     [ObservableProperty] private bool _isSimulationMode;
 
     public MainViewModel(
@@ -44,11 +50,13 @@ public partial class MainViewModel : ObservableObject
         IOptions<DriverSettings> driverOptions,
         ILocalizationService localization,
         IAlarmService alarmService,
-        IAcquisitionService acquisitionService)
+        IAcquisitionService acquisitionService,
+        IRuntimeHealthService healthService)
     {
         _services = services;
         _localization = localization;
         _alarmService = alarmService;
+        _healthService = healthService;
         _startTime = DateTime.Now;
         IsSimulationMode = string.Equals(driverOptions.Value.Mode, "Simulated", StringComparison.OrdinalIgnoreCase);
 
@@ -60,6 +68,8 @@ public partial class MainViewModel : ObservableObject
         // 告警活跃区间（每周期评估刷新）+ PD 设备连接（失明=红灯）。
         alarmService.GlobalStatusChanged += OnGlobalAlarmStatusChanged;
         acquisitionService.PdConnectionChanged += OnPdConnectionChanged;
+        healthService.SnapshotChanged += OnRuntimeHealthChanged;
+        UpdateRuntimeHealth(healthService.CurrentSnapshot);
 
         // 跨页 fly-to 路由（告警→拓扑 / 拓扑→趋势）：页面自身订阅消息做高亮/过滤，这里只负责切页。
         WeakReferenceMessenger.Default.Register(this, (MainViewModel r, FocusTopologyChannelMessage m) =>
@@ -95,7 +105,8 @@ public partial class MainViewModel : ObservableObject
                     1 => _services.GetService(typeof(TopologyViewModel)),
                     2 => _services.GetService(typeof(TrendViewModel)),
                     3 => _services.GetService(typeof(AlarmViewModel)),
-                    4 => _services.GetService(typeof(SettingsViewModel)),
+                    4 => _services.GetService(typeof(HealthViewModel)),
+                    5 => _services.GetService(typeof(SettingsViewModel)),
                     _ => CurrentPage
                 };
                 _pageCache[index] = page;
@@ -110,6 +121,25 @@ public partial class MainViewModel : ObservableObject
         {
             Log.Error(ex, "Failed to navigate to page index {Index}", index);
         }
+    }
+
+    [RelayCommand]
+    private void ShowHealth() => NavigateTo(4);
+
+    private void OnRuntimeHealthChanged(RuntimeHealthSnapshot snapshot) =>
+        Helpers.AsyncHelper.SafeDispatcherInvoke(() => UpdateRuntimeHealth(snapshot));
+
+    private void UpdateRuntimeHealth(RuntimeHealthSnapshot snapshot)
+    {
+        SystemHealth = snapshot.OverallLevel;
+        SystemHealthText = HealthReportBuilder.LevelText(_localization, snapshot.OverallLevel);
+        LastAcquisitionTime = snapshot.DataTrustedUntil?.LocalDateTime.ToString("HH:mm:ss") ?? "--";
+        SystemHealthTooltip = _localization.GetFormat("App.SystemHealthTooltip",
+            snapshot.Sources.Count(s => s.Level == RuntimeHealthLevel.Critical),
+            snapshot.Sources.Count(s => s.Level == RuntimeHealthLevel.Warning),
+            HealthReportBuilder.LevelText(_localization, snapshot.Storage.Level),
+            HealthReportBuilder.LevelText(_localization, snapshot.Email.Level),
+            HealthReportBuilder.LevelText(_localization, snapshot.Tms.Level));
     }
 
     // ── 全局塔灯 ─────────────────────────────────────────────────
@@ -197,6 +227,7 @@ public partial class MainViewModel : ObservableObject
     {
         GlobalStatusText = _localization.GetString(StatusTextKey(GlobalStatus));
         GlobalStatusTooltip = BuildStatusTooltip();
+        UpdateRuntimeHealth(_healthService.CurrentSnapshot);
 
         foreach (var page in _pageCache.Values)
         {

@@ -17,6 +17,13 @@ public class EmailService : IEmailService
     private readonly IRuntimeJsonConfigService _runtimeJsonConfig;
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILocalizationService _localization;
+    private readonly object _deliveryLock = new();
+    private EmailDeliverySnapshot _deliveryStatus = new();
+
+    public EmailDeliverySnapshot DeliveryStatus
+    {
+        get { lock (_deliveryLock) return _deliveryStatus; }
+    }
 
     public EmailService(
         IHttpClientFactory httpClientFactory,
@@ -89,23 +96,7 @@ public class EmailService : IEmailService
         // 纯文本趋势摘要（公司邮件 API 仅支持文本，无法附图）
         bodyLineList.AddRange(await BuildTrendSummaryAsync(alarm));
 
-        var payload = new
-        {
-            // 收件人全部集结进同一封邮件，分号分隔
-            To = string.Join(";", EmailConfig.SplitRecipients(config.Recipients)),
-            Subject = subject,
-            Body = string.Join("<br/>", bodyLineList)
-        };
-
-        var client = _httpClientFactory.CreateClient(nameof(EmailService));
-        using var response = await client.PostAsJsonAsync(config.ApiUrl, payload);
-        var responseBody = await response.Content.ReadAsStringAsync();
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new InvalidOperationException(
-                _localization.GetFormat("Email.ApiFailed", $"{(int)response.StatusCode} {response.ReasonPhrase} {responseBody}".Trim()));
-        }
-
+        await SendPayloadAsync(config, subject, bodyLineList, "Alarm", CancellationToken.None);
         _logger.LogInformation("Alarm email sent by HTTP API for channel {ChannelName} ({ChannelId})", channelText, alarm.ChannelId);
     }
 
@@ -123,6 +114,24 @@ public class EmailService : IEmailService
         };
         await SendAlarmEmailAsync(testAlarm,
             _localization.GetString("Email.TestChannel"), "TEST-SN-001", 0.15, -12.200, -11.800);
+    }
+
+    public async Task SendHealthEmailAsync(string subject, string plainTextBody,
+        CancellationToken cancellationToken = default)
+    {
+        var config = await GetEmailConfigAsync();
+        if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl)
+            || EmailConfig.SplitRecipients(config.Recipients).Count == 0)
+        {
+            var ex = new InvalidOperationException(_localization.GetString("Email.NotConfigured"));
+            RecordAttempt("Health");
+            RecordFailure(ex);
+            throw ex;
+        }
+
+        var bodyLines = plainTextBody.Replace("\r\n", "\n").Split('\n')
+            .Select(line => System.Net.WebUtility.HtmlEncode(line) ?? "");
+        await SendPayloadAsync(config, subject, bodyLines, "Health", cancellationToken);
     }
 
     /// <summary>
@@ -209,6 +218,69 @@ public class EmailService : IEmailService
         {
             _logger.LogWarning(ex, "Failed to build trend summary for channel {ChannelId}", alarm.ChannelId);
             return new List<string>();
+        }
+    }
+
+    private async Task SendPayloadAsync(EmailConfig config, string subject, IEnumerable<string> bodyLines,
+        string operation, CancellationToken cancellationToken)
+    {
+        RecordAttempt(operation);
+        try
+        {
+            var payload = new
+            {
+                To = string.Join(";", EmailConfig.SplitRecipients(config.Recipients)),
+                Subject = subject,
+                Body = string.Join("<br/>", bodyLines)
+            };
+
+            var client = _httpClientFactory.CreateClient(nameof(EmailService));
+            using var response = await client.PostAsJsonAsync(config.ApiUrl, payload, cancellationToken);
+            var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new InvalidOperationException(
+                    _localization.GetFormat("Email.ApiFailed", $"{(int)response.StatusCode} {response.ReasonPhrase} {responseBody}".Trim()));
+            }
+
+            lock (_deliveryLock)
+            {
+                _deliveryStatus = _deliveryStatus with
+                {
+                    LastSuccessAt = DateTimeOffset.Now,
+                    LastError = null,
+                    ConsecutiveFailures = 0
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            RecordFailure(ex);
+            throw;
+        }
+    }
+
+    private void RecordAttempt(string operation)
+    {
+        lock (_deliveryLock)
+        {
+            _deliveryStatus = _deliveryStatus with
+            {
+                LastAttemptAt = DateTimeOffset.Now,
+                Operation = operation
+            };
+        }
+    }
+
+    private void RecordFailure(Exception ex)
+    {
+        lock (_deliveryLock)
+        {
+            _deliveryStatus = _deliveryStatus with
+            {
+                LastError = ex.Message,
+                ConsecutiveFailures = _deliveryStatus.ConsecutiveFailures + 1
+            };
         }
     }
 
