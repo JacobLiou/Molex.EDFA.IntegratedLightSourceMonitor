@@ -460,14 +460,13 @@
                                         Focusable="False" Cursor="Hand">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
-                                            <Border x:Name="RackCard" Width="160" Height="180" CornerRadius="8"
+                                            <Border x:Name="RackCard" Width="336" CornerRadius="8"
                                                     Padding="10" Background="#1B1B2F" BorderThickness="2"
                                                     BorderBrush="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}">
                                                 <Grid>
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition Height="Auto"/>
                                                         <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="*"/>
                                                         <RowDefinition Height="Auto"/>
                                                     </Grid.RowDefinitions>
                                                     <DockPanel Grid.Row="0">
@@ -493,52 +492,10 @@
                                                     </DockPanel>
                                                     <TextBlock Grid.Row="1" Text="{Binding SummaryText}" Foreground="#9898B0"
                                                                FontSize="11" Margin="0,6,0,0"/>
+                                                    <!-- 机柜内嵌完整设备卡（含通道 chips）：告警位置零点击可见；
+                                                         点击机柜仅用于选中（右侧辅助详情），不再是看到通道的前提 -->
                                                     <ItemsControl Grid.Row="2" ItemsSource="{Binding ContainedDevices}" Margin="0,8,0,0"
-                                                                  VerticalAlignment="Center">
-                                                        <ItemsControl.ItemsPanel>
-                                                            <ItemsPanelTemplate>
-                                                                <WrapPanel/>
-                                                            </ItemsPanelTemplate>
-                                                        </ItemsControl.ItemsPanel>
-                                                        <ItemsControl.ItemTemplate>
-                                                            <DataTemplate>
-                                                                <!-- 机柜内设备微缩块：颜色随设备 Zone -->
-                                                                <Border Width="30" Height="18" Margin="0,0,4,4" CornerRadius="3"
-                                                                        BorderThickness="1" ToolTip="{Binding DeviceSn, Mode=OneWay}">
-                                                                    <Border.Style>
-                                                                        <Style TargetType="Border">
-                                                                            <Setter Property="Background" Value="#2A2A44"/>
-                                                                            <Setter Property="BorderBrush" Value="#444455"/>
-                                                                            <Style.Triggers>
-                                                                                <DataTrigger Binding="{Binding DeviceKind}" Value="Unknown">
-                                                                                    <Setter Property="BorderBrush" Value="#FFAB00"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding Zone}" Value="Normal">
-                                                                                    <Setter Property="Background" Value="#1F4A38"/>
-                                                                                    <Setter Property="BorderBrush" Value="#2E8B6A"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding Zone}" Value="Approach">
-                                                                                    <Setter Property="Background" Value="#5A4210"/>
-                                                                                    <Setter Property="BorderBrush" Value="#FFAB00"/>
-                                                                                </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding Zone}" Value="Violation">
-                                                                                    <Setter Property="Background" Value="#5A1626"/>
-                                                                                    <Setter Property="BorderBrush" Value="#FF1744"/>
-                                                                                </DataTrigger>
-                                                                            </Style.Triggers>
-                                                                        </Style>
-                                                                    </Border.Style>
-                                                                    <TextBlock Text="{Binding KindText, Mode=OneWay}" FontSize="9" FontFamily="Consolas"
-                                                                               Foreground="#9898B0" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                                </Border>
-                                                            </DataTemplate>
-                                                        </ItemsControl.ItemTemplate>
-                                                    </ItemsControl>
-                                                    <Border Grid.Row="3" Background="#151525" CornerRadius="4" Padding="6,3"
-                                                            HorizontalAlignment="Left">
-                                                        <TextBlock Foreground="#55556A" FontSize="10"
-                                                                   Text="{DynamicResource Topology.ClickHint}"/>
-                                                    </Border>
+                                                                  ItemTemplate="{StaticResource DeviceNodeCard}"/>
                                                 </Grid>
                                             </Border>
                                             <ControlTemplate.Triggers>

@@ -91,7 +91,6 @@
     <sys:String x:Key="Topology.LegendNone">离线/无数据</sys:String>
     <sys:String x:Key="Topology.RackSummary">在线 {0}/{1}</sys:String>
     <sys:String x:Key="Topology.SelectRackHint">点击左侧机柜查看槽位与通道详情</sys:String>
-    <sys:String x:Key="Topology.ClickHint">点击查看详情</sys:String>
     <sys:String x:Key="Topology.Unplaced">未放置设备（采集域存在、拓扑未摆放）</sys:String>
     <sys:String x:Key="Topology.UnknownDevice">采集配置中未找到此设备（检查 Driver 设置或拓扑配置）</sys:String>
     <sys:String x:Key="Topology.NotConfigured">拓扑未配置：在 config/TopologyConfig.json 中定义机房、机柜与槽位（详见 docs/architecture 拓扑说明）</sys:String>

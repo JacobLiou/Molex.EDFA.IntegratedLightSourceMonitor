@@ -87,7 +87,6 @@
     <sys:String x:Key="Topology.LegendNone">Offline / no data</sys:String>
     <sys:String x:Key="Topology.RackSummary">Online {0}/{1}</sys:String>
     <sys:String x:Key="Topology.SelectRackHint">Click a rack on the left to inspect slots and channels</sys:String>
-    <sys:String x:Key="Topology.ClickHint">Click for details</sys:String>
     <sys:String x:Key="Topology.Unplaced">Unplaced devices (present in driver settings, not on topology)</sys:String>
     <sys:String x:Key="Topology.UnknownDevice">Device not found in driver settings (check Driver settings or topology config)</sys:String>
     <sys:String x:Key="Topology.NotConfigured">Topology not configured: define the site, racks and slots in config/TopologyConfig.json</sys:String>
