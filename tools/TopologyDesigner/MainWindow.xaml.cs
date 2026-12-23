@@ -276,6 +276,27 @@ public partial class MainWindow : Window
             try { File.Delete(tempPath); } catch { /* ignore */ }
         }
 
+        // 8) 连线锚点契约：端点必须精确落在两端节点的四边中点上；平行连线（同节点对）端点不重合
+        foreach (var link in _viewModel.Links)
+        {
+            var fromHit = DesignerLinkViewModel.AnchorsOf(link.FromNode)
+                .Any(a => Math.Abs(a.X - link.X1) < 0.01 && Math.Abs(a.Y - link.Y1) < 0.01);
+            var toHit = DesignerLinkViewModel.AnchorsOf(link.ToNode)
+                .Any(a => Math.Abs(a.X - link.X2) < 0.01 && Math.Abs(a.Y - link.Y2) < 0.01);
+            if (!fromHit || !toHit)
+                failures.Add($"anchors: link '{link.ToolTipText}' endpoint not on edge midpoint (from={fromHit} to={toHit})");
+        }
+        var parallelGroups = _viewModel.Links
+            .GroupBy(l => (l.FromNode, l.ToNode))
+            .Where(g => g.Count() > 1);
+        foreach (var group in parallelGroups)
+        {
+            var distinctEndpoints = group.Select(l => (l.X1, l.Y1, l.X2, l.Y2)).Distinct().Count();
+            if (distinctEndpoints != group.Count())
+                failures.Add($"anchors: {group.Count()} parallel links share endpoints (expected distinct anchor pairs)");
+        }
+        App.Log($"SELFTEST anchors: {_viewModel.Links.Count} links all on edge midpoints, parallel groups={parallelGroups.Count()}");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

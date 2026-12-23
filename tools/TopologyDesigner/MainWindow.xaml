@@ -12,6 +12,22 @@
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
 
+        <!-- 连接锚点（节点四边中点，特殊标注）：连线只能从这些点出入；连线模式下高亮提示 -->
+        <Style x:Key="AnchorDot" TargetType="Ellipse">
+            <Setter Property="Width" Value="8"/>
+            <Setter Property="Height" Value="8"/>
+            <Setter Property="Fill" Value="#151525"/>
+            <Setter Property="Stroke" Value="#7C4DFF"/>
+            <Setter Property="StrokeThickness" Value="1.5"/>
+            <Setter Property="IsHitTestVisible" Value="False"/>
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsLinkMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Fill" Value="#7C4DFF"/>
+                    <Setter Property="Stroke" Value="#E8E8F0"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <!-- 编辑器节点卡 -->
         <Style x:Key="EditNodeCard" TargetType="Border">
             <Setter Property="Background" Value="#1B1B2F"/>
@@ -257,8 +273,9 @@
                                            Cursor="SizeAll">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
-                                                <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
-                                                    <StackPanel VerticalAlignment="Center">
+                                                <Grid>
+                                                    <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
+                                                        <StackPanel VerticalAlignment="Center">
                                                         <DockPanel Margin="0,0,0,4">
                                                             <!-- 类型徽章：PD 蓝 / WM 绿 / WBA 橙 / 其余中性 -->
                                                             <Border DockPanel.Dock="Left" CornerRadius="4" Padding="6,1" Margin="0,0,8,0">
@@ -288,7 +305,14 @@
                                                             <Run Text="{Binding ChannelCount, Mode=OneWay}"/>
                                                         </TextBlock>
                                                     </StackPanel>
-                                                </Border>
+                                                    </Border>
+
+                                                    <!-- 四边中点连接锚点（特殊标注，负边距使圆点骑在边线上） -->
+                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4,0,0,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-4,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-4,0,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
+                                                </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
                                     </Thumb>

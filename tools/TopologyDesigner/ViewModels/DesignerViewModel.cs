@@ -16,8 +16,6 @@ public partial class DesignerNodeViewModel : ObservableObject
     private const double DeviceWidth = 300;
     /// <summary>设计器设备卡实际渲染高度（见 Height 注释）。</summary>
     private const double DeviceCardHeight = 74;
-    private const double DeviceHeaderHeight = 48;
-    private const double DeviceChipRowHeight = 34;
     private const double SplitterWidth = 120;
     private const double SplitterHeight = 64;
     private const double StationWidth = 150;
@@ -112,20 +110,25 @@ public partial class DesignerNodeViewModel : ObservableObject
         px >= FrameX && px < FrameX + FrameW && py >= FrameY && py < FrameY + FrameH;
 }
 
-/// <summary>编辑器光路边（对象引用保证拖动时端点跟随）。</summary>
+/// <summary>
+/// 编辑器光路边：端点 = 两端节点矩形的四边中点（连接锚点），自动取最优锚点对（线长最短）。
+/// 平行连线（同节点对）按 PairOrdinal 依次取次优锚点对，避免完全重合。
+/// </summary>
 public partial class DesignerLinkViewModel : ObservableObject
 {
-    private const double DeviceHeaderHeight = 48;
-    private const double DeviceChipRowHeight = 34;
-
     public DesignerNodeViewModel FromNode { get; init; } = null!;
 
-    /// <summary>通道下标；-1 = 节点源。</summary>
+    /// <summary>通道下标；-1 = 节点源（仅 tooltip 与持久化语义，不影响端点几何）。</summary>
     public int FromChannelIndex { get; init; } = -1;
 
     public DesignerNodeViewModel ToNode { get; init; } = null!;
 
     [ObservableProperty] private bool _isSelected;
+
+    /// <summary>同节点对平行连线序号（0 = 最优锚点对，1+ 依次次优；由 VM 在 Links 变更时重分配）。</summary>
+    [ObservableProperty] private int _pairOrdinal;
+
+    partial void OnPairOrdinalChanged(int value) => OnPropertyChanged(string.Empty);
 
     /// <summary>节点移动时端点绑定全量刷新（级联通知由 Attach 挂接）。</summary>
     internal void Attach()
@@ -140,11 +143,32 @@ public partial class DesignerLinkViewModel : ObservableObject
         }
     }
 
-    public double X1 => FromNode.X + FromNode.Width;
-    public double Y1 => FromNode.Y + DeviceHeaderHeight / 2
-        + (FromChannelIndex < 0 ? 0 : FromChannelIndex) * DeviceChipRowHeight / 8;
-    public double X2 => ToNode.X;
-    public double Y2 => ToNode.Y + ToNode.Height / 2;
+    /// <summary>节点的四个连接锚点（四边中点）：左、右、上、下。</summary>
+    internal static (double X, double Y)[] AnchorsOf(DesignerNodeViewModel node) => new[]
+    {
+        (node.X, node.Y + node.Height / 2),
+        (node.X + node.Width, node.Y + node.Height / 2),
+        (node.X + node.Width / 2, node.Y),
+        (node.X + node.Width / 2, node.Y + node.Height)
+    };
+
+    /// <summary>16 组锚点对按线长升序；取第 PairOrdinal 组（平行连线错开）。</summary>
+    private (double X1, double Y1, double X2, double Y2) Endpoints
+    {
+        get
+        {
+            var pair = AnchorsOf(FromNode)
+                .SelectMany(f => AnchorsOf(ToNode).Select(t => (F: f, T: t)))
+                .OrderBy(p => (p.F.X - p.T.X) * (p.F.X - p.T.X) + (p.F.Y - p.T.Y) * (p.F.Y - p.T.Y))
+                .ElementAt(PairOrdinal % 16);
+            return (pair.F.X, pair.F.Y, pair.T.X, pair.T.Y);
+        }
+    }
+
+    public double X1 => Endpoints.X1;
+    public double Y1 => Endpoints.Y1;
+    public double X2 => Endpoints.X2;
+    public double Y2 => Endpoints.Y2;
 
     public string ToolTipText => FromChannelIndex >= 0
         ? $"{FromNode.DeviceSn} CH{FromChannelIndex + 1} → {ToNode.Label}"
@@ -219,7 +243,7 @@ public partial class DesignerViewModel : ObservableObject
             MarkDirty();
             RefreshDeviceTypePalette();
         };
-        Links.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); };
+        Links.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); RefreshLinkPairOrdinals(); };
         RefreshRackCandidates();
         RefreshDeviceTypePalette();
         RefreshValidation();
@@ -621,6 +645,17 @@ public partial class DesignerViewModel : ObservableObject
     }
 
     partial void OnSiteNameChanged(string value) => MarkDirty();
+
+    /// <summary>同节点对的平行连线按集合顺序分配 0..n 序号（连线端点取第 n 优锚点对，避免重合）。</summary>
+    private void RefreshLinkPairOrdinals()
+    {
+        foreach (var group in Links.GroupBy(l => (l.FromNode, l.ToNode)))
+        {
+            var ordinal = 0;
+            foreach (var link in group)
+                link.PairOrdinal = ordinal++;
+        }
+    }
 
     private void RecomputeCanvasExtent()
     {
