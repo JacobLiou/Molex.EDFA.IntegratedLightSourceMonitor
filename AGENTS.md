@@ -22,7 +22,7 @@
 | 决策历史（ADR） | [decisions/](decisions/) |
 | 当前工作 / 变更意图 | [tasks/](tasks/)（[演进日志](tasks/演进日志.md) + TASK-xxx） |
 | 待办清单与优先级 | [TODO.md](TODO.md) |
-| 硬件协议 / 领域知识 / 监控方法论 | [knowledge/](knowledge/)（domain / references；方法论见 [监控的本质](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md)） |
+| 硬件协议 / 领域知识 / 监控方法论 | [knowledge/](knowledge/)（domain / references；方法论见 [监控的本质](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) + [监控系统的历史发展探讨](knowledge/references/监控系统的历史发展探讨.md)） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
 | 光源设备调试工具（独立工程） | [tools/LightSourceDeviceTester/](tools/LightSourceDeviceTester/)（WPF x86，WBA / PD / WM 三 Tab：WBA DD 帧逐条/一键验证，PD USB 枚举/MFG/全通道功率，WM Socket QUERY 与 UDL COM 单扫；已收录根目录 LightSourceMonitor.sln 的 tools 文件夹） |

@@ -264,6 +264,7 @@
 | [light_source_monitor_wpf.plan.md](../design/light_source_monitor_wpf.plan.md) | WPF 重构实施计划（含 C++ 遗留代码分析与已知 Bug） |
 | [验证策略.md](../verification/验证策略.md) | 验证策略与证据 |
 | [监控的本质-从SCADA到OpenTelemetry](../../knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) | 监控理论参照系（SCADA / Prometheus / CloudWatch / Splunk / OTel，知识沉淀） |
+| [监控系统的历史发展探讨](../../knowledge/references/监控系统的历史发展探讨.md) | 工业监控谱系与设计启示（IoT 平台 / 电站运维 / 组态式 HMI / 规则链，活文档） |
 | [WBA指令.txt](../../knowledge/domain/WBA指令.txt) | WBA 串口协议参考（Python 原型） |
 | `legacy/multi-wave-monitor-mfc/` | C++ MFC 遗留工具（PDArry.cpp / MFCApplication1Dlg.cpp） |
 | `src/LightSourceMonitor/` | 现行 .NET 8 WPF 实现 |
