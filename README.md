@@ -7,7 +7,7 @@
 ## 快速开始
 
 ```bash
-dotnet build src/LightSourceMonitor.sln      # x86，与 32 位原生依赖（libusbK.dll；UDL2_Server.dll 由公司 UDL 安装包部署于固定目录）匹配
+dotnet build LightSourceMonitor.sln      # x86，与 32 位原生依赖（libusbK.dll；UDL2_Server.dll 由公司 UDL 安装包部署于固定目录）匹配
 dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需硬件
 ```
 
@@ -52,7 +52,7 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # 产物 dist\：
 | 当前工作 | [tasks/](tasks/) |
 | 待办清单 | [TODO.md](TODO.md) |
 | 技术栈决策 | [decisions/ADR-001](decisions/ADR-001-技术栈选型-NET8-WPF-x86.md) |
-| 监控理论参照系 | [knowledge/references/监控的本质-从SCADA到OpenTelemetry.md](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) |
+| 监控理论参照系 | [knowledge/references/监控的本质-从SCADA到OpenTelemetry.md](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) · [监控系统的历史发展探讨](knowledge/references/监控系统的历史发展探讨.md) |
 
 ## 当前状态
 

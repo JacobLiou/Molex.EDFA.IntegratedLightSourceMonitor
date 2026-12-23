@@ -53,8 +53,8 @@
 
 ## 验收证据
 
-- `dotnet build src/LightSourceMonitor.sln`：零错误零警告
-- `dotnet test src/LightSourceMonitor.sln`：217/217 全绿
+- `dotnet build LightSourceMonitor.sln`：零错误零警告
+- `dotnet test LightSourceMonitor.sln`：217/217 全绿
 - **键审计**：XAML `DynamicResource`/`ConverterParameter` 与 C# `L10n.Get` 引用的全部键均在词典中（脚本比对，双词典键集一致）
 - **`--diag` 实测**（本机，2026-12-22）：默认中文输出完整；写 `config/UiConfig.json → "en-US"` 后同命令输出完整英文（诊断报告 / CLI 文案 / 配置校验），移除配置回中文
 - **GUI 冒烟**（Simulated，8s）：窗口正常启动、词典应用日志 `UI language applied: zh-CN`、DB 迁移、采集循环、告警评估、邮件 API 全链路无异常

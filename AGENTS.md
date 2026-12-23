@@ -25,8 +25,8 @@
 | 硬件协议 / 领域知识 / 监控方法论 | [knowledge/](knowledge/)（domain / references；方法论见 [监控的本质](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md)） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
-| 光源设备调试工具（独立工程） | [tools/LightSourceDeviceTester/](tools/LightSourceDeviceTester/)（WPF x86，WBA / PD / WM 三 Tab：WBA DD 帧逐条/一键验证，PD USB 枚举/MFG/全通道功率，WM Socket QUERY 与 UDL COM 单扫；不加入主 sln） |
-| 机房拓扑设计器（独立拓扑编辑工具） | [tools/TopologyDesigner/](tools/TopologyDesigner/)（WPF，编辑 config/TopologyConfig.json 的可视化工具：拖放布局/连线/校验/原子写盘；模型为主工程的**刻意复制**，防漂移契约见工具 Contract/TopologyContract.cs 头注；不加入主 sln） |
+| 光源设备调试工具（独立工程） | [tools/LightSourceDeviceTester/](tools/LightSourceDeviceTester/)（WPF x86，WBA / PD / WM 三 Tab：WBA DD 帧逐条/一键验证，PD USB 枚举/MFG/全通道功率，WM Socket QUERY 与 UDL COM 单扫；已收录根目录 LightSourceMonitor.sln 的 tools 文件夹） |
+| 机房拓扑设计器（独立拓扑编辑工具） | [tools/TopologyDesigner/](tools/TopologyDesigner/)（WPF，编辑 config/TopologyConfig.json 的可视化工具：拖放布局/连线/校验/原子写盘；模型为主工程的**刻意复制**，防漂移契约见工具 Contract/TopologyContract.cs 头注；已收录根目录 LightSourceMonitor.sln 的 tools 文件夹） |
 | 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |
 | 运行时临时上下文（不入库） | `.agent/`（见其 README） |
 
@@ -47,8 +47,8 @@
 ## 5. 构建与验证
 
 ```bash
-dotnet build src/LightSourceMonitor.sln      # 必须零错误（x86，匹配 32 位原生依赖）
-dotnet test src/LightSourceMonitor.sln        # 单元测试必须全绿（tests/，无需硬件；需 x86 .NET 8 运行时）
+dotnet build LightSourceMonitor.sln      # 必须零错误（x86，匹配 32 位原生依赖）
+dotnet test LightSourceMonitor.sln        # 单元测试必须全绿（tests/，无需硬件；需 x86 .NET 8 运行时）
 dotnet run --project src/LightSourceMonitor   # Simulated 模式启动，无需硬件
 ```
 
@@ -65,7 +65,7 @@ LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生�
 powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # -NoZip 只出目录；-CleanAll 清历史 zip
 ```
 
-独立 WPF 工具（不进主 sln，需 .NET 8 桌面运行时；光源设备调试工具固定 x86，使用前先关闭主监控程序避免硬件并发访问）：
+独立 WPF 工具（已收录根目录 LightSourceMonitor.sln 的 tools 文件夹，需 .NET 8 桌面运行时；光源设备调试工具固定 x86，使用前先关闭主监控程序避免硬件并发访问）：
 
 ```bash
 dotnet run --project tools/LightSourceDeviceTester   # 光源设备调试工具：WBA / PD / WM 三 Tab；WBA DD 帧、PD USB/MFG/功率、WM Socket/UDL 调试

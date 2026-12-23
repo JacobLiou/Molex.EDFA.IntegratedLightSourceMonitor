@@ -243,7 +243,7 @@ public partial class MainWindow : Window
         if (sender is not Ellipse { DataContext: DesignerNodeViewModel node } ellipse)
             return;
 
-        var anchorIndex = ellipse.Tag as string switch
+        var anchorIndex = (ellipse.Tag as string) switch
         {
             "Left" => 0,
             "Right" => 1,

@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- 光源设备调试工具（独立工程，不加入 src/LightSourceMonitor.sln）：WBA / PD / WM 三 Tab，仅执行测量与仪器扫描。 -->
+  <!-- 光源设备调试工具（独立可执行工程，已收录根目录 LightSourceMonitor.sln 的 tools 文件夹）：WBA / PD / WM 三 Tab，仅执行测量与仪器扫描。 -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>

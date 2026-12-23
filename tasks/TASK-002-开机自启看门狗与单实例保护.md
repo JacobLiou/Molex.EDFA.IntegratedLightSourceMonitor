@@ -42,7 +42,7 @@
 
 ## 验收标准
 
-- `dotnet build src/LightSourceMonitor.sln` 零错误（看门狗 exe 自动复制到主程序输出目录）。
+- `dotnet build LightSourceMonitor.sln` 零错误（看门狗 exe 自动复制到主程序输出目录）。
 - 验证清单见 [验证策略 §5](../docs/verification/验证策略.md)（单实例 / CLI 拦截 / 心跳 / 自启开关 / 崩溃自愈 / 正常退出不重启 / 挂起检测 / 交接重启 / 风暴抑制），全部通过。
 
 ## 已知边界

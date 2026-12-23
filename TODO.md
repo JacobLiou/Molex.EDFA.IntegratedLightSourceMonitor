@@ -91,7 +91,7 @@
 - [x] 设备诊断模式：`--diag` CLI + 设置页「设备诊断」Expander（逐驱动 枚举→打开→初始化→读值 分层报告，报告写 `logs/diag-*.json`，退出码 0/1/2；自建驱动实例与采集解耦，诊断期间自动暂停/恢复采集）
 - [x] USB / COM 自动发现 + 接入向导：扫描即识别（PD 阵列 MFG 通道数探测、WBA 串口 DD 帧识别）→ 生成含通道模板的完整 Driver 配置（可编辑）→「应用并重启」一键写入 `config/DriverConfig.json`（整体覆盖 Driver 节 + 自动重启）→「撤销向导配置」回退；CLI 同步支持 `--scan`
 - [x] 启动配置预检：占位符（REPLACE_WITH）/ SIM/REAL 残留 / COM 存在性 / 模式交叉检查（GUI 启动 fail-fast 显式报错；`--diag` 模式报告化不阻断）
-- [x] `tests/` xUnit 单测：告警分级判定（1.5× 边界）、LTTB 降采样、WBA 帧解析（XOR）、PD raw→dBm 换算、邮件节流窗口 —— 已建成 192 项测试全绿（`dotnet test src/LightSourceMonitor.sln`，含回环 HTTP 假服务器与 SQLite 测试库）
+- [x] `tests/` xUnit 单测：告警分级判定（1.5× 边界）、LTTB 降采样、WBA 帧解析（XOR）、PD raw→dBm 换算、邮件节流窗口 —— 已建成 192 项测试全绿（`dotnet test LightSourceMonitor.sln`，含回环 HTTP 假服务器与 SQLite 测试库）
 - [x] 单实例保护（Mutex）—— GUI / `--diag` / `--scan` 全模式互斥，重复启动激活已有窗口并退出码 3
 - [x] 开机自启动 + 崩溃自动重启：独立看门狗进程（登录自启 → 拉起守护 → 崩溃/挂起自动重启 → 风暴抑制），设置页一键开关
 

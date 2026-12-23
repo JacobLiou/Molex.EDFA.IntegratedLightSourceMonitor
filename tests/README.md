@@ -1,11 +1,11 @@
 # tests/ — 可执行验证（xUnit 单元测试）
 
 ```bash
-dotnet test src/LightSourceMonitor.sln   # 192 项，全部不依赖真实硬件
+dotnet test LightSourceMonitor.sln   # 192 项，全部不依赖真实硬件
 ```
 
 工程：[LightSourceMonitor.Tests/LightSourceMonitor.Tests.csproj](LightSourceMonitor.Tests/LightSourceMonitor.Tests.csproj)
-（xUnit，net8.0-windows10.0.19041 + `UseWPF` + `PlatformTarget=x86`，已加入 [src/LightSourceMonitor.sln](../src/LightSourceMonitor.sln)，
+（xUnit，net8.0-windows10.0.19041 + `UseWPF` + `PlatformTarget=x86`，已加入 [LightSourceMonitor.sln](../LightSourceMonitor.sln)，
 经 `InternalsVisibleTo` 访问主工程 internal 成员）。
 
 > 运行前提：本机安装 **x86 .NET 8 运行时**（主工程为 x86 WPF exe，测试宿主须同为 x86）。
