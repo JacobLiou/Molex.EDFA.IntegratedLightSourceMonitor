@@ -247,11 +247,11 @@
 
         <!-- 工位节点（光的消费端，状态由上游通道推断） -->
         <DataTemplate x:Key="StationNode" DataType="{x:Type vm:TopologyNodeViewModel}">
+            <!-- 工位（末端）：不做告警标红——告警只落在设备与受影响光路上，末端保持中性外观 -->
             <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}"
-                    CornerRadius="6" Background="#1B1B2F" BorderThickness="2">
+                    CornerRadius="6" Background="#1B1B2F" BorderThickness="2" BorderBrush="#334466">
                 <Border.Style>
                     <Style TargetType="Border">
-                        <Setter Property="BorderBrush" Value="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}"/>
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsInImpactPath}" Value="True">
                                 <Setter Property="BorderBrush" Value="#FFFFFF"/>
@@ -263,8 +263,7 @@
                 <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                     <TextBlock Text="{Binding Label}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="13"
                                HorizontalAlignment="Center"/>
-                    <Ellipse Width="8" Height="8" Fill="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}"
-                             HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                    <Ellipse Width="8" Height="8" Fill="#616161" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                 </StackPanel>
             </Border>
         </DataTemplate>
@@ -540,6 +539,12 @@
                                             <Setter Property="ContentTemplate" Value="{StaticResource DeviceNodeCard}"/>
                                             <Setter Property="Visibility" Value="Visible"/>
                                             <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Station">
+                                                    <Setter Property="ContentTemplate" Value="{StaticResource StationNode}"/>
+                                                </DataTrigger>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Splitter">
+                                                    <Setter Property="ContentTemplate" Value="{StaticResource SplitterNode}"/>
+                                                </DataTrigger>
                                                 <DataTrigger Binding="{Binding Kind}" Value="Rack">
                                                     <Setter Property="Visibility" Value="Collapsed"/>
                                                 </DataTrigger>
