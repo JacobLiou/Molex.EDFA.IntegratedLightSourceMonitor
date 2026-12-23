@@ -63,7 +63,10 @@ LightSourceMonitor.exe --scan   # 设备扫描：发现+识别（PD/WBA）+ 生�
 
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # -NoZip 只出目录；-CleanAll 清历史 zip
+powershell -ExecutionPolicy Bypass -File scripts\ci.ps1 -Version 1.1.0   # 统一 CI：restore → build → test → publish（GitHub Actions 同路径）
 ```
+
+运行时数据保护产物：`backups/`（SQLite 每日在线备份，滚动 7 份）与 `support-packages/`（脱敏支持包），均不入库、不随发布包分发。
 
 独立 WPF 工具（已收录根目录 LightSourceMonitor.sln 的 tools 文件夹，需 .NET 8 桌面运行时；光源设备调试工具固定 x86，使用前先关闭主监控程序避免硬件并发访问）：
 

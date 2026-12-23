@@ -31,6 +31,9 @@ param(
     [ValidateSet('Release', 'Debug')]
     [string]$Configuration = 'Release',
 
+    [string]$Version = '1.1.0',
+    [string]$Commit = '',
+
     # 发布输出根目录（默认 <仓库根>\dist）
     [string]$OutputRoot = '',
 
@@ -68,9 +71,11 @@ function Invoke-Git {
 }
 
 $BuildTime = Get-Date
+$BuildTimeUtc = $BuildTime.ToUniversalTime().ToString('o')
 $Stamp     = $BuildTime.ToString('yyyyMMdd-HHmm')
-$Commit    = Invoke-Git @('rev-parse', '--short', 'HEAD')
+if (-not $Commit) { $Commit = Invoke-Git @('rev-parse', '--short', 'HEAD') }
 if (-not $Commit) { $Commit = 'nogit' }
+$InformationalVersion = "$Version+$Commit"
 $GitDirty = if (Invoke-Git @('status', '--porcelain')) { '（含未提交改动）' } else { '' }
 
 # ── 清理输出 ───────────────────────────────────────────────────────────────
@@ -85,7 +90,7 @@ New-Item -ItemType Directory -Path $AppDir -Force | Out-Null
 # ── 自包含发布 ─────────────────────────────────────────────────────────────
 Write-Step "dotnet publish（$Configuration / win-x86 / self-contained）"
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
-dotnet publish $Project -c $Configuration -r win-x86 --self-contained true -p:DebugType=embedded -o $AppDir --nologo
+dotnet publish $Project -c $Configuration -r win-x86 --self-contained true -p:DebugType=embedded -o $AppDir --nologo "-p:Version=$Version" "-p:InformationalVersion=$InformationalVersion" "-p:GitCommit=$Commit" "-p:BuildTimeUtc=$BuildTimeUtc"
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish 失败（退出码 $LASTEXITCODE）" }
 Write-Done ("发布完成，耗时 {0:N1}s" -f $sw.Elapsed.TotalSeconds)
 
@@ -97,19 +102,21 @@ Remove-Item "$AppDir\monitor.db", "$AppDir\monitor.db-shm", "$AppDir\monitor.db-
 Remove-Item "$AppDir\config\DriverConfig.json" -Force -ErrorAction SilentlyContinue   # 接入向导的机器特定产物
 if (Test-Path "$AppDir\logs") { Remove-Item "$AppDir\logs" -Recurse -Force }          # 运行日志 / 诊断报告
 if (Test-Path "$AppDir\data") { Remove-Item "$AppDir\data" -Recurse -Force }          # 大数据导出
+if (Test-Path "$AppDir\backups") { Remove-Item "$AppDir\backups" -Recurse -Force }    # 本机 SQLite 备份不随包分发
+if (Test-Path "$AppDir\support-packages") { Remove-Item "$AppDir\support-packages" -Recurse -Force }
 
 # ── 版本 / 构建信息 / 部署说明 ─────────────────────────────────────────────
-$Version = (Get-Item (Join-Path $AppDir 'LightSourceMonitor.dll')).VersionInfo.FileVersion
-
 $buildInfo = @(
     'LightSourceMonitor 构建信息',
     '========================================',
     "版本      : $Version",
+    "构建标识  : $InformationalVersion",
     "Git 提交  : $Commit$GitDirty",
-    "构建时间  : $($BuildTime.ToString('yyyy-MM-dd HH:mm:ss'))",
+    "构建时间  : $($BuildTime.ToString('yyyy-MM-dd HH:mm:ss'))（UTC: $BuildTimeUtc）",
     "构建配置  : $Configuration",
     "发布方式  : win-x86 自包含（Self-Contained，目标机无需安装 .NET 8 运行时）",
-    "打包机器  : $env:COMPUTERNAME"
+    "打包机器  : $env:COMPUTERNAME",
+    "重建命令  : powershell -ExecutionPolicy Bypass -File scripts\ci.ps1 -Version $Version -Commit $Commit"
 )
 $Utf8Bom = New-Object System.Text.UTF8Encoding($true)
 [System.IO.File]::WriteAllText((Join-Path $AppDir '构建信息.txt'), ($buildInfo -join [Environment]::NewLine), $Utf8Bom)
@@ -148,6 +155,8 @@ foreach ($exe in @('LightSourceMonitor.exe', 'LightSourceMonitor.Watchdog.exe'))
 
 if (Test-Path "$AppDir\monitor.db") { throw 'monitor.db 仍存在于发布目录' }
 if (Test-Path "$AppDir\logs")       { throw 'logs\ 仍存在于发布目录' }
+if (Test-Path "$AppDir\backups")    { throw 'backups\ 仍存在于发布目录' }
+if (Test-Path "$AppDir\support-packages") { throw 'support-packages\ 仍存在于发布目录' }
 $leftoverPdb = @(Get-ChildItem "$AppDir\*.pdb" -ErrorAction SilentlyContinue)
 if ($leftoverPdb.Count -gt 0) { throw "包内残留 .pdb: $($leftoverPdb.Name -join ', ')" }
 Write-Done '必需文件 / 32 位 / 自包含运行时 / 无残留 均通过'

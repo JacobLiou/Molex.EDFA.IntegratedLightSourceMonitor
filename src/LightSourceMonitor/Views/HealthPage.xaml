@@ -139,6 +139,49 @@
 
             <Border Style="{StaticResource HealthCard}">
                 <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="12"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <DockPanel Margin="0,0,0,10">
+                            <TextBlock Text="{DynamicResource Health.BackupTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#E8E8F0"/>
+                            <TextBlock DockPanel.Dock="Right" Text="{Binding BackupLevelText}"
+                                       Foreground="{Binding BackupLevel, Converter={StaticResource HealthLevelToBrush}}"/>
+                        </DockPanel>
+                        <TextBlock Text="{DynamicResource Health.LastSuccess}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BackupLastSuccessText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.BackupRetention}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BackupRetentionText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.BackupFile}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BackupFileText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.RecentResult}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BackupErrorText}" Style="{StaticResource HealthValue}"/>
+                        <Button Content="{DynamicResource Health.BackupNow}" Command="{Binding BackupNowCommand}"
+                                Style="{StaticResource ButtonPrimary}" Padding="14,5" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Text="{DynamicResource Health.BuildTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#E8E8F0" Margin="0,0,0,10"/>
+                        <TextBlock Text="{DynamicResource Health.BuildVersion}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BuildInformationalText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.BuildCommit}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BuildCommitText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.BuildTime}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding BuildTimeText}" Style="{StaticResource HealthValue}"/>
+                        <TextBlock Text="{DynamicResource Health.ConfigVersion}" Style="{StaticResource HealthLabel}"/>
+                        <TextBlock Text="{Binding ConfigVersionText}" Style="{StaticResource HealthValue}"/>
+                        <Button Content="{DynamicResource Health.ExportSupport}" Command="{Binding ExportSupportPackageCommand}"
+                                Style="{StaticResource ButtonPrimary}" Padding="14,5" HorizontalAlignment="Left" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Grid>
+                <TextBlock Text="{Binding DataProtectionStatus}" Foreground="#9898B0" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource HealthCard}">
+                <StackPanel>
                     <TextBlock Text="{DynamicResource Health.SourcesTitle}" FontSize="16" FontWeight="SemiBold" Foreground="#E8E8F0" Margin="0,0,0,4"/>
                     <TextBlock Text="{DynamicResource Health.SourcesHint}" Foreground="#9898B0" TextWrapping="Wrap" Margin="0,0,0,10"/>
                     <DataGrid ItemsSource="{Binding Sources}" AutoGenerateColumns="False" IsReadOnly="True"

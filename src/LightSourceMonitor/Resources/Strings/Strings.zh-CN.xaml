@@ -545,4 +545,21 @@
     <sys:String x:Key="Health.AlertSourceSilent">{0} 超过 {2} 秒无有效新数据（最后成功 {1}）</sys:String>
     <sys:String x:Key="Health.AlertStorage">SQLite 写入异常或静默：{0}</sys:String>
     <sys:String x:Key="Health.StorageSilent">有测量数据等待写入，但已超过预期写入周期</sys:String>
+    <sys:String x:Key="Health.BackupTitle">SQLite 数据保护</sys:String>
+    <sys:String x:Key="Health.BackupRetention">保留备份</sys:String>
+    <sys:String x:Key="Health.BackupRetentionValue">{0} 份（滚动保留 7 份）</sys:String>
+    <sys:String x:Key="Health.BackupFile">最近备份文件</sys:String>
+    <sys:String x:Key="Health.BackupNow">立即备份</sys:String>
+    <sys:String x:Key="Health.BackupSucceeded">备份与完整性检查通过：{0}</sys:String>
+    <sys:String x:Key="Health.BackupFailed">备份失败：{0}</sys:String>
+    <sys:String x:Key="Health.BuildTitle">版本与支持</sys:String>
+    <sys:String x:Key="Health.BuildVersion">版本 / 构建标识</sys:String>
+    <sys:String x:Key="Health.BuildCommit">Git 提交</sys:String>
+    <sys:String x:Key="Health.BuildTime">构建时间</sys:String>
+    <sys:String x:Key="Health.ConfigVersion">配置版本 / 指纹</sys:String>
+    <sys:String x:Key="Health.ConfigVersionValue">Topology v{0} · Config SHA256 {1}</sys:String>
+    <sys:String x:Key="Health.ExportSupport">导出支持包</sys:String>
+    <sys:String x:Key="Health.SupportExported">支持包已导出：{0}（{1} 项）</sys:String>
+    <sys:String x:Key="Health.SupportWarnings">；{0} 项警告，详见包内 manifest.json</sys:String>
+    <sys:String x:Key="Health.SupportExportFailed">支持包导出失败：{0}</sys:String>
 </ResourceDictionary>

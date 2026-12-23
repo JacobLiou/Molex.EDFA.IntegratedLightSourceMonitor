@@ -541,4 +541,21 @@
     <sys:String x:Key="Health.AlertSourceSilent">{0} has produced no valid new data for {2}s (last success {1})</sys:String>
     <sys:String x:Key="Health.AlertStorage">SQLite write failure or silence: {0}</sys:String>
     <sys:String x:Key="Health.StorageSilent">Measurement data is pending beyond the expected write cadence</sys:String>
+    <sys:String x:Key="Health.BackupTitle">SQLite Data Protection</sys:String>
+    <sys:String x:Key="Health.BackupRetention">Retained backups</sys:String>
+    <sys:String x:Key="Health.BackupRetentionValue">{0} file(s) (rolling retention: 7)</sys:String>
+    <sys:String x:Key="Health.BackupFile">Latest backup file</sys:String>
+    <sys:String x:Key="Health.BackupNow">Back up now</sys:String>
+    <sys:String x:Key="Health.BackupSucceeded">Backup and integrity check passed: {0}</sys:String>
+    <sys:String x:Key="Health.BackupFailed">Backup failed: {0}</sys:String>
+    <sys:String x:Key="Health.BuildTitle">Version &amp; Support</sys:String>
+    <sys:String x:Key="Health.BuildVersion">Version / build identity</sys:String>
+    <sys:String x:Key="Health.BuildCommit">Git commit</sys:String>
+    <sys:String x:Key="Health.BuildTime">Build time</sys:String>
+    <sys:String x:Key="Health.ConfigVersion">Config version / fingerprint</sys:String>
+    <sys:String x:Key="Health.ConfigVersionValue">Topology v{0} · Config SHA256 {1}</sys:String>
+    <sys:String x:Key="Health.ExportSupport">Export support package</sys:String>
+    <sys:String x:Key="Health.SupportExported">Support package exported: {0} ({1} entries)</sys:String>
+    <sys:String x:Key="Health.SupportWarnings">; {0} warning(s), see manifest.json</sys:String>
+    <sys:String x:Key="Health.SupportExportFailed">Support package export failed: {0}</sys:String>
 </ResourceDictionary>

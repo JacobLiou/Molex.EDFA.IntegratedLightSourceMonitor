@@ -27,6 +27,7 @@
 | 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 设备身份特征 | WBA 读模块信息（0x06：vendor/PN/SN/FW/HW）、PD 暴露 USB 描述符身份 + MFG 全文存档进诊断报告；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份，换口不丢数据连续性）；WBA 并行批量读取（30 台墙钟 60s→2s） | `WbaDriver.ReadModuleInfo` / `PdArrayDriver.EnumerateIdentities` / `WbaDeviceManager.ReadAllTelemetry`，真机验证 COM11 Nistica SN=Z021E60181，见 [TASK-005](tasks/TASK-005-设备身份特征读取.md) |
 | 监控自身健康 | 顶栏「光源 / 自身」双状态 + 数据可信截至；健康页呈现 PD/WM/WBA 新鲜度、SQLite、邮件、TMS；采集/存储静默检测与 30min 节流自告警；每日健康邮件（默认关闭，持久化当日游标，失败 15min 重试） | `Services/Health` + `HealthViewModel`；287 项测试全绿 + Simulated UIA 五数据源验证，见 [验证策略](docs/verification/验证策略.md) §7 |
+| 数据保护与发布 | SQLite 每日在线备份（完整性检查 + 滚动 7 份 + 手动备份）、脱敏支持包、版本/提交/构建时间/配置指纹、统一 CI build/test/publish + GitHub Actions 产物归档 | `Services/Backup` / `Services/Support` / `scripts/ci.ps1`；293 项全绿、备份恢复与支持包泄漏测试、Simulated 一键操作、真实自包含 ZIP，见 [验证策略](docs/verification/验证策略.md) §8 |
 | 模拟模式 | 四页功能闭环（演进日志 #1–#6 全部验收） | 演进日志 #6 |
 
 ### 🟡 代码就绪、未真机验证（**当前核心阻塞**）
@@ -129,7 +130,7 @@
 ### c. 数据与存储
 
 - [x] TMS 上传接线 → 2026-12-17 移入主线 [§2-E](#e-tms-对接接口已近mock-先行)（IT 接口临近，mock 先行；原"暂缓：IT 无资源"理由失效，演进日志 #10 前提已变）
-- [ ] SQLite 每日备份（拷贝 + 滚动保留 N 份）
+- [x] SQLite 每日备份（SQLite Backup API 在线一致性快照，临时文件 + `integrity_check` 后转正；每天 02:00 后补做当日备份，滚动 7 份；健康页状态/手动备份；临时目录恢复验证通过）
 - [ ] 30 天后聚合为小时均值长期保留（趋势可回溯数年，DB 不膨胀）**→ TMS 侧**（平台做长期聚合，本工具 30 天保留即出库）
 - [ ] 每日 CSV 自动导出到网络盘（Excel 友好）——若消费方是 TMS/工厂大盘则一并 → TMS 侧，待反馈定
 - [x] 告警邮件附纯文本趋势摘要：从 DB 查该通道近 1h min/max/均值 + 漂移方向（公司邮件 API 仅支持文本；已实现并实测发送成功，含 `TrendSummary_WithData_AppendedToBody` 单测；同时移除了 `trendScreenshot` 死参数）
@@ -143,8 +144,8 @@
 
 ### e. 工程化
 
-- [ ] CI 构建
-- [ ] 安装包 / 部署脚本
+- [x] CI 构建（GitHub Actions Windows x86 + 统一 `scripts/ci.ps1`：restore/build/test/publish，ZIP + SHA256 归档）
+- [x] 安装包 / 部署脚本（自包含 win-x86 ZIP + 部署说明 + 构建元数据；非 MSI 安装器）
 - [x] `tests/` 测试工程（告警判定 / LTTB / WBA 帧解析 / PD 换算）—— 已建成 192 项全绿
 
 ## 5. 变更记录
@@ -171,3 +172,4 @@
 | 2026-12-22 | 边缘/平台分工边界确立（演进日志 #15 → [Intension §6](docs/intention/Intension.md)）：本工具 = 近场传感采集 + 边缘抖动检测 + 告警铃，不做大型数据分析——长期聚合/跨机柜对比/良率关联/预测 ML/管理大盘归 TMS；依赖 5s 原始流的抖动判定因数据物理约束必须留在本机（TMS 只拿稀疏化数据）；候选池 §4 相应标注 → TMS 侧 |
 | 2026-12-22 | 设备身份特征读取（TASK-005）：WBA `ReadModuleInfo`（0x06 厂商指令，vendor/PN/SN/FW/HW）、PD USB 描述符身份（`EnumerateIdentities`）+ MFG 全文存档进诊断报告（不再只进 30 天日志）；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份——换 COM/USB 口 SN 不变，数据连续性不破坏）；WBA 并行批量读取（`ReadAllTelemetry`，30 台墙钟 60s→2s，保 5s 采样红线）；真机验证 COM11 Nistica WBA SN=Z021E60181/FW=7.10.6；235 项全绿 |
 | 2026-12-23 | 监控自身健康中心落地：采集/存储真实事件驱动内存快照，顶栏双状态与全启用源最旧成功点「数据可信截至」，独立健康页（各源 cadence/最后成功/连续失败/动态静默阈值 + SQLite/邮件/TMS 最近结果）；采集静默与 SQLite 异常邮件自告警（30min/key 节流）；每日健康邮件（默认关闭、当日游标、失败重试）；修正 TMS 失败被汇总成“无数据”的状态缺口；287 项测试全绿 + Simulated UIA 五数据源/刷新/顶栏入口验证，见 [验证策略](docs/verification/验证策略.md) §7 |
+| 2026-12-23 | 数据保护与可重建交付：SQLite Backup API 每日在线备份（临时文件 + integrity_check + 滚动 7 份）与健康页手动备份；一键脱敏支持包（配置/日志/诊断/健康/版本，无完整 DB/密钥/收件人）；真实版本/短提交/构建时间/配置指纹；统一 `scripts/ci.ps1` + GitHub Actions 自包含产物；293 项全绿、备份恢复/泄漏测试、Simulated 一键操作与真实 ZIP 验证，见 [验证策略](docs/verification/验证策略.md) §8 |

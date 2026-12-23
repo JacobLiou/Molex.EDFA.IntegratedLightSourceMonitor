@@ -3,9 +3,11 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using LightSourceMonitor.Helpers;
 using LightSourceMonitor.Models;
+using LightSourceMonitor.Services.Backup;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
+using LightSourceMonitor.Services.Support;
 
 namespace LightSourceMonitor.ViewModels;
 
@@ -28,6 +30,9 @@ public partial class HealthViewModel : ObservableObject, IDisposable
     private readonly IRuntimeHealthService _healthService;
     private readonly IRuntimeJsonConfigService _configService;
     private readonly ILocalizationService _localization;
+    private readonly IDatabaseBackupService _backupService;
+    private readonly ISupportPackageService _supportPackageService;
+    private readonly IBuildInfoService _buildInfoService;
     private bool _disposed;
 
     [ObservableProperty] private RuntimeHealthSnapshot _snapshot;
@@ -36,17 +41,25 @@ public partial class HealthViewModel : ObservableObject, IDisposable
     [ObservableProperty] private bool _isSavingDailyConfig;
     [ObservableProperty] private string _dailyConfigStatus = "";
     [ObservableProperty] private string _refreshStatus = "";
+    [ObservableProperty] private string _dataProtectionStatus = "";
+    [ObservableProperty] private bool _isDataProtectionBusy;
 
     public ObservableCollection<HealthSourceItemViewModel> Sources { get; } = new();
 
     public HealthViewModel(
         IRuntimeHealthService healthService,
         IRuntimeJsonConfigService configService,
-        ILocalizationService localization)
+        ILocalizationService localization,
+        IDatabaseBackupService backupService,
+        ISupportPackageService supportPackageService,
+        IBuildInfoService buildInfoService)
     {
         _healthService = healthService;
         _configService = configService;
         _localization = localization;
+        _backupService = backupService;
+        _supportPackageService = supportPackageService;
+        _buildInfoService = buildInfoService;
         _snapshot = healthService.CurrentSnapshot;
         _dailyHealthEnabled = _snapshot.DailyHealthEnabled;
         _dailyHealthHour = _snapshot.DailyHealthHour;
@@ -97,6 +110,28 @@ public partial class HealthViewModel : ObservableObject, IDisposable
         ? _localization.GetFormat("Health.DailyEnabledAt", Snapshot.DailyHealthHour)
         : _localization.GetString("Health.DailyDisabled");
     public string LastDailyHealthText => HealthReportBuilder.Format(Snapshot.LastDailyHealthSuccessAt);
+
+    public DatabaseBackupSnapshot Backup => _backupService.Status;
+    public RuntimeHealthLevel BackupLevel => Backup.State switch
+    {
+        DatabaseBackupState.Success => RuntimeHealthLevel.Normal,
+        DatabaseBackupState.Failed => RuntimeHealthLevel.Warning,
+        _ => RuntimeHealthLevel.Unknown
+    };
+    public string BackupLevelText => HealthReportBuilder.LevelText(_localization, BackupLevel);
+    public string BackupLastSuccessText => HealthReportBuilder.Format(Backup.LastSuccessAt);
+    public string BackupFileText => string.IsNullOrWhiteSpace(Backup.LastBackupFileName) ? "--" : Backup.LastBackupFileName;
+    public string BackupRetentionText => _localization.GetFormat("Health.BackupRetentionValue", Backup.RetainedFileCount);
+    public string BackupErrorText => string.IsNullOrWhiteSpace(Backup.LastError)
+        ? _localization.GetString("Health.NoRecentError") : Backup.LastError;
+    public BuildInfoSnapshot BuildInfo => _buildInfoService.Current;
+    public string BuildVersionText => $"v{BuildInfo.Version}";
+    public string BuildInformationalText => BuildInfo.InformationalVersion;
+    public string BuildCommitText => BuildInfo.Commit;
+    public string BuildTimeText => BuildInfo.BuildTimeUtc == DateTimeOffset.MinValue
+        ? "--" : BuildInfo.BuildTimeUtc.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss");
+    public string ConfigVersionText => _localization.GetFormat(
+        "Health.ConfigVersionValue", BuildInfo.TopologyConfigVersion, BuildInfo.ConfigFingerprint);
 
     partial void OnSnapshotChanged(RuntimeHealthSnapshot value) => OnPropertyChanged(string.Empty);
 
@@ -199,6 +234,52 @@ public partial class HealthViewModel : ObservableObject, IDisposable
         finally
         {
             IsSavingDailyConfig = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task BackupNow()
+    {
+        if (IsDataProtectionBusy) return;
+        IsDataProtectionBusy = true;
+        try
+        {
+            var result = await _backupService.BackupNowAsync();
+            DataProtectionStatus = result.State == DatabaseBackupState.Success
+                ? _localization.GetFormat("Health.BackupSucceeded", result.LastBackupFileName)
+                : _localization.GetFormat("Health.BackupFailed", result.LastError);
+            OnPropertyChanged(string.Empty);
+        }
+        catch (Exception ex)
+        {
+            DataProtectionStatus = _localization.GetFormat("Health.BackupFailed", ex.Message);
+        }
+        finally
+        {
+            IsDataProtectionBusy = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task ExportSupportPackage()
+    {
+        if (IsDataProtectionBusy) return;
+        IsDataProtectionBusy = true;
+        try
+        {
+            var result = await _supportPackageService.ExportAsync();
+            DataProtectionStatus = _localization.GetFormat(
+                "Health.SupportExported", result.PackagePath, result.EntryCount);
+            if (result.Warnings.Count > 0)
+                DataProtectionStatus += _localization.GetFormat("Health.SupportWarnings", result.Warnings.Count);
+        }
+        catch (Exception ex)
+        {
+            DataProtectionStatus = _localization.GetFormat("Health.SupportExportFailed", ex.Message);
+        }
+        finally
+        {
+            IsDataProtectionBusy = false;
         }
     }
 

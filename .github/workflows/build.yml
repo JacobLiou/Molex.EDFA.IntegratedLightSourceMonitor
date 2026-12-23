@@ -1,0 +1,36 @@
+name: build-test-publish
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows-x86:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 x86
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+          architecture: x86
+
+      - name: Build, test and publish
+        shell: powershell
+        run: powershell -ExecutionPolicy Bypass -File scripts/ci.ps1 -Version 1.1.0 -Commit ${{ github.sha }}
+
+      - name: Upload self-contained package
+        uses: actions/upload-artifact@v4
+        with:
+          name: LightSourceMonitor-win-x86-self-contained
+          path: |
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error

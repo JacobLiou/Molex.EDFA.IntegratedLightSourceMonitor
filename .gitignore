@@ -9,6 +9,10 @@
 # Packaging output (self-contained publish via scripts/publish.ps1)
 /dist/
 
+# Runtime data-protection artifacts
+**/backups/
+**/support-packages/
+
 # SQLite database files
 *.db
 *.db-shm
@@ -430,3 +434,7 @@ FodyWeavers.xsd
 /MIMSCustomControls/CommonCtronl
 /15463_USB-tool_P2
 /libusbK-3.0.7.0-setup.exe
+
+# Source code exception: this Backup directory is a service, not a Visual Studio backup artifact
+!src/LightSourceMonitor/Services/Backup/
+!src/LightSourceMonitor/Services/Backup/*.cs

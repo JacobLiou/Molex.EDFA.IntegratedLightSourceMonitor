@@ -18,6 +18,7 @@ using LightSourceMonitor.Drivers;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
+using LightSourceMonitor.Services.Backup;
 using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
@@ -26,6 +27,7 @@ using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Runtime;
+using LightSourceMonitor.Services.Support;
 using LightSourceMonitor.Services.Tms;
 using LightSourceMonitor.Services.Trend;
 using LightSourceMonitor.ViewModels;
@@ -232,6 +234,11 @@ public partial class App : Application
                 services.AddSingleton<ITmsService, TmsUploadService>();
                 services.AddHostedService(sp => (TmsUploadService)sp.GetRequiredService<ITmsService>()); // 上传循环接线：同单例实例周期执行
                 services.AddSingleton(TimeProvider.System);
+                services.AddSingleton<IRuntimePaths, RuntimePaths>();
+                services.AddSingleton<IBuildInfoService, BuildInfoService>();
+                services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
+                services.AddHostedService(sp => (DatabaseBackupService)sp.GetRequiredService<IDatabaseBackupService>());
+                services.AddSingleton<ISupportPackageService, SupportPackageService>();
                 services.AddSingleton<IRuntimeHealthService, RuntimeHealthService>();
                 services.AddHostedService(sp => (RuntimeHealthService)sp.GetRequiredService<IRuntimeHealthService>());
                 services.AddSingleton<ITrendService, TrendService>();

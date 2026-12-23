@@ -157,7 +157,7 @@
         <!-- Left Navigation -->
         <Border Grid.Row="1" Background="#1B1B2F" BorderBrush="#334466" BorderThickness="0,0,1,0">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Bottom" Text="v1.0.0" Foreground="#55556A" FontSize="10"
+                <TextBlock DockPanel.Dock="Bottom" Text="{Binding VersionText}" Foreground="#55556A" FontSize="10"
                            HorizontalAlignment="Center" Margin="0,0,0,10"/>
                 <ListBox SelectedIndex="{Binding SelectedNavIndex, Mode=TwoWay}"
                          Background="Transparent" BorderThickness="0" Margin="0,8,0,0">

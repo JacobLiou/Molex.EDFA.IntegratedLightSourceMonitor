@@ -19,6 +19,12 @@ dotnet run --project src/LightSourceMonitor  # 默认 Simulated 模式，无需�
 powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # 产物 dist\：可运行目录 + 离线部署 zip（含部署说明）
 ```
 
+完整可重建交付（restore → build → test → publish，与 GitHub Actions 同一路径）：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\ci.ps1 -Version 1.1.0
+```
+
 ## 技术栈
 
 .NET 8 WPF（x86）· CommunityToolkit.Mvvm · HandyControl · LiveCharts2 · EF Core SQLite · Serilog · System.IO.Ports
@@ -59,4 +65,5 @@ powershell -ExecutionPolicy Bypass -File scripts\publish.ps1   # 产物 dist\：
 - ✅ 模拟模式闭环（总览 / 趋势 / 告警 / 设置四页；告警分级与邮件节流、TMS 上传、数据保留框架就绪）
 - ✅ 运行守护：单实例保护（Mutex 全模式互斥）、开机自启（设置页开关，HKCU Run）、看门狗（崩溃自动重启 + 心跳挂起检测 + 风暴抑制）—— [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)
 - ✅ 监控自身健康：顶栏双状态 + 健康详情页，采集/SQLite 静默检测、邮件与 TMS 最近结果、健康异常自告警、每日健康邮件（默认关闭）
+- ✅ 数据保护与可重建交付：SQLite 每日在线备份（完整性检查 + 滚动 7 份）、脱敏支持包、版本/提交/配置指纹、统一 CI build/test/publish
 - 🔄 真实硬件模式联调与稳定性验证：[tasks/TASK-001](tasks/TASK-001-真实硬件模式联调与稳定性验证.md)

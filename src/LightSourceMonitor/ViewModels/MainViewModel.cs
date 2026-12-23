@@ -7,6 +7,7 @@ using LightSourceMonitor.Services.Acquisition;
 using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
+using LightSourceMonitor.Services.Support;
 using Microsoft.Extensions.Options;
 using Serilog;
 
@@ -44,6 +45,7 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string _systemHealthText = "";
     [ObservableProperty] private string _systemHealthTooltip = "";
     [ObservableProperty] private bool _isSimulationMode;
+    [ObservableProperty] private string _versionText = "";
 
     public MainViewModel(
         IServiceProvider services,
@@ -51,13 +53,15 @@ public partial class MainViewModel : ObservableObject
         ILocalizationService localization,
         IAlarmService alarmService,
         IAcquisitionService acquisitionService,
-        IRuntimeHealthService healthService)
+        IRuntimeHealthService healthService,
+        IBuildInfoService buildInfoService)
     {
         _services = services;
         _localization = localization;
         _alarmService = alarmService;
         _healthService = healthService;
         _startTime = DateTime.Now;
+        VersionText = $"v{buildInfoService.Current.Version}";
         IsSimulationMode = string.Equals(driverOptions.Value.Mode, "Simulated", StringComparison.OrdinalIgnoreCase);
 
         GlobalStatusText = localization.GetString("App.StatusNormal");
