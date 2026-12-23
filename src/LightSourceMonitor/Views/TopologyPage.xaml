@@ -302,15 +302,13 @@
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                 <Border Background="#1B1B2F" CornerRadius="6" Padding="2" Margin="0,0,16,0">
                     <StackPanel Orientation="Horizontal">
-                        <RadioButton x:Name="RbPhysicalView" GroupName="TopologyView" Margin="8,4"
-                                    IsChecked="{Binding IsPhysicalView, Mode=TwoWay}" Cursor="Hand"
-                                    Content="{DynamicResource Topology.ViewPhysical}" Style="{StaticResource {x:Type RadioButton}}"/>
+
                         <RadioButton x:Name="RbOpticalView" GroupName="TopologyView" Margin="8,4"
                                     IsChecked="{Binding IsOpticalView, Mode=TwoWay}" Cursor="Hand"
                                     Content="{DynamicResource Topology.ViewOptical}" Style="{StaticResource {x:Type RadioButton}}"/>
                         <RadioButton x:Name="RbOriginalView" GroupName="TopologyView" Margin="8,4"
                                     IsChecked="{Binding IsOriginalView, Mode=TwoWay}" Cursor="Hand"
-                                    Content="{DynamicResource Topology.ViewOriginal}" Style="{StaticResource {x:Type RadioButton}}"/>
+                                    Content="{DynamicResource Topology.ViewPhysical}" Style="{StaticResource {x:Type RadioButton}}"/>
                     </StackPanel>
                 </Border>
                 <!-- 布局由独立设计器编辑落盘后自动重载（FileSystemWatcher + 去抖），无需手动按钮 -->
@@ -438,97 +436,6 @@
                         </Grid>
                     </ScrollViewer>
                 </Grid>
-            </Border>
-
-            <!-- ══ 视图二：机房布局（物理俯视）══
-                 注意：Visibility 全部走 Style 触发器（Local value 会覆盖 Style Setter，导致视图切换失效）；
-                 未配置时 RackNodes 为空 → 空画布，由下方引导面板叠放提示。 -->
-            <Border Grid.Column="0" Grid.ColumnSpan="3" Background="#23233D" CornerRadius="8" Padding="12">
-                <Border.Style>
-                    <Style TargetType="Border">
-                        <Setter Property="Visibility" Value="Visible"/>
-                        <Style.Triggers>
-                            <DataTrigger Binding="{Binding IsPhysicalView}" Value="False">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                            </DataTrigger>
-                        </Style.Triggers>
-                    </Style>
-                </Border.Style>
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <!-- 机柜排版规则：有序网格流（WrapPanel）——机柜按配置顺序落在规则网格槽位里，
-                         列数随可用宽度自适应、间距一致；不再使用任意绝对坐标（位置有"网格位置"一说） -->
-                    <ItemsControl ItemsSource="{Binding RackNodes}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
-                                <Button Command="{Binding DataContext.SelectRackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                        CommandParameter="{Binding}"
-                                        Focusable="False" Cursor="Hand" Margin="0,0,12,12">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="RackCard" Width="336" CornerRadius="8"
-                                                    Padding="10" Background="#1B1B2F" BorderThickness="2"
-                                                    BorderBrush="{Binding Zone, Mode=OneWay, Converter={StaticResource ZoneToBrush}}">
-                                                <Grid>
-                                                    <Grid.RowDefinitions>
-                                                        <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="Auto"/>
-                                                        <RowDefinition Height="Auto"/>
-                                                    </Grid.RowDefinitions>
-                                                    <DockPanel Grid.Row="0">
-                                                        <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
-                                                            <Ellipse.Style>
-                                                                <Style TargetType="Ellipse">
-                                                                    <Setter Property="Fill" Value="#616161"/>
-                                                                    <Style.Triggers>
-                                                                        <DataTrigger Binding="{Binding Zone}" Value="Normal">
-                                                                            <Setter Property="Fill" Value="#00E676"/>
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding Zone}" Value="Approach">
-                                                                            <Setter Property="Fill" Value="#FFAB00"/>
-                                                                        </DataTrigger>
-                                                                        <DataTrigger Binding="{Binding Zone}" Value="Violation">
-                                                                            <Setter Property="Fill" Value="#FF1744"/>
-                                                                        </DataTrigger>
-                                                                    </Style.Triggers>
-                                                                </Style>
-                                                            </Ellipse.Style>
-                                                        </Ellipse>
-                                                        <TextBlock Text="{Binding Label}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="14"/>
-                                                    </DockPanel>
-                                                    <TextBlock Grid.Row="1" Text="{Binding SummaryText}" Foreground="#9898B0"
-                                                               FontSize="11" Margin="0,6,0,0"/>
-                                                    <!-- 机柜内嵌完整设备卡（含通道 chips）：告警位置零点击可见；
-                                                         点击机柜仅用于选中（右侧辅助详情），不再是看到通道的前提 -->
-                                                    <ItemsControl Grid.Row="2" ItemsSource="{Binding ContainedDevices}" Margin="0,8,0,0"
-                                                                  ItemTemplate="{StaticResource DeviceNodeCard}"/>
-                                                </Grid>
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="RackCard" Property="BorderBrush" Value="#9898B0"/>
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                    <Button.Style>
-                                        <Style TargetType="Button">
-                                            <Setter Property="OverridesDefaultStyle" Value="True"/>
-                                            <Setter Property="Background" Value="Transparent"/>
-                                            <Setter Property="BorderThickness" Value="0"/>
-                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-                                            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
-                                        </Style>
-                                    </Button.Style>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </ScrollViewer>
             </Border>
 
             <!-- 未配置引导（物理视图下的空态） -->

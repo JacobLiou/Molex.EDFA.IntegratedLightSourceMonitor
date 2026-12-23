@@ -26,10 +26,9 @@ public enum TopologyDeviceKind
     Unknown
 }
 
-/// <summary>拓扑页三视图模式：物理布局 / 光路拓扑 / 原始布局（设计器自由坐标）。</summary>
+/// <summary>拓扑页视图模式：原始布局（设计器自由坐标）/ 光路拓扑。</summary>
 public enum TopologyViewMode
 {
-    Physical,
     Optical,
     Original
 }
@@ -264,20 +263,13 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _siteName = "";
     [ObservableProperty] private bool _isConfigured;
-    private TopologyViewMode _viewMode = TopologyViewMode.Physical;
+    private TopologyViewMode _viewMode = TopologyViewMode.Original;
 
-    /// <summary>物理布局视图（机房布局）：机柜内嵌设备卡与通道 chips（§32 单层化）。</summary>
-    public bool IsPhysicalView
-    {
-        get => _viewMode == TopologyViewMode.Physical;
-        set { if (value) _viewMode = TopologyViewMode.Physical; OnIsPhysicalViewChanged(value); }
-    }
-
-    /// <summary>原始布局视图：设计器的自由绝对坐标布局（§新增第三视图，只读）。</summary>
+    /// <summary>原始布局视图（机房布局）：设计器的自由绝对坐标布局，只读。</summary>
     public bool IsOriginalView
     {
         get => _viewMode == TopologyViewMode.Original;
-        set { if (value) _viewMode = TopologyViewMode.Original; OnPropertyChanged(); }
+        set { if (value) _viewMode = TopologyViewMode.Original; OnViewModeChanged(); }
     }
     [ObservableProperty] private string _headerStatusText = "";
     [ObservableProperty] private TopologyZone _headerZone = TopologyZone.None;
@@ -294,15 +286,13 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     public bool IsOpticalView
     {
         get => _viewMode == TopologyViewMode.Optical;
-        set { if (value) _viewMode = TopologyViewMode.Optical; OnIsPhysicalViewChanged(IsPhysicalView); }
+        set { if (value) _viewMode = TopologyViewMode.Optical; OnViewModeChanged(); }
     }
 
-    private void OnIsPhysicalViewChanged(bool value)
+    private void OnViewModeChanged()
     {
-        // 手动计算属性：视图模式变化时必须显式通知三个 bool 全部刷新，否则物理/原始视图不折叠
-        OnPropertyChanged(nameof(IsPhysicalView));
-        OnPropertyChanged(nameof(IsOpticalView));
         OnPropertyChanged(nameof(IsOriginalView));
+        OnPropertyChanged(nameof(IsOpticalView));
         ClearImpact();
     }
 
@@ -749,7 +739,7 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         if (!_chipMap.TryGetValue(channelId, out var chip))
             return;
 
-        IsPhysicalView = true;
+        IsOriginalView = true;
         if (chip.Device is { } device)
         {
             var rack = RackNodes.FirstOrDefault(r => r.ContainedDevices.Contains(device));

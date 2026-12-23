@@ -91,7 +91,6 @@
     <sys:String x:Key="Topology.NotConfigured">Topology not configured: define the site, racks and slots in config/TopologyConfig.json</sys:String>
     <sys:String x:Key="Topology.ViewPhysical">Floor Layout</sys:String>
     <sys:String x:Key="Topology.ViewOptical">Optical Path</sys:String>
-    <sys:String x:Key="Topology.ViewOriginal">Original Layout</sys:String>
     <sys:String x:Key="Topology.OpticalTitle">Optical path: device channels → splitters → stations (link color = source channel zone)</sys:String>
     <sys:String x:Key="Topology.SplitterPorts">Ports: </sys:String>
     <sys:String x:Key="Topology.SuspectedCommonSource">Suspected common source: multiple downstream channels of this splitter are violating simultaneously — the fault likely lies here or in the shared upstream segment (Intension §2.5)</sys:String>
