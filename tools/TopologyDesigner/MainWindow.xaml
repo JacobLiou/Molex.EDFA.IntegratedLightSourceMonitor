@@ -24,6 +24,8 @@
                 <DataTrigger Binding="{Binding DataContext.IsLinkMode, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
                     <Setter Property="Fill" Value="#7C4DFF"/>
                     <Setter Property="Stroke" Value="#E8E8F0"/>
+                    <!-- 连线模式下锚点可命中：按住拖出橡皮筋连线（非连线模式不干扰节点拖拽） -->
+                    <Setter Property="IsHitTestVisible" Value="True"/>
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -47,6 +49,10 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding IsLinkSource}" Value="True">
                     <Setter Property="BorderBrush" Value="#448AFF"/>
+                    <Setter Property="BorderThickness" Value="2.5"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsLinkTarget}" Value="True">
+                    <Setter Property="BorderBrush" Value="#00E676"/>
                     <Setter Property="BorderThickness" Value="2.5"/>
                 </DataTrigger>
             </Style.Triggers>
@@ -147,7 +153,8 @@
             <!-- 画布：连线层（命中 + 可见）→ 机柜包围框层（底层）→ 设备层（顶层） -->
             <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12">
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
-                    <Grid Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}">
+                    <Grid x:Name="EditCanvas" Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}"
+                          MouseMove="EditCanvas_MouseMove" MouseLeftButtonUp="EditCanvas_MouseLeftButtonUp">
                         <ItemsControl ItemsSource="{Binding Links}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -311,11 +318,11 @@
                                                     </StackPanel>
                                                     </Border>
 
-                                                    <!-- 四边中点连接锚点（特殊标注，负边距使圆点骑在边线上） -->
-                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4,0,0,0"/>
-                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-4,0"/>
-                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-4,0,0"/>
-                                                    <Ellipse Style="{StaticResource AnchorDot}" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
+                                                    <!-- 四边中点连接锚点（特殊标注，负边距使圆点骑在边线上）；Tag = 锚点方位（橡皮筋起点计算用） -->
+                                                    <Ellipse Style="{StaticResource AnchorDot}" Tag="Left" MouseLeftButtonDown="Anchor_MouseLeftButtonDown" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-4,0,0,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" Tag="Right" MouseLeftButtonDown="Anchor_MouseLeftButtonDown" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,-4,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" Tag="Top" MouseLeftButtonDown="Anchor_MouseLeftButtonDown" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,-4,0,0"/>
+                                                    <Ellipse Style="{StaticResource AnchorDot}" Tag="Bottom" MouseLeftButtonDown="Anchor_MouseLeftButtonDown" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
                                                 </Grid>
                                             </ControlTemplate>
                                         </Thumb.Template>
@@ -348,6 +355,22 @@
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding GuideY, Mode=OneWay}" Value="{x:Null}">
                                             <Setter Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Line.Style>
+                        </Line>
+
+                        <!-- 橡皮筋接线预览线（源锚点 → 鼠标位置；仅连线模式拖拽中可见） -->
+                        <Line X1="{Binding WireX1, Mode=OneWay}" Y1="{Binding WireY1, Mode=OneWay}"
+                              X2="{Binding WireX2, Mode=OneWay}" Y2="{Binding WireY2, Mode=OneWay}"
+                              Stroke="#E8E8F0" StrokeThickness="2" StrokeDashArray="6 3" IsHitTestVisible="False">
+                            <Line.Style>
+                                <Style TargetType="Line">
+                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsWireDragging, Mode=OneWay}" Value="True">
+                                            <Setter Property="Visibility" Value="Visible"/>
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>

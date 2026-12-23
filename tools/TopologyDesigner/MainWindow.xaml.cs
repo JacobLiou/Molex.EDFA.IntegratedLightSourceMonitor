@@ -5,6 +5,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
+using Ellipse = System.Windows.Shapes.Ellipse;
 using TopologyDesigner.ViewModels;
 using TopologyDesigner.Contract;
 
@@ -40,6 +41,7 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape && _viewModel.IsLinkMode)
         {
             _viewModel.ClearLinkState();
+            Mouse.Capture(null); // 若正在橡皮筋，释放捕获
             e.Handled = true;
         }
         else if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
@@ -102,6 +104,45 @@ public partial class MainWindow : Window
     {
         if (sender is System.Windows.Shapes.Line { DataContext: DesignerLinkViewModel link })
             _viewModel.SelectLinkCommand.Execute(link);
+    }
+
+    // ── 橡皮筋接线（Node-RED 式：连线模式内按住锚点拖出预览线）──────────
+
+    private void Anchor_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_viewModel.IsLinkMode)
+            return; // 非连线模式：锚点不参与（正常节点拖拽）
+        if (sender is not Ellipse { DataContext: DesignerNodeViewModel node } ellipse)
+            return;
+
+        var anchorIndex = ellipse.Tag as string switch
+        {
+            "Left" => 0,
+            "Right" => 1,
+            "Top" => 2,
+            _ => 3
+        };
+        var anchor = DesignerLinkViewModel.AnchorsOf(node)[anchorIndex];
+        _viewModel.BeginWire(node, anchor.X, anchor.Y);
+        Mouse.Capture(EditCanvas); // 捕获后续移动/抬起（即使鼠标移出节点）
+        e.Handled = true; // 阻止冒泡到 Thumb（避免误触发节点拖拽/点选）
+    }
+
+    private void EditCanvas_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_viewModel.IsWireDragging)
+            return;
+        var p = e.GetPosition(EditCanvas);
+        _viewModel.UpdateWire(p.X, p.Y);
+    }
+
+    private void EditCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (!_viewModel.IsWireDragging)
+            return;
+        var p = e.GetPosition(EditCanvas);
+        _viewModel.EndWire(p.X, p.Y, canceled: false);
+        Mouse.Capture(null);
     }
 
     private void OnClosing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -394,6 +435,59 @@ public partial class MainWindow : Window
         if (_viewModel.GuideX is not null || _viewModel.GuideY is not null)
             failures.Add("smart-guide: guides not cleared on EndDrag");
         App.Log("SELFTEST smart-guides: snap-to-ref/out-of-range/end-drag all verified");
+
+        // 11) 橡皮筋接线：非设备源直接成线 / 设备源落点后选通道成线 / 取消 / 拖入机柜高亮
+        _viewModel.IsLinkMode = true;
+
+        // 11a) 非设备源（station-a12 → station-a13，此前不存在）：拖出即建成
+        var stationA = _viewModel.Nodes.First(n => n.Id == "station-a12");
+        var stationB = _viewModel.Nodes.First(n => n.Id == "station-a13");
+        var linksBefore = _viewModel.Links.Count;
+        _viewModel.BeginWire(stationA, stationA.X + stationA.Width, stationA.Y + stationA.Height / 2);
+        _viewModel.UpdateWire(stationB.X + 5, stationB.Y + 5);
+        if (!stationB.IsLinkTarget)
+            failures.Add("wire: target not highlighted during drag");
+        _viewModel.EndWire(stationB.X + 5, stationB.Y + 5, canceled: false);
+        if (_viewModel.Links.Count != linksBefore + 1)
+            failures.Add($"wire: non-device link not created (links {_viewModel.Links.Count} != {linksBefore + 1})");
+        if (_viewModel.IsWireDragging)
+            failures.Add("wire: still dragging after EndWire");
+        if (stationB.IsLinkTarget)
+            failures.Add("wire: target highlight not cleared");
+
+        // 11b) 设备源（SIM-PD-001 → split-1）：落点出通道面板，选 CH3 成线
+        var pdDevice = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
+        var splitter = _viewModel.Nodes.First(n => n.Id == "split-1");
+        _viewModel.BeginWire(pdDevice, pdDevice.X + pdDevice.Width, pdDevice.Y + pdDevice.Height / 2);
+        _viewModel.EndWire(splitter.X + 5, splitter.Y + 5, canceled: false);
+        if (!_viewModel.IsChooseChannelVisible)
+            failures.Add("wire: channel picker not shown after device-source drop");
+        _viewModel.ChooseLinkChannelCommand.Execute("CH3");
+        if (!_viewModel.Links.Any(l => l.FromNode == pdDevice && l.ToNode == splitter && l.FromChannelIndex == 2))
+            failures.Add("wire: device-source CH3 link not created");
+
+        // 11c) 取消（ESC = ClearLinkState）：不成线、状态复位
+        var linksBeforeCancel = _viewModel.Links.Count;
+        _viewModel.BeginWire(stationA, stationA.X, stationA.Y);
+        _viewModel.ClearLinkState();
+        if (_viewModel.IsWireDragging)
+            failures.Add("wire: cancel did not reset IsWireDragging");
+        if (_viewModel.Links.Count != linksBeforeCancel)
+            failures.Add("wire: cancel created a link");
+        _viewModel.IsLinkMode = false;
+
+        // 11d) 拖入机柜高亮（IsDropTarget 死代码接活）+ 松手清除
+        var rackForHighlight = _viewModel.RackNodes.First();
+        _viewModel.BeginDrag(pdDevice);
+        _viewModel.Drag(pdDevice,
+            rackForHighlight.FrameX + rackForHighlight.FrameW / 2 - pdDevice.X - pdDevice.Width / 2,
+            rackForHighlight.FrameY + rackForHighlight.FrameH / 2 - pdDevice.Y - pdDevice.Height / 2);
+        if (!rackForHighlight.IsDropTarget)
+            failures.Add("drop-target: rack not highlighted while dragging over it");
+        _viewModel.EndDrag();
+        if (rackForHighlight.IsDropTarget)
+            failures.Add("drop-target: highlight not cleared after EndDrag");
+        App.Log("SELFTEST wire: non-device/device-channel/cancel/drop-target all verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

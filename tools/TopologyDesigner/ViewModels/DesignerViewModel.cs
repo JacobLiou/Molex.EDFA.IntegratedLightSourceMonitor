@@ -48,6 +48,8 @@ public partial class DesignerNodeViewModel : ObservableObject
     [ObservableProperty] private int _portCount;
     [ObservableProperty] private bool _isSelected;
     [ObservableProperty] private bool _isLinkSource;
+    /// <summary>橡皮筋接线悬停的目标节点（绿色高亮）。</summary>
+    [ObservableProperty] private bool _isLinkTarget;
 
     public string KindText => Kind.ToString();
 
@@ -250,6 +252,17 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private DesignerNodeViewModel? _selectedNode;
     [ObservableProperty] private DesignerLinkViewModel? _selectedLink;
     [ObservableProperty] private bool _isLinkMode;
+
+    // ── 橡皮筋接线（Node-RED 式：按住锚点拖出预览线，落点成线）──
+    [ObservableProperty] private bool _isWireDragging;
+    [ObservableProperty] private double _wireX1;
+    [ObservableProperty] private double _wireY1;
+    [ObservableProperty] private double _wireX2;
+    [ObservableProperty] private double _wireY2;
+    private DesignerNodeViewModel? _wireSourceNode;
+    /// <summary>设备源：落点目标（待底部通道选择后成线）。</summary>
+    private DesignerNodeViewModel? _pendingWireTarget;
+
     [ObservableProperty] private bool _isChooseChannelVisible;
     [ObservableProperty] private string _linkHint = "";
     [ObservableProperty] private string _statusText = "就绪";
@@ -373,6 +386,11 @@ public partial class DesignerViewModel : ObservableObject
         var cx = device.X + device.Width / 2;
         var cy = device.Y + device.Height / 2;
         var hit = Nodes.FirstOrDefault(r => r.Kind == TopologyNodeKind.Rack && r.ContainsPoint(cx, cy));
+
+        // 拖入机柜高亮（此前 IsDropTarget 只在 XAML 里写了样式从未被赋值——死代码接活）
+        foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            rack.IsDropTarget = ReferenceEquals(rack, hit);
+
         var newContainer = hit?.Id ?? "";
         if (!string.Equals(device.ContainerId, newContainer, StringComparison.OrdinalIgnoreCase))
             device.ContainerId = newContainer; // 触发校验刷新 + 框架重算（OnNodePropertyChanged）
@@ -1035,6 +1053,8 @@ public partial class DesignerViewModel : ObservableObject
         _captureSuppressed = false;
         GuideX = null;
         GuideY = null;
+        foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
+            rack.IsDropTarget = false;
         if (_draggedNode is null)
         {
             _dragStartSnapshot = null;
@@ -1159,7 +1179,7 @@ public partial class DesignerViewModel : ObservableObject
         IsLinkMode = !IsLinkMode;
         ClearLinkState();
         if (IsLinkMode)
-            LinkHint = "连线模式：先点源（设备 = 选通道）";
+            LinkHint = "连线模式：点源/目标，或按住锚点拖出连线";
     }
 
     /// <summary>连线模式外：普通点击 = 选中（属性面板）；连线模式内：驱动状态机。</summary>
@@ -1221,6 +1241,15 @@ public partial class DesignerViewModel : ObservableObject
         _linkSourceChannelIndex = channelNumber - 1;
         _linkSourceNode.IsLinkSource = true;
         IsChooseChannelVisible = false;
+
+        // 橡皮筋路径：落点目标已确定，选通道即成线；点选路径：回到"点目标"阶段
+        if (_pendingWireTarget is not null)
+        {
+            var target = _pendingWireTarget;
+            _pendingWireTarget = null;
+            CompleteLinkTo(target);
+            return;
+        }
         LinkHint = $"已选源 {_linkSourceNode.DeviceSn} CH{channelNumber}，点击目标节点完成连线";
     }
 
@@ -1252,7 +1281,7 @@ public partial class DesignerViewModel : ObservableObject
         RefreshValidation();
     }
 
-    /// <summary>ESC / 模式切换时清连线状态。</summary>
+    /// <summary>ESC / 模式切换时清连线状态（点选与橡皮筋两条路径共用）。</summary>
     public void ClearLinkState()
     {
         if (_linkSourceNode is { } previous)
@@ -1261,7 +1290,12 @@ public partial class DesignerViewModel : ObservableObject
         _linkSourceChannelIndex = -1;
         IsChooseChannelVisible = false;
         LinkCandidateChannels.Clear();
-        LinkHint = IsLinkMode ? "连线模式：先点源（设备 = 选通道）" : "";
+        IsWireDragging = false;
+        _wireSourceNode = null;
+        _pendingWireTarget = null;
+        foreach (var node in Nodes)
+            node.IsLinkTarget = false;
+        LinkHint = IsLinkMode ? "连线模式：点源/目标，或按住锚点拖出连线" : "";
     }
 
     [RelayCommand]
@@ -1272,6 +1306,115 @@ public partial class DesignerViewModel : ObservableObject
     {
         SelectedLink = link;
         SelectedNode = null;
+    }
+
+    // ── 橡皮筋接线（与点选状态机共存的另一条路径）────────────────
+    // 连线模式内按住锚点拖出预览线：BeginWire（源锚点）→ UpdateWire（预览跟鼠标 + 目标高亮）
+    // → EndWire（落点：非设备源直接成线；设备源 → 底部通道选择器，选定后成线）。
+    // 点选路径（NodeClick）保留为无障碍备选；ESC 经 ClearLinkState 同时取消两条路径。
+
+    /// <summary>锚点按下：开始橡皮筋（源锚点坐标由 code-behind 从节点几何计算）。</summary>
+    public void BeginWire(DesignerNodeViewModel node, double anchorX, double anchorY)
+    {
+        if (!IsLinkMode)
+            return;
+        ClearLinkState();
+        _wireSourceNode = node;
+        IsWireDragging = true;
+        WireX1 = anchorX;
+        WireY1 = anchorY;
+        WireX2 = anchorX;
+        WireY2 = anchorY;
+        LinkHint = "拖到目标节点松开（ESC 取消）";
+    }
+
+    /// <summary>橡皮筋移动：更新预览端点 + 命中目标高亮。</summary>
+    public void UpdateWire(double x, double y)
+    {
+        if (!IsWireDragging)
+            return;
+        WireX2 = x;
+        WireY2 = y;
+        var target = HitNode(x, y, _wireSourceNode);
+        foreach (var node in Nodes)
+            node.IsLinkTarget = ReferenceEquals(node, target);
+        if (target is not null)
+            LinkHint = $"松开以连接到「{target.Label}」";
+    }
+
+    /// <summary>橡皮筋结束：落点在目标上 → 成线（设备源先选通道）；否则取消。</summary>
+    public void EndWire(double x, double y, bool canceled)
+    {
+        if (!IsWireDragging)
+            return;
+        var source = _wireSourceNode!;
+        IsWireDragging = false;
+        _wireSourceNode = null;
+        foreach (var node in Nodes)
+            node.IsLinkTarget = false;
+        if (canceled)
+        {
+            _pendingWireTarget = null;
+            ClearLinkState();
+            return;
+        }
+
+        var target = HitNode(x, y, source);
+        if (target is null)
+        {
+            LinkHint = "未落在目标节点上，已取消";
+            return;
+        }
+
+        if (target == source)
+        {
+            LinkHint = "不能连接到自身";
+            return;
+        }
+
+        if (source.Kind == TopologyNodeKind.Device)
+        {
+            // 设备源：落点后选通道（底部通道面板），ChooseLinkChannel 见到 _pendingWireTarget 即成线
+            var sn = (source.DeviceSn ?? "").Trim();
+            if (!_channelCountBySn.TryGetValue(sn, out var count) || count <= 0)
+            {
+                LinkHint = "该设备没有通道（WBA/WM/自定义或未加载设备清单），不能作为通道源";
+                return;
+            }
+            _linkSourceNode = source;
+            source.IsLinkSource = true;
+            _pendingWireTarget = target;
+            LinkCandidateChannels.Clear();
+            for (var i = 0; i < count; i++)
+                LinkCandidateChannels.Add($"CH{i + 1}");
+            IsChooseChannelVisible = true;
+            LinkHint = $"选择 {source.DeviceSn} 的源通道，完成到「{target.Label}」的连线";
+        }
+        else
+        {
+            _linkSourceNode = source;
+            _linkSourceChannelIndex = -1;
+            CompleteLinkTo(target);
+        }
+    }
+
+    /// <summary>画布坐标命中节点（机柜用 Frame 几何；排除源节点）。</summary>
+    private DesignerNodeViewModel? HitNode(double x, double y, DesignerNodeViewModel? exclude)
+    {
+        // 后添加的节点在上层，倒序命中与视觉一致
+        for (var i = Nodes.Count - 1; i >= 0; i--)
+        {
+            var n = Nodes[i];
+            if (ReferenceEquals(n, exclude))
+                continue;
+            var nx = n.Kind == TopologyNodeKind.Rack ? n.FrameX : n.X;
+            var ny = n.Kind == TopologyNodeKind.Rack ? n.FrameY : n.Y;
+            var nw = n.Kind == TopologyNodeKind.Rack ? n.FrameW : n.Width;
+            var nh = n.Kind == TopologyNodeKind.Rack ? n.FrameH : n.Height;
+            if (x >= nx && x < nx + nw && y >= ny && y < ny + nh)
+                return n;
+        }
+        return null;
     }
 
     // ── 属性联动（节点属性编辑 → 脏标记 + 校验刷新）──────────
