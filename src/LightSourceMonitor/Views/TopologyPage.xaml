@@ -429,7 +429,7 @@
             <!-- ══ 视图二：机房布局（物理俯视）══
                  注意：Visibility 全部走 Style 触发器（Local value 会覆盖 Style Setter，导致视图切换失效）；
                  未配置时 RackNodes 为空 → 空画布，由下方引导面板叠放提示。 -->
-            <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12">
+            <Border Grid.Column="0" Grid.ColumnSpan="3" Background="#23233D" CornerRadius="8" Padding="12">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Visibility" Value="Visible"/>
@@ -441,23 +441,19 @@
                     </Style>
                 </Border.Style>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                    <!-- 机柜排版规则：有序网格流（WrapPanel）——机柜按配置顺序落在规则网格槽位里，
+                         列数随可用宽度自适应、间距一致；不再使用任意绝对坐标（位置有"网格位置"一说） -->
                     <ItemsControl ItemsSource="{Binding RackNodes}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
-                                <Canvas/>
+                                <WrapPanel/>
                             </ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
-                        <ItemsControl.ItemContainerStyle>
-                            <Style TargetType="ContentPresenter">
-                                <Setter Property="Canvas.Left" Value="{Binding X, Mode=OneWay}"/>
-                                <Setter Property="Canvas.Top" Value="{Binding Y, Mode=OneWay}"/>
-                            </Style>
-                        </ItemsControl.ItemContainerStyle>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
                                 <Button Command="{Binding DataContext.SelectRackCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         CommandParameter="{Binding}"
-                                        Focusable="False" Cursor="Hand">
+                                        Focusable="False" Cursor="Hand" Margin="0,0,12,12">
                                     <Button.Template>
                                         <ControlTemplate TargetType="Button">
                                             <Border x:Name="RackCard" Width="336" CornerRadius="8"
@@ -540,62 +536,6 @@
                 <TextBlock Text="{DynamicResource Topology.NotConfigured}" Foreground="#9898B0" FontSize="13"
                            HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
                            TextAlignment="Center"/>
-            </Border>
-
-            <!-- 右侧：选中机柜详情（物理视图的物理下钻） -->
-            <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12"
-                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="*"/>
-                    </Grid.RowDefinitions>
-
-                    <DockPanel Grid.Row="0" Margin="4,2,4,8">
-                        <Ellipse DockPanel.Dock="Left" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
-                            <Ellipse.Style>
-                                <Style TargetType="Ellipse">
-                                    <Setter Property="Fill" Value="#616161"/>
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding SelectedRack.Zone}" Value="Normal">
-                                            <Setter Property="Fill" Value="#00E676"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding SelectedRack.Zone}" Value="Approach">
-                                            <Setter Property="Fill" Value="#FFAB00"/>
-                                        </DataTrigger>
-                                        <DataTrigger Binding="{Binding SelectedRack.Zone}" Value="Violation">
-                                            <Setter Property="Fill" Value="#FF1744"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Ellipse.Style>
-                        </Ellipse>
-                        <TextBlock Text="{Binding SelectedRack.Label}" Foreground="#E8E8F0" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding SelectedRack.SummaryText}" Foreground="#9898B0" FontSize="11"
-                                   HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    </DockPanel>
-
-                    <TextBlock Grid.Row="1" Text="{DynamicResource Topology.SelectRackHint}" Foreground="#55556A"
-                               FontSize="13" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
-                               TextAlignment="Center">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding SelectedRack}" Value="{x:Null}">
-                                        <Setter Property="Visibility" Value="Visible"/>
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                                  HorizontalScrollBarVisibility="Disabled">
-                        <ItemsControl ItemsSource="{Binding SelectedRack.ContainedDevices}"
-                                      ItemTemplate="{StaticResource DeviceNodeCard}"/>
-                    </ScrollViewer>
-                </Grid>
             </Border>
 
             <!-- 右侧：光路说明（光路视图时替换详情栏，后续 B2 设计器占位） -->
