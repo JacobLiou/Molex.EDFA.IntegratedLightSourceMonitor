@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
 using System.IO;
+using System.Windows;
+using System.Windows.Media;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -22,6 +24,14 @@ public enum TopologyDeviceKind
     Pd,
     Wba,
     Unknown
+}
+
+/// <summary>拓扑页三视图模式：物理布局 / 光路拓扑 / 原始布局（设计器自由坐标）。</summary>
+public enum TopologyViewMode
+{
+    Physical,
+    Optical,
+    Original
 }
 
 /// <summary>通道小方格：拓扑上最小的状态单元（区带色 + 新告警闪烁 + fly-to 焦点脉冲）。</summary>
@@ -69,6 +79,12 @@ public partial class TopologyNodeViewModel : ObservableObject
     /// <summary>光路视图坐标：由 <see cref="TopologyViewModel.AssignOpticalLayout"/> 按图深度自动分列派生，不读取存储值。</summary>
     public double OpticalX { get; set; }
     public double OpticalY { get; set; }
+
+    /// <summary>机柜包围框几何（原始布局：Frame = 子项包围盒 + 边距 + 标题条，BuildTopology 时计算）。</summary>
+    public double FrameX { get; set; }
+    public double FrameY { get; set; }
+    public double FrameW { get; set; }
+    public double FrameH { get; set; }
     public string Label { get; init; } = "";
     public string DeviceSn { get; init; } = "";
 
@@ -137,6 +153,86 @@ public partial class TopologyLinkViewModel : ObservableObject
     public double X2 => ToNode.OpticalX;
     public double Y2 => ToNode.OpticalY + ToNode.Height / 2;
 
+    // ── 原始布局（存储 X/Y）链接几何：锚点 + 正交路由（与 TopologyDesigner 同源）──
+
+    /// <summary>同节点对平行连线序号（0 = 最优锚点对，1+ 依次次优；BuildTopology 时分配）。</summary>
+    [ObservableProperty] private int _pairOrdinal;
+    partial void OnPairOrdinalChanged(int value) => OnPropertyChanged(string.Empty);
+
+    private static (double X, double Y)[] AnchorsOf(TopologyNodeViewModel node) => new[]
+    {
+        (node.X, node.Y + node.Height / 2),
+        (node.X + node.Width, node.Y + node.Height / 2),
+        (node.X + node.Width / 2, node.Y),
+        (node.X + node.Width / 2, node.Y + node.Height)
+    };
+
+    /// <summary>16 组锚点对按线长升序取第 PairOrdinal 组；Side：0=左 1=右（水平出入），2=上 3=下（垂直出入）。</summary>
+    private (Point F, Point T, int FromSide, int ToSide) BestPair
+    {
+        get
+        {
+            var fromAnchors = AnchorsOf(FromNode);
+            var toAnchors = AnchorsOf(ToNode);
+            return fromAnchors
+                .SelectMany((f, fi) => toAnchors.Select((t, ti) => (F: new Point(f.X, f.Y), T: new Point(t.X, t.Y), FromSide: fi, ToSide: ti)))
+                .OrderBy(p => (p.F.X - p.T.X) * (p.F.X - p.T.X) + (p.F.Y - p.T.Y) * (p.F.Y - p.T.Y))
+                .ElementAt(PairOrdinal % 16);
+        }
+    }
+
+    public double RawX1 => BestPair.F.X;
+    public double RawY1 => BestPair.F.Y;
+    public double RawX2 => BestPair.T.X;
+    public double RawY2 => BestPair.T.Y;
+
+    /// <summary>原始布局正交折线路由点：同轴对 Z 形三段（中点坐标），混合对 L 形两段；相邻重复点去重。</summary>
+    public PointCollection RawRoutePoints
+    {
+        get
+        {
+            var (f, t, fromSide, toSide) = BestPair;
+            var fromHorizontal = fromSide <= 1;
+            var toHorizontal = toSide <= 1;
+
+            var points = new List<Point> { f };
+            if (fromHorizontal && toHorizontal)
+            {
+                var midX = (f.X + t.X) / 2;
+                points.Add(new Point(midX, f.Y));
+                points.Add(new Point(midX, t.Y));
+            }
+            else if (!fromHorizontal && !toHorizontal)
+            {
+                var midY = (f.Y + t.Y) / 2;
+                points.Add(new Point(f.X, midY));
+                points.Add(new Point(t.X, midY));
+            }
+            else if (fromHorizontal)
+            {
+                points.Add(new Point(t.X, f.Y));
+            }
+            else
+            {
+                points.Add(new Point(f.X, t.Y));
+            }
+            points.Add(t);
+
+            var result = new PointCollection();
+            foreach (var p in points)
+            {
+                if (result.Count > 0)
+                {
+                    var last = result[^1];
+                    if (Math.Abs(last.X - p.X) < 0.01 && Math.Abs(last.Y - p.Y) < 0.01)
+                        continue;
+                }
+                result.Add(p);
+            }
+            return result;
+        }
+    }
+
     public string ToolTipText => FromChip is { } chip
         ? $"{chip.Device?.DeviceSn} {chip.ChannelName} → {ToNode.Label}"
         : $"{FromNode.Label} → {ToNode.Label}";
@@ -168,12 +264,28 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
 
     [ObservableProperty] private string _siteName = "";
     [ObservableProperty] private bool _isConfigured;
-    [ObservableProperty] private bool _isPhysicalView = true;
+    private TopologyViewMode _viewMode = TopologyViewMode.Physical;
+
+    /// <summary>物理布局视图（机房布局）：机柜内嵌设备卡与通道 chips（§32 单层化）。</summary>
+    public bool IsPhysicalView
+    {
+        get => _viewMode == TopologyViewMode.Physical;
+        set { if (value) _viewMode = TopologyViewMode.Physical; OnIsPhysicalViewChanged(value); }
+    }
+
+    /// <summary>原始布局视图：设计器的自由绝对坐标布局（§新增第三视图，只读）。</summary>
+    public bool IsOriginalView
+    {
+        get => _viewMode == TopologyViewMode.Original;
+        set { if (value) _viewMode = TopologyViewMode.Original; OnPropertyChanged(); }
+    }
     [ObservableProperty] private string _headerStatusText = "";
     [ObservableProperty] private TopologyZone _headerZone = TopologyZone.None;
     [ObservableProperty] private TopologyNodeViewModel? _selectedRack;
     [ObservableProperty] private double _graphWidth = 800;
     [ObservableProperty] private double _graphHeight = 600;
+    [ObservableProperty] private double _rawGraphWidth = 800;
+    [ObservableProperty] private double _rawGraphHeight = 600;
 
     /// <summary>影响面高亮激活中（点击告警通道触发，其余图元淡化）。</summary>
     [ObservableProperty] private bool _isImpactActive;
@@ -181,13 +293,16 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
     /// <summary>光路视图选中态（视图切换 RadioButton 双向绑定；UIA/键盘路径不触发 Command，绑定才可靠）。</summary>
     public bool IsOpticalView
     {
-        get => !IsPhysicalView;
-        set => IsPhysicalView = !value;
+        get => _viewMode == TopologyViewMode.Optical;
+        set { if (value) _viewMode = TopologyViewMode.Optical; OnIsPhysicalViewChanged(IsPhysicalView); }
     }
 
-    partial void OnIsPhysicalViewChanged(bool value)
+    private void OnIsPhysicalViewChanged(bool value)
     {
+        // 手动计算属性：视图模式变化时必须显式通知三个 bool 全部刷新，否则物理/原始视图不折叠
+        OnPropertyChanged(nameof(IsPhysicalView));
         OnPropertyChanged(nameof(IsOpticalView));
+        OnPropertyChanged(nameof(IsOriginalView));
         ClearImpact();
     }
 
@@ -295,6 +410,8 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         var visualNodes = GraphNodes.Where(n => n.Kind != TopologyNodeKind.Rack).ToList();
         GraphWidth = Math.Max(800, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.OpticalX + n.Width) + 60);
         GraphHeight = Math.Max(600, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.OpticalY + n.Height) + 60);
+        RawGraphWidth = Math.Max(800, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.X + n.Width) + 60);
+        RawGraphHeight = Math.Max(600, visualNodes.Count == 0 ? 0 : visualNodes.Max(n => n.Y + n.Height) + 60);
     }
 
     // ── 拓扑组装（v2 图模型）────────────────────────────────────
@@ -370,6 +487,36 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
                 continue;
 
             Links.Add(new TopologyLinkViewModel { FromChip = fromChip, FromNode = fromNode, ToNode = toNode });
+        }
+
+        // 平行连线锚点对序号（原始布局：同节点对多条连线取次优锚点对错开）
+        foreach (var group in Links.GroupBy(l => (l.FromNode, l.ToNode)))
+        {
+            var ordinal = 0;
+            foreach (var link in group)
+                link.PairOrdinal = ordinal++;
+        }
+
+        // 机柜包围框几何（原始布局：Frame = 子项包围盒 + 边距 + 标题条，与设计器同源）
+        foreach (var rack in RackNodes)
+        {
+            var children = rack.ContainedDevices.ToList();
+            if (children.Count == 0)
+            {
+                rack.FrameX = rack.X;
+                rack.FrameY = rack.Y;
+                rack.FrameW = 220;
+                rack.FrameH = 160;
+                continue;
+            }
+            var minX = children.Min(c => c.X) - 16;
+            var minY = children.Min(c => c.Y) - 16 - 34;
+            var maxRight = children.Max(c => c.X + c.Width) + 16;
+            var maxBottom = children.Max(c => c.Y + c.Height) + 16;
+            rack.FrameX = minX;
+            rack.FrameY = minY;
+            rack.FrameW = Math.Max(220, maxRight - minX);
+            rack.FrameH = Math.Max(160, maxBottom - minY);
         }
 
         // 3) 未放置设备收纳区：采集域存在但拓扑未摆放

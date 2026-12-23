@@ -95,6 +95,7 @@
     <sys:String x:Key="Topology.NotConfigured">拓扑未配置：在 config/TopologyConfig.json 中定义机房、机柜与槽位（详见 docs/architecture 拓扑说明）</sys:String>
     <sys:String x:Key="Topology.ViewPhysical">机房布局</sys:String>
     <sys:String x:Key="Topology.ViewOptical">光路拓扑</sys:String>
+    <sys:String x:Key="Topology.ViewOriginal">原始布局</sys:String>
     <sys:String x:Key="Topology.OpticalTitle">光路拓扑：设备通道 → 分光器 → 工位（连线颜色 = 源通道区带）</sys:String>
     <sys:String x:Key="Topology.SplitterPorts">端口: </sys:String>
     <sys:String x:Key="Topology.SuspectedCommonSource">疑似公共源：该分光器下游多条通道同时超限——问题可能出在此处或其上游公共段（Intension §2.5 多通道同步抖的拓扑指认）</sys:String>

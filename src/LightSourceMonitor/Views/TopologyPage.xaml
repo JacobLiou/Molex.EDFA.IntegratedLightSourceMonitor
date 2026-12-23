@@ -308,6 +308,9 @@
                         <RadioButton x:Name="RbOpticalView" GroupName="TopologyView" Margin="8,4"
                                     IsChecked="{Binding IsOpticalView, Mode=TwoWay}" Cursor="Hand"
                                     Content="{DynamicResource Topology.ViewOptical}" Style="{StaticResource {x:Type RadioButton}}"/>
+                        <RadioButton x:Name="RbOriginalView" GroupName="TopologyView" Margin="8,4"
+                                    IsChecked="{Binding IsOriginalView, Mode=TwoWay}" Cursor="Hand"
+                                    Content="{DynamicResource Topology.ViewOriginal}" Style="{StaticResource {x:Type RadioButton}}"/>
                     </StackPanel>
                 </Border>
                 <!-- 布局由独立设计器编辑落盘后自动重载（FileSystemWatcher + 去抖），无需手动按钮 -->
@@ -550,6 +553,99 @@
             </Border>
 
         </Grid>
+
+        <!-- ══ 视图三：原始布局（设计器自由绝对坐标，只读）══ -->
+        <Border Grid.Column="0" Grid.ColumnSpan="3" Background="#23233D" CornerRadius="8" Padding="12">
+            <Border.Style>
+                <Style TargetType="Border">
+                    <Setter Property="Visibility" Value="Collapsed"/>
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsOriginalView}" Value="True">
+                            <Setter Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Border.Style>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <Grid Width="{Binding RawGraphWidth}" Height="{Binding RawGraphHeight}">
+                    <!-- 机柜包围框层（Frame = 子项包围盒 + 边距 + 标题条） -->
+                    <ItemsControl ItemsSource="{Binding RackNodes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding FrameX, Mode=OneWay}"/>
+                                <Setter Property="Canvas.Top" Value="{Binding FrameY, Mode=OneWay}"/>
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
+                                <Border Width="{Binding FrameW, Mode=OneWay}" Height="{Binding FrameH, Mode=OneWay}"
+                                        CornerRadius="10" BorderThickness="2" Background="#1E1E36" BorderBrush="#4A4A6A" Padding="0">
+                                    <Border Background="#15152599" CornerRadius="8,8,0,0" Padding="10,6" VerticalAlignment="Top">
+                                        <DockPanel>
+                                            <TextBlock Text="▦" Foreground="#448AFF" FontSize="14" Margin="0,0,8,0"/>
+                                            <TextBlock Text="{Binding Label}" Foreground="#B0B0C8" FontWeight="SemiBold" FontSize="13"/>
+                                            <TextBlock Text="{Binding ContainedDevices.Count, Mode=OneWay}" Foreground="#55556A" FontSize="11" HorizontalAlignment="Right"/>
+                                        </DockPanel>
+                                    </Border>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 连线层（存储 X/Y 锚点 + 正交路由，与 TopologyDesigner 同源） -->
+                    <ItemsControl ItemsSource="{Binding Links}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TopologyLinkViewModel}">
+                                <Polyline Points="{Binding RawRoutePoints, Mode=OneWay}" Stroke="#7C4DFF"
+                                          StrokeThickness="2" StrokeDashArray="4 2" StrokeLineJoin="Round" IsHitTestVisible="False"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+
+                    <!-- 自由图元层（存储 X/Y；机柜由包围框层单独呈现，此层折叠机柜） -->
+                    <ItemsControl ItemsSource="{Binding GraphNodes}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <Canvas/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemContainerStyle>
+                            <Style TargetType="ContentPresenter">
+                                <Setter Property="Canvas.Left" Value="{Binding X, Mode=OneWay}"/>
+                                <Setter Property="Canvas.Top" Value="{Binding Y, Mode=OneWay}"/>
+                            </Style>
+                        </ItemsControl.ItemContainerStyle>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type vm:TopologyNodeViewModel}">
+                                <ContentControl Content="{Binding}">
+                                    <ContentControl.Style>
+                                        <Style TargetType="ContentControl">
+                                            <Setter Property="ContentTemplate" Value="{StaticResource DeviceNodeCard}"/>
+                                            <Setter Property="Visibility" Value="Visible"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Kind}" Value="Rack">
+                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </ContentControl.Style>
+                                </ContentControl>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </Grid>
+            </ScrollViewer>
+        </Border>
 
         <!-- 未放置设备收纳条（无未放置设备时整条隐藏） -->
         <Border Grid.Row="2" Background="#23233D" CornerRadius="8" Padding="10" Margin="0,8,0,0">
