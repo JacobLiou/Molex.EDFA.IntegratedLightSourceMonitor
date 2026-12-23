@@ -81,6 +81,12 @@ public partial class MainWindow : Window
             _viewModel.Drag(node, e.HorizontalChange, e.VerticalChange);
     }
 
+    /// <summary>拖拽结束：解除机柜框的"排除被拖设备"标记并全量重算（把设备包进最终归属的机柜）。</summary>
+    private void EditNode_DragCompleted(object sender, DragCompletedEventArgs e)
+    {
+        _viewModel.EndDrag();
+    }
+
     private void EditLink_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (sender is System.Windows.Shapes.Line { DataContext: DesignerLinkViewModel link })
@@ -111,33 +117,44 @@ public partial class MainWindow : Window
         var failures = new List<string>();
         App.Log($"SELFTEST state: nodes={_viewModel.Nodes.Count} free={_viewModel.FreeNodes.Count} racks={_viewModel.RackNodes.Count} filePath={_viewModel.TopologyFilePath} status='{_viewModel.StatusText}'");
 
-        // 1) 设备拖拽：位置按增量移动（网格吸附）
+        // 演示配置首个设备 = rack-r1 的单成员（dev-sim-pd-001, 36,56），正好覆盖拖出/拖入/跨机柜全路径。
+        // 断言用精确目标位（10px 网格倍数 + 框中心），避免依赖画布布局的脆弱容差。
         var device = _viewModel.FreeNodes.FirstOrDefault(n => n.Kind == TopologyNodeKind.Device)
             ?? throw new InvalidOperationException("selftest: no device node");
-        var deviceThumb = FindThumbOf(device);
-        if (deviceThumb is null)
-            throw new InvalidOperationException("selftest: device thumb not found in visual tree");
+        var deviceThumb = FindThumbOf(device)
+            ?? throw new InvalidOperationException("selftest: device thumb not found in visual tree");
 
-        var beforeX = device.X;
-        var beforeY = device.Y;
-        deviceThumb.RaiseEvent(new DragStartedEventArgs(0, 0));
-        deviceThumb.RaiseEvent(new DragDeltaEventArgs(100, 60));
-        deviceThumb.RaiseEvent(new DragCompletedEventArgs(0, 0, false));
+        var startContainerId = device.ContainerId;
+        var startRack = _viewModel.RackNodes.FirstOrDefault(r => string.Equals(r.Id, startContainerId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException("selftest: owning rack not found");
 
-        // 网格吸附（10px）允许 ±1 格偏差：+100 拖动可能吸附为 +90~+110
-        if (Math.Abs(device.X - beforeX - 100) > 10 || Math.Abs(device.Y - beforeY - 60) > 10)
-            failures.Add($"device drag: ({beforeX},{beforeY}) → ({device.X},{device.Y}), expected ~+100,+60 (±snap)");
-        App.Log($"SELFTEST device-drag: ({beforeX},{beforeY}) → ({device.X},{device.Y})");
+        void DragDeviceTo(double targetX, double targetY)
+        {
+            deviceThumb.RaiseEvent(new DragStartedEventArgs(0, 0));
+            deviceThumb.RaiseEvent(new DragDeltaEventArgs(Snap10(targetX) - device.X, Snap10(targetY) - device.Y));
+            deviceThumb.RaiseEvent(new DragCompletedEventArgs(0, 0, false));
+        }
 
-        // 2) 拖入归属：设备中心在机柜框内 → ContainerId 非空
-        if (string.IsNullOrEmpty(device.ContainerId))
-            failures.Add($"membership: containerId empty after drag to ({device.X},{device.Y})");
-        App.Log($"SELFTEST membership: containerId='{device.ContainerId}' (rack frame contains device center)");
+        // 1) 拖出机柜（核心 bug 回归：修复前机柜框跟着设备拉伸，成员永远出不来）
+        var maxFrameBottom = _viewModel.RackNodes.Max(r => r.FrameY + r.FrameH);
+        DragDeviceTo(device.X, maxFrameBottom + 200);
+        if (!string.IsNullOrEmpty(device.ContainerId))
+            failures.Add($"escape: containerId='{device.ContainerId}' after dragging beyond all rack frames");
+        App.Log($"SELFTEST escape: containerId='{device.ContainerId}' at ({device.X},{device.Y})");
 
-        // 3) 机柜框自适应：包含该设备的机柜框应把设备包进 Frame 几何
+        // 2) 拖入机柜：中心落在机柜框中心 → 归属
+        DragDeviceTo(startRack.FrameX + startRack.FrameW / 2 - device.Width / 2,
+                     startRack.FrameY + startRack.FrameH / 2 - device.Height / 2);
+        if (!string.Equals(device.ContainerId, startRack.Id, StringComparison.OrdinalIgnoreCase))
+            failures.Add($"join: containerId='{device.ContainerId}' expected '{startRack.Id}'");
+        App.Log($"SELFTEST join: containerId='{device.ContainerId}'");
+
+        // 3) 机柜框自适应：DragCompleted 后框应把设备包进 Frame 几何
         var rack = _viewModel.RackNodes.FirstOrDefault(r => string.Equals(r.Id, device.ContainerId, StringComparison.OrdinalIgnoreCase));
         if (rack is null)
+        {
             failures.Add("rack frame: owning rack not found");
+        }
         else
         {
             var inside = device.X >= rack.FrameX && device.Y >= rack.FrameY
@@ -166,7 +183,22 @@ public partial class MainWindow : Window
             }
         }
 
-        // 5) 设备类型：内置三类型 + 自定义类型，SN 候选按类型过滤
+        // 5) 跨机柜迁移：拖到另一机柜框中心 → 归属切换
+        var targetRack = _viewModel.RackNodes.FirstOrDefault(r => !string.Equals(r.Id, device.ContainerId, StringComparison.OrdinalIgnoreCase));
+        if (targetRack is null)
+        {
+            failures.Add("cross-rack: no other rack available");
+        }
+        else
+        {
+            DragDeviceTo(targetRack.FrameX + targetRack.FrameW / 2 - device.Width / 2,
+                         targetRack.FrameY + targetRack.FrameH / 2 - device.Height / 2);
+            if (!string.Equals(device.ContainerId, targetRack.Id, StringComparison.OrdinalIgnoreCase))
+                failures.Add($"cross-rack: containerId='{device.ContainerId}' expected '{targetRack.Id}'");
+            App.Log($"SELFTEST cross-rack: containerId='{device.ContainerId}' target='{targetRack.Id}'");
+        }
+
+        // 6) 设备类型：内置三类型 + 自定义类型，SN 候选按类型过滤
         _viewModel.AddDeviceCommand.Execute("Pd");
         _viewModel.AddDeviceCommand.Execute("Wm");
         _viewModel.AddDeviceCommand.Execute("Wba");
@@ -193,10 +225,18 @@ public partial class MainWindow : Window
             // 自定义类型回到元件面板
             if (!_viewModel.DeviceTypeEntries.Any(d => string.Equals(d.Key, "Otdr", StringComparison.OrdinalIgnoreCase)))
                 failures.Add("palette: custom type 'Otdr' missing from DeviceTypeEntries");
+
+            // 落点断言：新增设备不与任何机柜框/图元相交（不再落入机柜）
+            foreach (var added in newDevices)
+            {
+                var overlaps = _viewModel.Nodes.Any(other => other != added && RectsOverlap(added, other));
+                if (overlaps)
+                    failures.Add($"spawn: '{added.DeviceType}' at ({added.X},{added.Y}) overlaps existing content");
+            }
         }
         App.Log($"SELFTEST device-types: {string.Join(", ", newDevices.Select(n => $"{n.DeviceType}:{n.DeviceSn}"))}");
 
-        // 6) 类型持久化：ExportSettings → JSON 写盘 → 重读（临时文件，不动真实配置）
+        // 7) 类型持久化：ExportSettings → JSON 写盘 → 重读（临时文件，不动真实配置）
         var tempPath = Path.Combine(Path.GetTempPath(), $"designer-selftest-{Guid.NewGuid():N}.json");
         try
         {
@@ -224,6 +264,22 @@ public partial class MainWindow : Window
             ? "SELFTEST PASS"
             : $"SELFTEST FAILED ({failures.Count} failures)");
         return failures.Count;
+    }
+
+    private static double Snap10(double value) => Math.Round(value / 10.0) * 10;
+
+    /// <summary>两节点的渲染矩形是否相交（机柜用 Frame 几何，其余用 X/Y/宽高）。</summary>
+    private static bool RectsOverlap(DesignerNodeViewModel a, DesignerNodeViewModel b)
+    {
+        double ax = a.Kind == TopologyNodeKind.Rack ? a.FrameX : a.X;
+        double ay = a.Kind == TopologyNodeKind.Rack ? a.FrameY : a.Y;
+        double aw = a.Kind == TopologyNodeKind.Rack ? a.FrameW : a.Width;
+        double ah = a.Kind == TopologyNodeKind.Rack ? a.FrameH : a.Height;
+        double bx = b.Kind == TopologyNodeKind.Rack ? b.FrameX : b.X;
+        double by = b.Kind == TopologyNodeKind.Rack ? b.FrameY : b.Y;
+        double bw = b.Kind == TopologyNodeKind.Rack ? b.FrameW : b.Width;
+        double bh = b.Kind == TopologyNodeKind.Rack ? b.FrameH : b.Height;
+        return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
     }
 
     private Thumb? FindThumbOf(DesignerNodeViewModel node)

@@ -190,6 +190,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DesignerNodeViewModel}">
                                     <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
+                                           DragCompleted="EditNode_DragCompleted"
                                            Cursor="SizeAll">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
@@ -252,6 +253,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate DataType="{x:Type vm:DesignerNodeViewModel}">
                                     <Thumb DragStarted="EditNode_DragStarted" DragDelta="EditNode_DragDelta"
+                                           DragCompleted="EditNode_DragCompleted"
                                            Cursor="SizeAll">
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">

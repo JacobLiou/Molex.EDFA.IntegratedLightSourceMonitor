@@ -92,7 +92,7 @@ public partial class DesignerNodeViewModel : ObservableObject
         _ => RackHeight
     };
 
-    // ── 机柜包围框（派生渲染几何）：Frame = 子项包围盒 + 边距 + 标题条，由 VM.RefreshRackFrames 计算 ──
+    // ── 机柜框（派生渲染几何）：框原点 = rack.X/Y（父容器坐标源），框 = 标题条 + 边距 + 子项槽位栈，由 VM.LayoutAllRacks 计算 ──
 
     [ObservableProperty] private double _frameX;
     [ObservableProperty] private double _frameY;
@@ -156,6 +156,8 @@ public partial class DesignerViewModel : ObservableObject
     private const double CanvasMargin = 60;
     private const double RackPad = 16;
     private const double RackHeaderHeight = 34;
+    /// <summary>机柜内子项纵向间距（槽位布局）。</summary>
+    private const double RackChildGap = 10;
     private const int SupportedSchemaVersion = 2;
 
     private readonly Dictionary<string, int> _channelCountBySn = new(StringComparer.OrdinalIgnoreCase);
@@ -228,56 +230,80 @@ public partial class DesignerViewModel : ObservableObject
         FreeNodes.Clear();
         foreach (var node in Nodes.Where(n => n.Kind != TopologyNodeKind.Rack))
             FreeNodes.Add(node);
-        RefreshRackFrames();
+        LayoutAllRacks();
     }
 
-    // ── 机柜包围框（父子从属可视化）──────────────────────────
-    // 空间 = 结构（WYSIWYG）：设备拖进机柜框自动归属（ContainerId），拖出自动解除；
-    // 机柜框尺寸自适应子项（用户诉求：机柜里是 WBA → 框就大一些）；
-    // 拖动机柜 = 组移动（子项跟随）。数据模型不变，ContainerId 仍是唯一事实源（v2 契约兼容）。
+    // ── 机柜 = 父容器（槽位布局模型）─────────────────────────
+    // 机柜是坐标源（rack.X/Y = 框原点，持久化），成员设备按 Y 序纵向落座其中
+    // （真实机柜 = U 槽位：设备左对齐，间距 RackChildGap，网格对齐）：
+    // - 拖入自动适配 = 松手全量落座：新成员按 Y 序插入正确槽位，框随内容生长
+    // - 拖拽调序 = 机柜内拖动改变 Y 序，松手重新落座（顺序交换）
+    // - 自动校准 = 打开文档 / 任何拖拽结束后全量落座（位置永久整洁，无需手动整理）
+    // - 拖拽中被拖设备排除在槽位外（其余成员压实）：归属判定目标静止
+    //   （§19 修复的循环依赖语义保持：拖出 = 中心离开压实栈框；跨机柜 = 进入目标静止框）
+    // 数据模型不变：ContainerId 仍是唯一事实源，v2 契约兼容（成员坐标持久化为落座后的绝对坐标）。
+
+    /// <summary>正在拖拽的节点（拖拽期间槽位布局排除它，见上方注释）。</summary>
+    private DesignerNodeViewModel? _draggedNode;
 
     private bool _refreshingFrames;
 
-    private void RefreshRackFrames()
+    private void LayoutAllRacks()
     {
         if (_refreshingFrames)
             return;
         _refreshingFrames = true;
         try
         {
+            var draggedDevice = _draggedNode is { Kind: TopologyNodeKind.Device } d ? d : null;
             foreach (var rack in Nodes.Where(n => n.Kind == TopologyNodeKind.Rack))
-            {
-                var children = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
-                    && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase)).ToList();
-
-                if (children.Count == 0)
-                {
-                    rack.FrameX = rack.X;
-                    rack.FrameY = rack.Y;
-                    rack.FrameW = 220;
-                    rack.FrameH = 160;
-                    rack.ContainedCount = 0;
-                    continue;
-                }
-
-                var minX = children.Min(c => c.X) - RackPad;
-                var minY = children.Min(c => c.Y) - RackPad - RackHeaderHeight;
-                var maxRight = children.Max(c => c.X + c.Width) + RackPad;
-                var maxBottom = children.Max(c => c.Y + c.Height) + RackPad;
-
-                rack.FrameX = minX;
-                rack.FrameY = minY;
-                rack.FrameW = Math.Max(220, maxRight - minX);
-                rack.FrameH = Math.Max(160, maxBottom - minY);
-                rack.ContainedCount = children.Count;
-                rack.X = minX; // 派生原点回写（持久化时机柜位置 = 框位置）
-                rack.Y = minY;
-            }
+                LayoutRack(rack, draggedDevice);
         }
         finally
         {
             _refreshingFrames = false;
         }
+    }
+
+    /// <summary>单个机柜落座：成员（排除被拖设备）按 Y 序纵向堆叠；框 = 标题条 + 边距 + 栈几何，随内容自适应。</summary>
+    private void LayoutRack(DesignerNodeViewModel rack, DesignerNodeViewModel? draggedDevice)
+    {
+        rack.ContainedCount = Nodes.Count(n => n.Kind == TopologyNodeKind.Device
+            && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase));
+
+        var placed = Nodes
+            .Where(n => n.Kind == TopologyNodeKind.Device
+                && n != draggedDevice
+                && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(n => n.Y).ThenBy(n => n.X)
+            .ToList();
+
+        rack.FrameX = rack.X;
+        rack.FrameY = rack.Y;
+
+        if (placed.Count == 0)
+        {
+            rack.FrameW = 220;
+            rack.FrameH = 160;
+            return;
+        }
+
+        var slotX = Snap(rack.X + RackPad);
+        var slotY = Snap(rack.Y + RackHeaderHeight + RackPad);
+        var maxRight = slotX;
+        var maxBottom = slotY;
+
+        foreach (var child in placed)
+        {
+            child.X = slotX;
+            child.Y = slotY;
+            slotY = Snap(slotY + child.Height + RackChildGap);
+            maxRight = Math.Max(maxRight, child.X + child.Width);
+            maxBottom = Math.Max(maxBottom, child.Y + child.Height);
+        }
+
+        rack.FrameW = Math.Max(220, maxRight + RackPad - rack.X);
+        rack.FrameH = Math.Max(160, maxBottom + RackPad - rack.Y);
     }
 
     /// <summary>设备拖拽中/结束时按中心点判定归属：在机柜框内 → ContainerId=该机柜；否则清除。</summary>
@@ -290,7 +316,7 @@ public partial class DesignerViewModel : ObservableObject
         if (!string.Equals(device.ContainerId, newContainer, StringComparison.OrdinalIgnoreCase))
             device.ContainerId = newContainer; // 触发校验刷新 + 框架重算（OnNodePropertyChanged）
         else
-            RefreshRackFrames();
+            LayoutAllRacks();
     }
 
     // ── 文件工作流 ─────────────────────────────────────────────
@@ -656,18 +682,17 @@ public partial class DesignerViewModel : ObservableObject
 
     private DesignerNodeViewModel AddNodeCore(TopologyNodeKind kind)
     {
-        var offset = (Nodes.Count % 6) * GridSnap * 2;
-
         var node = new DesignerNodeViewModel(_channelCountBySn)
         {
             Id = NextNodeId(kind),
-            Kind = kind,
-            X = Snap(160 + offset),
-            Y = Snap(80 + offset)
+            Kind = kind
         };
 
         if (kind == TopologyNodeKind.Splitter)
             node.PortCount = 8;
+
+        // 落点避开机柜框与现有图元：新增即落入机柜框 → 随手一拖就被吸入且（修复前）出不来
+        (node.X, node.Y) = FindSpawnPosition(node.Width, node.Height);
 
         node.PropertyChanged += OnNodePropertyChanged;
         Nodes.Add(node);
@@ -676,6 +701,40 @@ public partial class DesignerViewModel : ObservableObject
         RefreshRackCandidates();
         RefreshValidation();
         return node;
+    }
+
+    /// <summary>找空闲落点：级联候选位逐个试探（不压任何机柜框/图元），密集画布兜底到最右内容之外。</summary>
+    private (double X, double Y) FindSpawnPosition(double width, double height)
+    {
+        for (var attempt = 0; attempt < 32; attempt++)
+        {
+            var x = Snap(160 + attempt * GridSnap * 3);
+            var y = Snap(80 + (attempt % 3) * GridSnap * 4);
+            if (IsFreeArea(x, y, width, height))
+                return (x, y);
+        }
+
+        var fallbackRight = Nodes.Count == 0
+            ? 160
+            : Nodes.Max(n => n.Kind == TopologyNodeKind.Rack ? n.FrameX + n.FrameW : n.X + n.Width);
+        return (Snap(fallbackRight + 60), 80);
+    }
+
+    /// <summary>矩形区域（含边距）是否不与任何节点/机柜框相交。</summary>
+    private bool IsFreeArea(double x, double y, double width, double height)
+    {
+        const double margin = 20;
+        foreach (var n in Nodes)
+        {
+            var nx = n.Kind == TopologyNodeKind.Rack ? n.FrameX : n.X;
+            var ny = n.Kind == TopologyNodeKind.Rack ? n.FrameY : n.Y;
+            var nw = n.Kind == TopologyNodeKind.Rack ? n.FrameW : n.Width;
+            var nh = n.Kind == TopologyNodeKind.Rack ? n.FrameH : n.Height;
+            if (x < nx + nw + margin && x + width + margin > nx
+                && y < ny + nh + margin && y + height + margin > ny)
+                return false;
+        }
+        return true;
     }
 
     /// <summary>该类型的默认 SN：内置类型取清单中首个未被占用的 SN；WM 取系统级单台身份（AlarmService 侧缺省 "WM"）。</summary>
@@ -760,6 +819,17 @@ public partial class DesignerViewModel : ObservableObject
     {
         SelectedNode = node;
         SelectedLink = null;
+        _draggedNode = node; // 拖拽期间机柜框排除它（见 LayoutAllRacks 注释）
+    }
+
+    /// <summary>拖拽结束：清排除标记 + 全量重算框（把设备包进最终归属的机柜）。</summary>
+    public void EndDrag()
+    {
+        if (_draggedNode is null)
+            return;
+        _draggedNode = null;
+        LayoutAllRacks();
+        RecomputeCanvasExtent();
     }
 
     public void Drag(DesignerNodeViewModel node, double deltaX, double deltaY)
@@ -769,31 +839,16 @@ public partial class DesignerViewModel : ObservableObject
         if (node.Kind == TopologyNodeKind.Device)
             UpdateMembershipByPosition(node);
         else
-            RefreshRackFrames();
+            LayoutAllRacks();
         RecomputeCanvasExtent();
     }
 
-    /// <summary>拖动机柜 = 组移动：子项跟随（框几何随子项派生）；空机柜移动自身原点。</summary>
+    /// <summary>拖动机柜 = 组移动：父容器模型下移动坐标源 rack.X/Y，子项槽位由落座自动跟随。</summary>
     public void DragRack(DesignerNodeViewModel rack, double deltaX, double deltaY)
     {
-        var children = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
-            && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase)).ToList();
-
-        if (children.Count > 0)
-        {
-            foreach (var child in children)
-            {
-                child.X = Math.Max(0, Snap(child.X + deltaX));
-                child.Y = Math.Max(0, Snap(child.Y + deltaY));
-            }
-        }
-        else
-        {
-            rack.X = Math.Max(0, Snap(rack.X + deltaX));
-            rack.Y = Math.Max(0, Snap(rack.Y + deltaY));
-        }
-
-        RefreshRackFrames();
+        rack.X = Math.Max(0, Snap(rack.X + deltaX));
+        rack.Y = Math.Max(0, Snap(rack.Y + deltaY));
+        LayoutAllRacks();
         RecomputeCanvasExtent();
     }
 
@@ -946,13 +1001,13 @@ public partial class DesignerViewModel : ObservableObject
             or nameof(DesignerNodeViewModel.DeviceType))
         {
             MarkDirty();
-            RefreshRackFrames();
+            LayoutAllRacks();
             RefreshValidation();
         }
         else if (e.PropertyName is nameof(DesignerNodeViewModel.X) or nameof(DesignerNodeViewModel.Y))
         {
             MarkDirty();
-            RefreshRackFrames();
+            LayoutAllRacks();
         }
     }
 }
