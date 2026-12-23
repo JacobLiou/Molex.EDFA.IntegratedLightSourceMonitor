@@ -54,6 +54,7 @@ public interface IAlarmService
     TimeSpan LiveStateStaleAfter { get; }
 
     Task EvaluateAsync(MeasurementRecord record, LaserChannel channel);
+    Task EvaluateStabilityAsync(AlarmAssessment assessment);
 
     /// <summary>WM 波长服务多路表格：与 <see cref="WavelengthServiceChannelSpec"/> 比较并可能产生 <see cref="AlarmType.WavelengthDrift"/>。</summary>
     Task EvaluateWavelengthServiceChannelAsync(

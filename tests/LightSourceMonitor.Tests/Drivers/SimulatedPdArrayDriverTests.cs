@@ -173,4 +173,20 @@ public class SimulatedPdArrayDriverTests
         var recovered = recovery.GetActualPower(4)!;
         Assert.True(recovered[0] < -9.75);
     }
+
+    [Fact]
+    public void StabilityNoise_ScenarioAlternatesPowerAroundBaseline()
+    {
+        var driver = CreateDriver("StabilityNoise");
+        driver.Open("SN-A");
+        driver.Initialize();
+        driver.GetActualPower(4);
+        driver.GetActualPower(4);
+
+        var low = driver.GetActualPower(4)!;
+        var high = driver.GetActualPower(4)!;
+
+        Assert.True(low[0] < -10.25);
+        Assert.True(high[0] > -9.75);
+    }
 }

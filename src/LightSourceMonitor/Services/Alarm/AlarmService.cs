@@ -16,6 +16,7 @@ public class AlarmService : IAlarmService
     private readonly IEmailService _emailService;
     private readonly AlarmEmailOptions _emailOptions;
     private readonly AlarmIncidentLifecycle _lifecycle;
+    private readonly AlarmIncidentLifecycle _stabilityLifecycle;
     private readonly SemaphoreSlim _emailSendGate = new(1, 1);
     private readonly object _digestLock = new();
     private readonly Dictionary<string, PendingDigest> _pendingDigests = new(StringComparer.OrdinalIgnoreCase);
@@ -83,7 +84,10 @@ public class AlarmService : IAlarmService
         _emailService = emailService;
         _emailOptions = emailOptions.Value;
         _lifecycle = new AlarmIncidentLifecycle(_emailOptions.ActivationSamples, _emailOptions.RecoverySamples);
+        _stabilityLifecycle = new AlarmIncidentLifecycle(_emailOptions.ActivationSamples, _emailOptions.RecoverySamples);
     }
+
+    public Task EvaluateStabilityAsync(AlarmAssessment assessment) => ProcessAssessmentAsync(assessment, _stabilityLifecycle);
 
     public async Task EvaluateAsync(MeasurementRecord record, LaserChannel channel)
     {
@@ -172,9 +176,9 @@ public class AlarmService : IAlarmService
         await ProcessAssessmentAsync(assessment);
     }
 
-    private async Task ProcessAssessmentAsync(AlarmAssessment assessment)
+    private async Task ProcessAssessmentAsync(AlarmAssessment assessment, AlarmIncidentLifecycle? lifecycle = null)
     {
-        foreach (var action in _lifecycle.Evaluate(assessment))
+        foreach (var action in (lifecycle ?? _lifecycle).Evaluate(assessment))
         {
             switch (action.Kind)
             {

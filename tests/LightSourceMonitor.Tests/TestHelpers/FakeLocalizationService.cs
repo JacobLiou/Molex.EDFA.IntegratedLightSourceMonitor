@@ -49,6 +49,7 @@ public sealed class FakeLocalizationService : ILocalizationService
         ["Alarm.Type.PowerDrift"] = "功率偏移",
         ["Alarm.Type.WavelengthDrift"] = "波长偏移",
         ["Alarm.Type.DeviceOffline"] = "设备离线",
+        ["Alarm.Type.StabilityDegraded"] = "稳定性偏离",
 
         // Email
         ["Email.LevelCritical"] = "严重告警",

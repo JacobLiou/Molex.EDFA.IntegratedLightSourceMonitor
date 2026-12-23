@@ -57,6 +57,66 @@ namespace LightSourceMonitor.Migrations
                     b.ToTable("AlarmEvents");
                 });
 
+            modelBuilder.Entity("LightSourceMonitor.Models.ChannelStabilityRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ChannelId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MetricKind")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DeviceSN")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ChannelName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("Timestamp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExpectedSampleCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ValidSampleCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("DataCompleteness")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Mean")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("StdDev")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Min")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Max")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("PeakToPeak")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("DriftRatePerHour")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SpikeCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ChannelId", "MetricKind", "Timestamp");
+
+                    b.ToTable("ChannelStabilityRecords");
+                });
+
             modelBuilder.Entity("LightSourceMonitor.Models.MeasurementRecord", b =>
                 {
                     b.Property<long>("Id")

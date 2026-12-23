@@ -28,6 +28,7 @@ using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Support;
+using LightSourceMonitor.Services.Stability;
 using LightSourceMonitor.Services.Tms;
 using LightSourceMonitor.Services.Trend;
 using LightSourceMonitor.ViewModels;
@@ -159,6 +160,7 @@ public partial class App : Application
                 services.AddSingleton<ILocalizationService>(_localization);
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
                 services.Configure<SimulationSettings>(context.Configuration.GetSection("Simulation"));
+                services.Configure<StabilityOptions>(context.Configuration.GetSection("Stability"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
                 services.AddHttpClient(nameof(EmailService));
 
@@ -227,6 +229,7 @@ public partial class App : Application
                     Log.Information("Wavelength service mode: Socket ({Host}:{Port})", wmServiceSettings.Host, wmServiceSettings.Port);
                 }
                 services.AddSingleton<IAlarmService, AlarmService>();
+                services.AddSingleton<IChannelStabilityService, ChannelStabilityService>();
                 services.AddSingleton<IChannelCatalog, ChannelCatalog>();
                 services.AddSingleton<IRuntimeJsonConfigService, RuntimeJsonConfigService>();
                 services.AddSingleton<IAutoStartService, AutoStartService>();
@@ -251,6 +254,7 @@ public partial class App : Application
                 services.AddTransient<TrendViewModel>();
                 services.AddTransient<AlarmViewModel>();
                 services.AddTransient<HealthViewModel>();
+                services.AddTransient<StabilityViewModel>();
                 services.AddTransient<SettingsViewModel>();
 
                 services.AddSingleton<MainWindow>();

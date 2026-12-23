@@ -77,6 +77,7 @@ public class EmailService : IEmailService
             AlarmType.PowerDrift => _localization.GetString("Alarm.Type.PowerDrift"),
             AlarmType.WavelengthDrift => _localization.GetString("Alarm.Type.WavelengthDrift"),
             AlarmType.DeviceOffline => _localization.GetString("Alarm.Type.DeviceOffline"),
+            AlarmType.StabilityDegraded => _localization.GetString("Alarm.Type.StabilityDegraded"),
             _ => alarm.AlarmType.ToString()
         };
         var subject = _localization.GetFormat("Email.Subject", levelText, typeText);
@@ -123,6 +124,7 @@ public class EmailService : IEmailService
             AlarmType.PowerDrift => _localization.GetString("Alarm.Type.PowerDrift"),
             AlarmType.WavelengthDrift => _localization.GetString("Alarm.Type.WavelengthDrift"),
             AlarmType.DeviceOffline => _localization.GetString("Alarm.Type.DeviceOffline"),
+            AlarmType.StabilityDegraded => _localization.GetString("Alarm.Type.StabilityDegraded"),
             _ => digest.AlarmType.ToString()
         };
         var phaseText = _localization.GetString(digest.Phase switch

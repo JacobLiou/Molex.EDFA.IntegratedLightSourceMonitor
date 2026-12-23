@@ -110,7 +110,8 @@ public partial class MainViewModel : ObservableObject
                     2 => _services.GetService(typeof(TrendViewModel)),
                     3 => _services.GetService(typeof(AlarmViewModel)),
                     4 => _services.GetService(typeof(HealthViewModel)),
-                    5 => _services.GetService(typeof(SettingsViewModel)),
+                    5 => _services.GetService(typeof(StabilityViewModel)),
+                    6 => _services.GetService(typeof(SettingsViewModel)),
                     _ => CurrentPage
                 };
                 _pageCache[index] = page;

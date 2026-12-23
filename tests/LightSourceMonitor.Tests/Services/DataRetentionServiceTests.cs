@@ -39,6 +39,9 @@ public class DataRetentionServiceTests : IDisposable
         ctx.WbaMeasurementRecords.AddRange(
             new WbaMeasurementRecord { Timestamp = measOld, DeviceSN = "W", Temperature0 = 1, Temperature1 = 1, Temperature2 = 1, Temperature3 = 1, Voltage0 = 1, Voltage1 = 1, Voltage2 = 1, Voltage3 = 1, AtmospherePressure = 100 },
             new WbaMeasurementRecord { Timestamp = measRecent, DeviceSN = "W", Temperature0 = 1, Temperature1 = 1, Temperature2 = 1, Temperature3 = 1, Voltage0 = 1, Voltage1 = 1, Voltage2 = 1, Voltage3 = 1, AtmospherePressure = 100 });
+        ctx.ChannelStabilityRecords.AddRange(
+            new ChannelStabilityRecord { ChannelId = 1, MetricKind = StabilityMetricKind.Power, Timestamp = measOld },
+            new ChannelStabilityRecord { ChannelId = 1, MetricKind = StabilityMetricKind.Power, Timestamp = measRecent });
         ctx.AlarmEvents.AddRange(
             new AlarmEvent { OccurredAt = alarmMid, Level = AlarmLevel.Warning, MeasuredValue = -10, SpecValue = -10, Delta = 0.2 },
             new AlarmEvent { OccurredAt = alarmOld, Level = AlarmLevel.Warning, MeasuredValue = -10, SpecValue = -10, Delta = 0.2 });
@@ -56,10 +59,12 @@ public class DataRetentionServiceTests : IDisposable
         Assert.Equal(1, await ctx.MeasurementRecords.CountAsync());
         Assert.Equal(1, await ctx.WmMeasurementRecords.CountAsync());
         Assert.Equal(1, await ctx.WbaMeasurementRecords.CountAsync());
+        Assert.Equal(1, await ctx.ChannelStabilityRecords.CountAsync());
 
         Assert.All(await ctx.MeasurementRecords.AsNoTracking().ToListAsync(), r => Assert.True(r.Timestamp > DateTime.Now.AddDays(-30)));
         Assert.All(await ctx.WmMeasurementRecords.AsNoTracking().ToListAsync(), r => Assert.True(r.Timestamp > DateTime.Now.AddDays(-30)));
         Assert.All(await ctx.WbaMeasurementRecords.AsNoTracking().ToListAsync(), r => Assert.True(r.Timestamp > DateTime.Now.AddDays(-30)));
+        Assert.All(await ctx.ChannelStabilityRecords.AsNoTracking().ToListAsync(), r => Assert.True(r.Timestamp > DateTime.Now.AddDays(-30)));
     }
 
     [Fact]

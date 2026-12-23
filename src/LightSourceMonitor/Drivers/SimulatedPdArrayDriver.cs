@@ -96,6 +96,8 @@ public sealed class SimulatedPdArrayDriver : IPdArrayDriver
             return channelIndex < 3 && _readCount >= 3 ? offset : 0;
         if (IsScenario("Flapping"))
             return channelIndex == 0 && _readCount >= 3 && _readCount % 2 == 1 ? offset : 0;
+        if (IsScenario("StabilityNoise"))
+            return channelIndex == 0 && _readCount >= 3 ? (_readCount % 2 == 0 ? offset : -offset) : 0;
         if (IsScenario("Recovery"))
             return channelIndex == 0 && _readCount is >= 3 and <= 6 ? offset : 0;
         return 0;

@@ -26,6 +26,7 @@
 | 多语言 | 中/英双语（WPF 资源字典 + DynamicResource 运行时即时切换；GUI/告警邮件/CLI 全量；默认跟随 OS，持久化 `config/UiConfig.json`；逻辑字符串枚举化） | `Resources/Strings/`、`Services/Localization/`，见 [TASK-003](tasks/TASK-003-多语言支持中英文.md) |
 | 全局塔灯 | 主窗口状态灯物理塔灯语义（绿呼吸/黄常亮/红闪烁 + tooltip 明细）；AlarmService 活跃区带追踪（每周期评估刷新，恢复即回绿），设备离线=红灯 | `AlarmService` + `MainViewModel`，见 [TASK-004](tasks/TASK-004-主窗口全局状态塔灯.md) |
 | 设备身份特征 | WBA 读模块信息（0x06：vendor/PN/SN/FW/HW）、PD 暴露 USB 描述符身份 + MFG 全文存档进诊断报告；**向导配置 DeviceSN 优先用物理 SN**（配置身份=物理身份，换口不丢数据连续性）；WBA 并行批量读取（30 台墙钟 60s→2s） | `WbaDriver.ReadModuleInfo` / `PdArrayDriver.EnumerateIdentities` / `WbaDeviceManager.ReadAllTelemetry`，真机验证 COM11 Nistica SN=Z021E60181，见 [TASK-005](tasks/TASK-005-设备身份特征读取.md) |
+| 通道稳定性分析 | 原始 15m/1h 指标 + 1 分钟聚合（30 天）+ 7 天中位数/MAD 基线 + 绝对下限 + StabilityDegraded Warning；独立稳定性页与 24h/7d/30d 趋势 | `ChannelStabilityService` + `StabilityViewModel`；311 项全绿、真实迁移/聚合与 UI 7 聚合点验证，见 [验证策略](docs/verification/验证策略.md) §10 |
 | 告警生命周期与通知治理 | 连续 N 次开事件 / M 次恢复；同一事件开始、升级、恢复各通知一次；同设备短窗口多通道聚合；Simulated 默认零真实外发 + Stable/毛刺/持续/多通道/抖动/恢复剧本 | `AlarmIncidentLifecycle` + `AlarmDigest`；304 项全绿 + MultiChannel 6 事件/2 摘要/0 外发，见 [验证策略](docs/verification/验证策略.md) §9 |
 | 监控自身健康 | 顶栏「光源 / 自身」双状态 + 数据可信截至；健康页呈现 PD/WM/WBA 新鲜度、SQLite、邮件、TMS；采集/存储静默检测与 30min 节流自告警；每日健康邮件（默认关闭，持久化当日游标，失败 15min 重试） | `Services/Health` + `HealthViewModel`；287 项测试全绿 + Simulated UIA 五数据源验证，见 [验证策略](docs/verification/验证策略.md) §7 |
 | 数据保护与发布 | SQLite 每日在线备份（完整性检查 + 滚动 7 份 + 手动备份）、脱敏支持包、版本/提交/构建时间/配置指纹、统一 CI build/test/publish + GitHub Actions 产物归档 | `Services/Backup` / `Services/Support` / `scripts/ci.ps1`；293 项全绿、备份恢复与支持包泄漏测试、Simulated 一键操作、真实自包含 ZIP，见 [验证策略](docs/verification/验证策略.md) §8 |
@@ -122,9 +123,9 @@
 ### b. 抖动监控深化（核心作用，见 [Intension §2.5](docs/intention/Intension.md)；反馈指向"形态可见"或"隐性劣化"时启动）
 > 本组**必须留在本工具**：依赖 5s 原始采样流，TMS 只拿稀疏化数据（物理约束，见 Intension §6 分工原则）——跨机柜层面的抖动对比 / 良率关联则 → TMS 侧。
 
-- [ ] 通道稳定性一等指标：采集层内存滑动窗口计算 std / 峰峰值 / 漂移速率（nm/h、dBm/h），**先于降采样落库**，总览页与趋势页展示
-- [ ] 稳定性告警：Spec 全合规但噪声底较基线升高 N 倍 → Warning（"还没坏，但在变坏"）
-- [ ] 基线自学习：开机学习各通道噪声底（替代静态稳定性阈值，适配每台机柜差异）
+- [x] 通道稳定性一等指标：采集层原始窗口计算 std / 峰峰值 / 漂移速率 / MAD 毛刺 / 数据完整率（15m、1h），**先于降采样**；1 分钟聚合落库（30 天），独立稳定性页 + 24h/7d/30d 趋势
+- [x] 稳定性告警：Spec 合规但 Std 或漂移超过「7 天基线倍数 + MAD + 绝对下限」→ StabilityDegraded Warning（复用 N/M 生命周期与摘要通知，数据和基线不足不报警）
+- [x] 基线自学习：每通道独立 7 天中位数 + MAD（默认至少 60 个有效分钟窗口，15min 刷新），含绝对噪声/漂移下限、完整率门控与基线样本数可见
 - [ ] 跨通道相关性诊断：多通道同步抖动 → 指认公共源（供电 / 环境）；单通道抖动 → 指认该激光器
 - [ ] 光-温相关性：波长漂移 × WBA 温度相关 → 指认温控系统（而非激光器本身）
 - [x] 邮件趋势摘要加标准差（std，样本 n-1）——已实现（纯文本行，兼容公司邮件 API）并含单测断言（`标准差 0.500`）；漂移速率与基线对比仍属抖动深化后续项
@@ -176,3 +177,4 @@
 | 2026-12-23 | 监控自身健康中心落地：采集/存储真实事件驱动内存快照，顶栏双状态与全启用源最旧成功点「数据可信截至」，独立健康页（各源 cadence/最后成功/连续失败/动态静默阈值 + SQLite/邮件/TMS 最近结果）；采集静默与 SQLite 异常邮件自告警（30min/key 节流）；每日健康邮件（默认关闭、当日游标、失败重试）；修正 TMS 失败被汇总成“无数据”的状态缺口；287 项测试全绿 + Simulated UIA 五数据源/刷新/顶栏入口验证，见 [验证策略](docs/verification/验证策略.md) §7 |
 | 2026-12-23 | 数据保护与可重建交付：SQLite Backup API 每日在线备份（临时文件 + integrity_check + 滚动 7 份）与健康页手动备份；一键脱敏支持包（配置/日志/诊断/健康/版本，无完整 DB/密钥/收件人）；真实版本/短提交/构建时间/配置指纹；统一 `scripts/ci.ps1` + GitHub Actions 自包含产物；293 项全绿、备份恢复/泄漏测试、Simulated 一键操作与真实 ZIP 验证，见 [验证策略](docs/verification/验证策略.md) §8 |
 | 2026-12-23 | 告警生命周期与通知治理：连续 N 次开事件 / M 次恢复、Warning→Critical 升级、开始/升级/恢复通知去重、同设备短窗口多通道聚合且顺序发送；Simulated 默认禁止真实外发（全邮件路径），默认 Stable + 六类确定性场景；304 项全绿；MultiChannel 实测 6 事件 / 2 设备摘要 / 0 外发，Stable 0 新告警，见 [验证策略](docs/verification/验证策略.md) §9 |
+| 2026-12-23 | 通道稳定性分析第一版：原始 15m/1h 指标 + 1 分钟聚合落库（30 天）+ 7 天中位数/MAD 基线 + 绝对噪声/漂移下限 + StabilityDegraded Warning；独立稳定性页和 24h/7d/30d 趋势；新增 `StabilityNoise` 场景；311 项全绿；真实迁移、分钟聚合、历史自动刷新与 UI 7 聚合点验证；修复锁内发布导致的 UI 等待及选择绑定/历史去重问题，见 [验证策略](docs/verification/验证策略.md) §10 |

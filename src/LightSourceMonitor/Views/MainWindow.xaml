@@ -29,6 +29,9 @@
         <DataTemplate DataType="{x:Type vm:HealthViewModel}">
             <views:HealthPage/>
         </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:StabilityViewModel}">
+            <views:StabilityPage/>
+        </DataTemplate>
         <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
             <views:SettingsPage/>
         </DataTemplate>
@@ -197,6 +200,7 @@
                     <ListBoxItem Content="{DynamicResource Nav.Trend}" Tag="📈"/>
                     <ListBoxItem Content="{DynamicResource Nav.Alarm}" Tag="🔔"/>
                     <ListBoxItem Content="{DynamicResource Nav.Health}" Tag="H"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Stability}" Tag="S"/>
                     <ListBoxItem Content="{DynamicResource Nav.Settings}" Tag="⚙"/>
                 </ListBox>
             </DockPanel>

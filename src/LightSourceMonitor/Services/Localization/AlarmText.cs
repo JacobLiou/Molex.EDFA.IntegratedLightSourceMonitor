@@ -10,6 +10,7 @@ public static class AlarmText
         AlarmType.PowerDrift => L10n.Get("Alarm.Type.PowerDrift"),
         AlarmType.WavelengthDrift => L10n.Get("Alarm.Type.WavelengthDrift"),
         AlarmType.DeviceOffline => L10n.Get("Alarm.Type.DeviceOffline"),
+        AlarmType.StabilityDegraded => L10n.Get("Alarm.Type.StabilityDegraded"),
         _ => type.ToString()
     };
 

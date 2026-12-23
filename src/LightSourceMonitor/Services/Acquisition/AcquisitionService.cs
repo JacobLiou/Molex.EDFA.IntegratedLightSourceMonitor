@@ -5,6 +5,7 @@ using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Channels;
 using LightSourceMonitor.Services.Config;
+using LightSourceMonitor.Services.Stability;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -21,6 +22,7 @@ public class AcquisitionService : IAcquisitionService
     private readonly IServiceProvider _services;
     private readonly ILogger<AcquisitionService> _logger;
     private readonly IAlarmService _alarmService;
+    private readonly IChannelStabilityService _stabilityService;
     private readonly IChannelCatalog _channelCatalog;
     private readonly IPdDriverManager _pdDriverManager;
     private readonly IWbaDeviceManager _wbaDeviceManager;
@@ -62,6 +64,7 @@ public class AcquisitionService : IAcquisitionService
         IServiceProvider services,
         ILogger<AcquisitionService> logger,
         IAlarmService alarmService,
+        IChannelStabilityService stabilityService,
         IChannelCatalog channelCatalog,
         IPdDriverManager pdDriverManager,
         IWbaDeviceManager wbaDeviceManager,
@@ -74,6 +77,7 @@ public class AcquisitionService : IAcquisitionService
         _services = services;
         _logger = logger;
         _alarmService = alarmService;
+        _stabilityService = stabilityService;
         _channelCatalog = channelCatalog;
         _pdDriverManager = pdDriverManager;
         _wbaDeviceManager = wbaDeviceManager;
@@ -280,6 +284,10 @@ public class AcquisitionService : IAcquisitionService
                             Power = power,
                             Wavelength = ch.SpecWavelength
                         };
+                        var stabilityAssessment = await _stabilityService.ObservePowerAsync(
+                            record, ch, TimeSpan.FromMilliseconds(samplingIntervalMs), ct);
+                        if (stabilityAssessment != null)
+                            await _alarmService.EvaluateStabilityAsync(stabilityAssessment);
                         batch[ch.Id] = record;
                     }
                 }
@@ -327,7 +335,7 @@ public class AcquisitionService : IAcquisitionService
                     {
                         LastWavelengthTable = wlTable;
                         WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
-                        await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
+                        await EvaluateWmWavelengthAlarmsAsync(wlTable, TimeSpan.FromMilliseconds(samplingIntervalMs * wmSweepEveryN), ct);
                         await PersistWmSnapshotTrackedAsync(db, wlTable, ct);
                     }
 
@@ -352,7 +360,7 @@ public class AcquisitionService : IAcquisitionService
                 {
                     LastWavelengthTable = wlTable;
                     WavelengthTableUpdated.SafeInvoke(wlTable, nameof(WavelengthTableUpdated));
-                    await EvaluateWmWavelengthAlarmsAsync(wlTable, ct);
+                    await EvaluateWmWavelengthAlarmsAsync(wlTable, TimeSpan.FromMilliseconds(samplingIntervalMs * wmSweepEveryN), ct);
                     await PersistWmSnapshotTrackedAsync(db, wlTable, ct);
                 }
 
@@ -577,7 +585,8 @@ public class AcquisitionService : IAcquisitionService
         };
     }
 
-    private async Task EvaluateWmWavelengthAlarmsAsync(WavelengthTableSnapshot wlTable, CancellationToken ct)
+    private async Task EvaluateWmWavelengthAlarmsAsync(WavelengthTableSnapshot wlTable,
+        TimeSpan expectedSampleInterval, CancellationToken ct)
     {
         var specs = _wmServiceSettings.ChannelSpecs;
         if (specs == null || specs.Count == 0)
@@ -594,6 +603,12 @@ public class AcquisitionService : IAcquisitionService
             if (spec == null)
                 continue;
 
+            var stabilityAssessment = await _stabilityService.ObserveWavelengthAsync(
+                wlTable.Timestamp, row.ChannelIndex, row.WavelengthNm, spec,
+                deviceId ?? "WM", expectedSampleInterval, ct);
+            if (stabilityAssessment != null)
+                await _alarmService.EvaluateStabilityAsync(stabilityAssessment);
+
             try
             {
                 await _alarmService.EvaluateWavelengthServiceChannelAsync(
@@ -602,7 +617,7 @@ public class AcquisitionService : IAcquisitionService
                     row.WavelengthNm,
                     spec,
                     _wmServiceSettings,
-                    deviceId);
+                    deviceId ?? "WM");
             }
             catch (Exception ex)
             {

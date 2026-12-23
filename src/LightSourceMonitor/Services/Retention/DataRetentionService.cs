@@ -65,14 +65,15 @@ public class DataRetentionService : BackgroundService
         var totalPdDeleted = await DeleteExpiredMeasurementsAsync<MeasurementRecord>(ct);
         var totalWmDeleted = await DeleteExpiredMeasurementsAsync<WmMeasurementRecord>(ct);
         var totalWbaDeleted = await DeleteExpiredMeasurementsAsync<WbaMeasurementRecord>(ct);
+        var totalStabilityDeleted = await DeleteExpiredMeasurementsAsync<ChannelStabilityRecord>(ct);
         var totalAlarmDeleted = await DeleteExpiredAlarmsAsync(ct);
 
-        if (totalPdDeleted == 0 && totalWmDeleted == 0 && totalWbaDeleted == 0 && totalAlarmDeleted == 0)
+        if (totalPdDeleted == 0 && totalWmDeleted == 0 && totalWbaDeleted == 0 && totalStabilityDeleted == 0 && totalAlarmDeleted == 0)
             return;
 
         _logger.LogInformation(
-            "Data retention cleanup: deleted {PdCount} PD, {WmCount} WM, {WbaCount} WBA measurements (>{MeasDays}d), {AlarmCount} alarms (>{AlarmDays}d)",
-            totalPdDeleted, totalWmDeleted, totalWbaDeleted, MeasurementRetentionDays, totalAlarmDeleted, AlarmRetentionDays);
+            "Data retention cleanup: deleted {PdCount} PD, {WmCount} WM, {WbaCount} WBA, {StabilityCount} stability measurements (>{MeasDays}d), {AlarmCount} alarms (>{AlarmDays}d)",
+            totalPdDeleted, totalWmDeleted, totalWbaDeleted, totalStabilityDeleted, MeasurementRetentionDays, totalAlarmDeleted, AlarmRetentionDays);
 
         try
         {

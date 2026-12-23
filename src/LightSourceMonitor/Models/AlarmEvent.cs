@@ -6,7 +6,8 @@ public enum AlarmType
 {
     PowerDrift,
     WavelengthDrift,
-    DeviceOffline
+    DeviceOffline,
+    StabilityDegraded
 }
 
 public enum AlarmLevel
