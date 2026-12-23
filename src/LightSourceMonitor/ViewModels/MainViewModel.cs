@@ -102,6 +102,9 @@ public partial class MainViewModel : ObservableObject
             }
 
             CurrentPage = page;
+            // 同步左侧 navigation 选中项：程序化跳转（告警定位 fly-to / 拓扑双击进趋势）也必须更新导航选中态，
+            // 否则页面内容变了而左侧 navigation 选中项停在旧页（用户报告的"没有对应转换"）
+            SelectedNavIndex = index;
         }
         catch (Exception ex)
         {
