@@ -98,7 +98,6 @@
     <sys:String x:Key="Topology.ReloadLayout">重新加载布局</sys:String>
     <sys:String x:Key="Topology.ReloadLayoutHint">重新应用 config/TopologyConfig.json（由独立设计器工具 TopologyDesigner 编辑），无需重启</sys:String>
     <sys:String x:Key="Topology.OpticalTitle">光路拓扑：设备通道 → 分光器 → 工位（连线颜色 = 源通道区带）</sys:String>
-    <sys:String x:Key="Topology.OpticalHint">光路拓扑回答"坏了影响谁"：&#10;&#10;· 连线颜色 = 源通道实时区带（绿=正常 / 黄=接近 / 红=超限 / 灰=无数据）&#10;· 分光器/工位边框 = 上游通道最坏状态&#10;· 悬停连线可查看"通道 → 目标"路径&#10;&#10;（机房布局视图回答"哪里坏"，两视图共享同一拓扑数据）</sys:String>
     <sys:String x:Key="Topology.SplitterPorts">端口: </sys:String>
     <sys:String x:Key="Topology.SuspectedCommonSource">疑似公共源：该分光器下游多条通道同时超限——问题可能出在此处或其上游公共段（Intension §2.5 多通道同步抖的拓扑指认）</sys:String>
     <sys:String x:Key="Alarm.ColAction">操作</sys:String>

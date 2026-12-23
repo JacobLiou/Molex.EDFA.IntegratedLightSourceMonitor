@@ -184,6 +184,19 @@
                             <TextBlock Text="{Binding DeviceSn}" Foreground="#E8E8F0" FontWeight="SemiBold" FontSize="13"/>
                         </StackPanel>
                     </DockPanel>
+                    <!-- 机柜归属小标签（光路视图物理锚点；空 = 不归属机柜则折叠不占位） -->
+                    <TextBlock Text="{Binding ContainerLabel, Mode=OneWay}" Foreground="#55556A" FontSize="10" Margin="0,0,0,4">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Visible"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ContainerLabel}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource ChannelChips}"/>
                 </StackPanel>
             </Border>
@@ -329,7 +342,7 @@
             </Grid.ColumnDefinitions>
 
             <!-- ══ 视图一：光路拓扑（通道→分光器→工位，边=通道区带）══ -->
-            <Border Grid.Column="0" Background="#23233D" CornerRadius="8" Padding="12"
+            <Border Grid.Column="0" Grid.ColumnSpan="3" Background="#23233D" CornerRadius="8" Padding="12"
                     Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
                 <Grid>
                     <Grid.RowDefinitions>
@@ -538,12 +551,6 @@
                            TextAlignment="Center"/>
             </Border>
 
-            <!-- 右侧：光路说明（光路视图时替换详情栏，后续 B2 设计器占位） -->
-            <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12"
-                    Visibility="{Binding IsPhysicalView, Converter={StaticResource BoolToVisibility}, ConverterParameter=Invert}">
-                <TextBlock Text="{DynamicResource Topology.OpticalHint}" Foreground="#9898B0" FontSize="12"
-                           VerticalAlignment="Center" TextWrapping="Wrap"/>
-            </Border>
         </Grid>
 
         <!-- 未放置设备收纳条（无未放置设备时整条隐藏） -->

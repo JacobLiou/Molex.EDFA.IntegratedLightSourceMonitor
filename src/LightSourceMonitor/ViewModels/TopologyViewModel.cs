@@ -70,6 +70,10 @@ public partial class TopologyNodeViewModel : ObservableObject
     public double OpticalY { get; set; }
     public string Label { get; init; } = "";
     public string DeviceSn { get; init; } = "";
+
+    /// <summary>机柜归属标签（ContainerId → 机柜 Label；光路设备卡副标题，空 = 不归属任何机柜）。</summary>
+    [ObservableProperty] private string _containerLabel = "";
+
     public int PortCount { get; init; }
     public TopologyDeviceKind DeviceKind { get; init; }
 
@@ -294,6 +298,16 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
                     : null;
                 rack?.ContainedDevices.Add(node);
             }
+        }
+
+        // 机柜归属标签（后解析：机柜可能后于设备出现；按 SN 关联，CreateDeviceNode 的 Id 为 dev-{SN}）
+        var containerBySn = settings.Nodes.Where(n => n.Kind == TopologyNodeKind.Device)
+            .ToDictionary(n => n.DeviceSn, n => n.ContainerId, StringComparer.OrdinalIgnoreCase);
+        foreach (var node in GraphNodes.Where(n => n.Kind == TopologyNodeKind.Device))
+        {
+            if (containerBySn.TryGetValue(node.DeviceSn, out var cid) && !string.IsNullOrWhiteSpace(cid)
+                && _nodeById.TryGetValue(cid, out var container) && container.Kind == TopologyNodeKind.Rack)
+                node.ContainerLabel = container.Label;
         }
 
         // 2) 边：通道源（SN+Index 解析为 chip）/ 节点源

@@ -94,7 +94,6 @@
     <sys:String x:Key="Topology.ReloadLayout">Reload Layout</sys:String>
     <sys:String x:Key="Topology.ReloadLayoutHint">Re-apply config/TopologyConfig.json (edited by the standalone TopologyDesigner tool) without restarting</sys:String>
     <sys:String x:Key="Topology.OpticalTitle">Optical path: device channels → splitters → stations (link color = source channel zone)</sys:String>
-    <sys:String x:Key="Topology.OpticalHint">The optical view answers "who is affected":&#10;&#10;· Link color = real-time zone of the source channel (green/yellow/red/gray)&#10;· Splitter / station border = worst upstream channel state&#10;· Hover a link to inspect the "channel → target" path&#10;&#10;(The floor layout answers "where it broke"; both views share the same topology data)</sys:String>
     <sys:String x:Key="Topology.SplitterPorts">Ports: </sys:String>
     <sys:String x:Key="Topology.SuspectedCommonSource">Suspected common source: multiple downstream channels of this splitter are violating simultaneously — the fault likely lies here or in the shared upstream segment (Intension §2.5)</sys:String>
     <sys:String x:Key="Alarm.ColAction">Action</sys:String>
