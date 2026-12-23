@@ -8,6 +8,7 @@
         WindowStartupLocation="CenterScreen"
         Background="#151525"
         PreviewKeyDown="OnPreviewKeyDown"
+        PreviewKeyUp="OnPreviewKeyUp"
         Closing="OnClosing">
     <Window.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVisibility"/>
@@ -213,9 +214,15 @@
 
             <!-- 画布：连线层（命中 + 可见）→ 机柜包围框层（底层）→ 设备层（顶层） -->
             <Border Grid.Column="2" Background="#23233D" CornerRadius="8" Padding="12">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
+                <ScrollViewer x:Name="CanvasScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto">
                     <Grid x:Name="EditCanvas" Width="{Binding GraphWidth, Mode=OneWay}" Height="{Binding GraphHeight, Mode=OneWay}"
-                          MouseMove="EditCanvas_MouseMove" MouseLeftButtonUp="EditCanvas_MouseLeftButtonUp">
+                          MouseMove="EditCanvas_MouseMove" MouseLeftButtonUp="EditCanvas_MouseLeftButtonUp"
+                          MouseWheel="EditCanvas_MouseWheel" PreviewMouseLeftButtonDown="EditCanvas_PreviewMouseLeftButtonDown">
+                        <!-- 缩放：LayoutTransform 以鼠标位置为中心（滚动条随缩放后范围自动调整） -->
+                        <Grid.LayoutTransform>
+                            <ScaleTransform ScaleX="{Binding Zoom, Mode=OneWay}" ScaleY="{Binding Zoom, Mode=OneWay}"
+                                            CenterX="{Binding ZoomCenterX, Mode=OneWay}" CenterY="{Binding ZoomCenterY, Mode=OneWay}"/>
+                        </Grid.LayoutTransform>
                         <!-- 机柜包围框层：父子从属可视化——框尺寸自适应子项，拖机柜 = 组移动 -->
                         <ItemsControl ItemsSource="{Binding RackNodes}">
                             <ItemsControl.ItemsPanel>

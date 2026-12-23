@@ -62,6 +62,15 @@ public partial class MainWindow : Window
             return;
         }
 
+        // 空格进入平移模式（文本编辑态让位）
+        if (e.Key == Key.Space && Keyboard.FocusedElement is not TextBoxBase)
+        {
+            _spacePan = true;
+            EditCanvas.Cursor = Cursors.Hand;
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key == Key.Delete)
         {
             _viewModel.DeleteSelectionCommand.Execute(null);
@@ -95,6 +104,17 @@ public partial class MainWindow : Window
             _viewModel.RedoCommand.Execute(null);
             e.Handled = true;
         }
+    }
+
+    /// <summary>空格松开：退出平移模式（若正在拖拽平移则结束）。</summary>
+    private void OnPreviewKeyUp(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Space)
+            return;
+        _spacePan = false;
+        _panStart = null;
+        EditCanvas.Cursor = null;
+        Mouse.Capture(null);
     }
 
     // ── 节点交互（Thumb 拖动转发）──────────────────────────────
@@ -215,6 +235,14 @@ public partial class MainWindow : Window
 
     private void EditCanvas_MouseMove(object sender, MouseEventArgs e)
     {
+        if (_panStart is { } panOrigin)
+        {
+            var current = e.GetPosition(CanvasScroll);
+            CanvasScroll.ScrollToHorizontalOffset(_panOffsetX + (panOrigin.X - current.X));
+            CanvasScroll.ScrollToVerticalOffset(_panOffsetY + (panOrigin.Y - current.Y));
+            return;
+        }
+
         var p = e.GetPosition(EditCanvas);
         if (_pendingPlace is not null)
         {
@@ -226,8 +254,40 @@ public partial class MainWindow : Window
         _viewModel.UpdateWire(p.X, p.Y);
     }
 
+    // ── 缩放（滚轮）/ 平移（空格拖拽）──────────────────────────────
+
+    private bool _spacePan;
+    private Point? _panStart;
+    private double _panOffsetX;
+    private double _panOffsetY;
+
+    private void EditCanvas_MouseWheel(object sender, MouseWheelEventArgs e)
+    {
+        var p = e.GetPosition(EditCanvas); // 以鼠标位置为缩放中心（Draw.io/Figma 手感）
+        _viewModel.ZoomAt(e.Delta > 0 ? 1.15 : 1 / 1.15, p.X, p.Y);
+        e.Handled = true;
+    }
+
+    private void EditCanvas_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!_spacePan)
+            return;
+        _panStart = e.GetPosition(CanvasScroll);
+        _panOffsetX = CanvasScroll.HorizontalOffset;
+        _panOffsetY = CanvasScroll.VerticalOffset;
+        Mouse.Capture(EditCanvas);
+        e.Handled = true; // 空格平移优先于节点拖拽/锚点接线
+    }
+
     private void EditCanvas_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        if (_panStart is not null)
+        {
+            _panStart = null;
+            Mouse.Capture(null);
+            return;
+        }
+
         var p = e.GetPosition(EditCanvas);
         if (_pendingPlace is not null)
         {
@@ -713,6 +773,23 @@ public partial class MainWindow : Window
         if (!_viewModel.ValidationSummary.Contains("DeviceSn") && !_viewModel.ValidationSummary.Contains("empty"))
             failures.Add("validation: full summary should keep detail for tooltip");
         App.Log($"SELFTEST validation-display: short='{_viewModel.ValidationShortText}' full-len={_viewModel.ValidationSummary.Length}");
+
+        // 17) 缩放：ZoomAt 中心记录 + 上下限夹紧（0.25x–4x）
+        _viewModel.ZoomAt(2.0, 100, 80);
+        if (Math.Abs(_viewModel.Zoom - 2.0) > 0.001)
+            failures.Add($"zoom: Zoom={_viewModel.Zoom}, expected 2.0");
+        if (_viewModel.ZoomCenterX != 100 || _viewModel.ZoomCenterY != 80)
+            failures.Add($"zoom: center=({_viewModel.ZoomCenterX},{_viewModel.ZoomCenterY}), expected (100,80)");
+        _viewModel.ZoomAt(0.01, 0, 0);
+        if (Math.Abs(_viewModel.Zoom - 0.25) > 0.001)
+            failures.Add($"zoom: min clamp failed (Zoom={_viewModel.Zoom})");
+        _viewModel.ZoomAt(100, 0, 0);
+        if (Math.Abs(_viewModel.Zoom - 4.0) > 0.001)
+            failures.Add($"zoom: max clamp failed (Zoom={_viewModel.Zoom})");
+        _viewModel.ZoomAt(0.25, 0, 0); // 回到 1.0
+        if (Math.Abs(_viewModel.Zoom - 1.0) > 0.001)
+            failures.Add($"zoom: restore to 1.0 failed (Zoom={_viewModel.Zoom})");
+        App.Log("SELFTEST zoom: center/min-clamp/max-clamp/restore all verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

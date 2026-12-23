@@ -334,6 +334,22 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private double _graphWidth = 800;
     [ObservableProperty] private double _graphHeight = 600;
 
+    /// <summary>画布缩放（视图态，不写入布局文件）：滚轮以鼠标位置为中心缩放。</summary>
+    [ObservableProperty] private double _zoom = 1.0;
+    [ObservableProperty] private double _zoomCenterX;
+    [ObservableProperty] private double _zoomCenterY;
+
+    /// <summary>以指定画布点为缩放中心，按倍率缩放（夹紧 0.25x–4x）。</summary>
+    public void ZoomAt(double factor, double centerX, double centerY)
+    {
+        var newZoom = Math.Clamp(Zoom * factor, 0.25, 4.0);
+        if (Math.Abs(newZoom - Zoom) < 0.0001)
+            return;
+        ZoomCenterX = centerX;
+        ZoomCenterY = centerY;
+        Zoom = newZoom;
+    }
+
     public DesignerViewModel()
     {
         Nodes.CollectionChanged += (_, _) =>
