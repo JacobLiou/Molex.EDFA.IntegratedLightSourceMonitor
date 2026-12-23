@@ -1,4 +1,4 @@
-namespace WbaCommandTester;
+namespace LightSourceDeviceTester;
 
 /// <summary>一条可下发的 WBA 只读指令（DD 帧）。</summary>
 public sealed class WbaCommandDefinition

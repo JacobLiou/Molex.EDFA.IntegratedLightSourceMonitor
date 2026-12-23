@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Windows.Media;
 
-namespace WbaCommandTester;
+namespace LightSourceDeviceTester;
 
 /// <summary>DataGrid 中一条 WBA 指令的执行状态行（UI 线程更新）。</summary>
 public sealed class CommandRowViewModel : INotifyPropertyChanged

@@ -1,6 +1,6 @@
 using System.IO.Ports;
 
-namespace WbaCommandTester;
+namespace LightSourceDeviceTester;
 
 /// <summary>
 /// WBA 串口客户端：收发时序与主工程 WbaDriver.SendCommand 一致

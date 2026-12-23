@@ -5,9 +5,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 
-namespace WbaCommandTester;
+namespace LightSourceDeviceTester.Views;
 
-public partial class MainWindow : Window
+public partial class WbaDebugView : UserControl
 {
     private readonly WbaSerialClient _client = new();
     private readonly ObservableCollection<CommandRowViewModel> _rows = new();
@@ -15,7 +15,7 @@ public partial class MainWindow : Window
 
     private sealed record CommandExecution(string? ResponseHex, string? Error, long ElapsedMs);
 
-    public MainWindow()
+    public WbaDebugView()
     {
         InitializeComponent();
         InitPortSettings();
@@ -400,7 +400,7 @@ public partial class MainWindow : Window
         TxtLog.ScrollToEnd();
     }
 
-    private void Window_Closed(object sender, EventArgs e)
+    public void Dispose()
     {
         _client.Dispose();
     }

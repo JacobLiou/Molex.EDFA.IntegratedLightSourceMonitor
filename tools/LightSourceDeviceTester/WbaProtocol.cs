@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WbaCommandTester;
+namespace LightSourceDeviceTester;
 
 /// <summary>响应类型：普通遥测帧 或 模块信息长报文（ASCII）。</summary>
 public enum WbaResponseKind

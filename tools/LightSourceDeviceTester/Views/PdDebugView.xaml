@@ -1,0 +1,69 @@
+<UserControl x:Class="LightSourceDeviceTester.Views.PdDebugView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Loaded="View_Loaded">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="190"/>
+        </Grid.RowDefinitions>
+
+        <GroupBox Grid.Row="0" Header="PD USB 设备" Padding="8">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBlock Text="设备:" VerticalAlignment="Center"/>
+                <ComboBox x:Name="CboPdDevices" Width="430" Margin="6,0,8,0"
+                          DisplayMemberPath="DisplayName" VerticalContentAlignment="Center"/>
+                <Button x:Name="BtnRefreshPd" Content="枚举设备" Width="84" Margin="0,0,8,0" Click="BtnRefreshPd_Click"/>
+                <Button x:Name="BtnTogglePd" Content="打开设备" Width="96" FontWeight="Bold" Click="BtnTogglePd_Click"/>
+                <Ellipse x:Name="LedPd" Width="14" Height="14" Fill="#999999" Margin="14,0,6,0"/>
+                <TextBlock x:Name="TxtPdState" Text="未连接" VerticalAlignment="Center"/>
+                <TextBlock Text="VID 05A6 / PID 49A5 · libusbK · x86" Foreground="#666666"
+                           VerticalAlignment="Center" Margin="18,0,0,0"/>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Grid.Row="1" Header="只读测量" Padding="8" Margin="0,8,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                    <Button x:Name="BtnReadMfg" Content="读取 MFG (0xFF01)" Width="150" Click="BtnReadMfg_Click"/>
+                    <Button x:Name="BtnReadPowers" Content="读取全部功率 (0xFF0A)" Width="170" Margin="8,0,0,0"
+                            FontWeight="Bold" Click="BtnReadPowers_Click"/>
+                    <Button x:Name="BtnClearPd" Content="清除结果" Width="84" Margin="8,0,0,0" Click="BtnClearPd_Click"/>
+                </StackPanel>
+                <TextBlock x:Name="TxtPdSummary" VerticalAlignment="Center" HorizontalAlignment="Right" FontWeight="Bold"/>
+            </DockPanel>
+        </GroupBox>
+
+        <DataGrid x:Name="DgPowers" Grid.Row="2" Margin="0,8,0,0" AutoGenerateColumns="False" IsReadOnly="True"
+                  HeadersVisibility="Column" GridLinesVisibility="Horizontal" CanUserAddRows="False"
+                  SelectionMode="Single" RowHeaderWidth="0" FontFamily="Consolas"
+                  AlternatingRowBackground="#F4F5FA" ColumnHeaderHeight="30" RowHeight="25">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="通道" Binding="{Binding Channel}" Width="100"/>
+                <DataGridTextColumn Header="通道索引" Binding="{Binding ChannelIndex}" Width="120"/>
+                <DataGridTextColumn Header="Raw Hex" Binding="{Binding RawHex}" Width="180"/>
+                <DataGridTextColumn Header="Raw Int16" Binding="{Binding Raw}" Width="180"/>
+                <DataGridTextColumn Header="功率 (dBm)" Binding="{Binding PowerDbm, StringFormat=F2}" Width="*"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <Grid Grid.Row="3" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="2*"/>
+                <ColumnDefinition Width="3*"/>
+            </Grid.ColumnDefinitions>
+            <GroupBox Grid.Column="0" Header="MFG 制造信息" Padding="8" Margin="0,0,4,0">
+                <TextBox x:Name="TxtMfg" IsReadOnly="True" FontFamily="Consolas" FontSize="11.5"
+                         TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </GroupBox>
+            <GroupBox Grid.Column="1" Header="日志" Padding="8" Margin="4,0,0,0">
+                <TextBox x:Name="TxtPdLog" IsReadOnly="True" FontFamily="Consolas" FontSize="11.5"
+                         Background="#14161B" Foreground="#9ECE6A"
+                         VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
+                         TextChanged="TxtPdLog_TextChanged"/>
+            </GroupBox>
+        </Grid>
+    </Grid>
+</UserControl>
