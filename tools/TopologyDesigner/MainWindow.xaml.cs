@@ -166,6 +166,58 @@ public partial class MainWindow : Window
             }
         }
 
+        // 5) 设备类型：内置三类型 + 自定义类型，SN 候选按类型过滤
+        _viewModel.AddDeviceCommand.Execute("Pd");
+        _viewModel.AddDeviceCommand.Execute("Wm");
+        _viewModel.AddDeviceCommand.Execute("Wba");
+        _viewModel.AddDeviceCommand.Execute("Otdr");
+
+        var newDevices = _viewModel.Nodes.Where(n => n.Kind == TopologyNodeKind.Device).TakeLast(4).ToList();
+        var expectedTypes = new[] { "Pd", "Wm", "Wba", "Otdr" };
+        if (newDevices.Count < 4)
+        {
+            failures.Add($"device-type: expected 4 new devices, got {newDevices.Count}");
+        }
+        else
+        {
+            for (var i = 0; i < 4; i++)
+            {
+                if (!string.Equals(newDevices[i].DeviceType, expectedTypes[i], StringComparison.OrdinalIgnoreCase))
+                    failures.Add($"device-type[{i}]: '{newDevices[i].DeviceType}' expected '{expectedTypes[i]}'");
+            }
+
+            // WM 的 SN 候选 = 系统级单台身份
+            if (newDevices[1].SnCandidates.Count != 1 || !string.Equals(newDevices[1].SnCandidates[0], "WM", StringComparison.OrdinalIgnoreCase))
+                failures.Add($"wm-sn-candidates: [{string.Join(",", newDevices[1].SnCandidates)}] expected [WM]");
+
+            // 自定义类型回到元件面板
+            if (!_viewModel.DeviceTypeEntries.Any(d => string.Equals(d.Key, "Otdr", StringComparison.OrdinalIgnoreCase)))
+                failures.Add("palette: custom type 'Otdr' missing from DeviceTypeEntries");
+        }
+        App.Log($"SELFTEST device-types: {string.Join(", ", newDevices.Select(n => $"{n.DeviceType}:{n.DeviceSn}"))}");
+
+        // 6) 类型持久化：ExportSettings → JSON 写盘 → 重读（临时文件，不动真实配置）
+        var tempPath = Path.Combine(Path.GetTempPath(), $"designer-selftest-{Guid.NewGuid():N}.json");
+        try
+        {
+            TopologyJson.Save(tempPath, _viewModel.ExportSettings());
+            var reloaded = TopologyJson.Load(tempPath);
+            var reloadedTypes = reloaded.Nodes
+                .Where(n => n.Kind == TopologyNodeKind.Device)
+                .Select(n => n.DeviceType)
+                .ToList();
+            foreach (var expected in expectedTypes)
+            {
+                if (!reloadedTypes.Contains(expected, StringComparer.OrdinalIgnoreCase))
+                    failures.Add($"device-type round-trip: '{expected}' missing after reload");
+            }
+            App.Log($"SELFTEST round-trip: deviceTypes=[{string.Join(",", reloadedTypes)}]");
+        }
+        finally
+        {
+            try { File.Delete(tempPath); } catch { /* ignore */ }
+        }
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

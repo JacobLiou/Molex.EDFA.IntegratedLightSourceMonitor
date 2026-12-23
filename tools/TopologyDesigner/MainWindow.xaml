@@ -100,8 +100,21 @@
                     <TextBlock Text="元件" Foreground="#9898B0" FontSize="12" Margin="2,0,0,8"/>
                     <Button Command="{Binding AddNodeCommand}" CommandParameter="Rack"
                             Content="+ 机柜" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
-                    <Button Command="{Binding AddNodeCommand}" CommandParameter="Device"
-                            Content="+ 设备" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
+
+                    <!-- 设备类型（内置 PD/WM/WBA + 文档中的自定义类型）：按类型添加，预填该类型首个未占用 SN -->
+                    <ItemsControl ItemsSource="{Binding DeviceTypeEntries}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Command="{Binding DataContext.AddDeviceCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                        CommandParameter="{Binding Key, Mode=OneWay}"
+                                        Content="{Binding PaletteText, Mode=OneWay}"
+                                        Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Button Command="{Binding AddCustomDeviceCommand}" Content="+ 自定义类型…"
+                            Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
+
                     <Button Command="{Binding AddNodeCommand}" CommandParameter="Splitter"
                             Content="+ 分光器" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
                     <Button Command="{Binding AddNodeCommand}" CommandParameter="Station"
@@ -245,8 +258,25 @@
                                                 <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
                                                     <StackPanel VerticalAlignment="Center">
                                                         <DockPanel Margin="0,0,0,4">
-                                                            <Border DockPanel.Dock="Left" Background="#151525" CornerRadius="4" Padding="6,1" Margin="0,0,8,0">
-                                                                <TextBlock FontFamily="Consolas" Foreground="#9898B0" FontSize="11" Text="{Binding KindText, Mode=OneWay}"/>
+                                                            <!-- 类型徽章：PD 蓝 / WM 绿 / WBA 橙 / 其余中性 -->
+                                                            <Border DockPanel.Dock="Left" CornerRadius="4" Padding="6,1" Margin="0,0,8,0">
+                                                                <Border.Style>
+                                                                    <Style TargetType="Border">
+                                                                        <Setter Property="Background" Value="#151525"/>
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding DeviceType}" Value="Pd">
+                                                                                <Setter Property="Background" Value="#1E3A5F"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding DeviceType}" Value="Wm">
+                                                                                <Setter Property="Background" Value="#1B3A2A"/>
+                                                                            </DataTrigger>
+                                                                            <DataTrigger Binding="{Binding DeviceType}" Value="Wba">
+                                                                                <Setter Property="Background" Value="#3A2E1B"/>
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </Border.Style>
+                                                                <TextBlock FontFamily="Consolas" Foreground="#B0B0C8" FontSize="11" Text="{Binding TypeBadge, Mode=OneWay}"/>
                                                             </Border>
                                                             <TextBlock Text="{Binding Label}" Foreground="#9898B0" FontSize="11" VerticalAlignment="Center"/>
                                                         </DockPanel>
@@ -278,6 +308,46 @@
                             <TextBlock Text="名称（Label）" Foreground="#9898B0" FontSize="11" Margin="0,6,0,2"/>
                             <TextBox Text="{Binding Label, UpdateSourceTrigger=PropertyChanged}" Padding="4"/>
 
+                            <!-- 设备类型（仅 Device 节点）：Pd/Wm/Wba/自定义 Key；改动后 SN 候选按新类型过滤 -->
+                            <TextBlock Text="设备类型" Foreground="#9898B0" FontSize="11" Margin="0,10,0,2">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Rack">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Splitter">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Station">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                            <ComboBox IsEditable="True" StaysOpenOnEdit="True"
+                                      ItemsSource="{Binding DataContext.DeviceTypeKeys, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      Text="{Binding DeviceType, UpdateSourceTrigger=PropertyChanged}">
+                                <ComboBox.Style>
+                                    <Style TargetType="ComboBox">
+                                        <Setter Property="Visibility" Value="Visible"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Rack">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Splitter">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Kind}" Value="Station">
+                                                <Setter Property="Visibility" Value="Collapsed"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ComboBox.Style>
+                            </ComboBox>
+
                             <TextBlock Text="设备 SN（采集域）" Foreground="#9898B0" FontSize="11" Margin="0,10,0,2">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
@@ -297,7 +367,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                             <ComboBox IsEditable="True" StaysOpenOnEdit="True"
-                                      ItemsSource="{Binding DataContext.DeviceSnCandidates, RelativeSource={RelativeSource AncestorType=Window}}"
+                                      ItemsSource="{Binding SnCandidates}"
                                       Text="{Binding DeviceSn, UpdateSourceTrigger=PropertyChanged}">
                                 <ComboBox.Style>
                                     <Style TargetType="ComboBox">

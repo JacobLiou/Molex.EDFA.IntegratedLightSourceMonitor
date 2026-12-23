@@ -196,6 +196,13 @@ public class TopologyNodeSettings
     /// <summary>Device 节点：外键关联采集域（PD/WBA 的 DeviceSN）。</summary>
     public string DeviceSn { get; set; } = "";
 
+    /// <summary>
+    /// Device 节点：设备类型（Pd/Wm/Wba/自定义 Key；空 = 旧文件，加载时从 SN 推导）。
+    /// v2 附加可选字段：主程序 System.Text.Json 反序列化默认跳过未知属性（前向兼容，不改主程序行为）；
+    /// Key 约定与主程序 TopologyDeviceKind（Pd/Wba/…）对齐，Wm/自定义待主程序后续采用。
+    /// </summary>
+    public string DeviceType { get; set; } = "";
+
     /// <summary>Device 节点：所属机柜节点 Id（视觉分组；空 = 不归属任何机柜）。</summary>
     public string ContainerId { get; set; } = "";
 

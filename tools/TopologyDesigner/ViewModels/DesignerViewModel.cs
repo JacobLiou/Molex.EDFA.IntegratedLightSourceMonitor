@@ -36,6 +36,13 @@ public partial class DesignerNodeViewModel : ObservableObject
     [ObservableProperty] private double _y;
     [ObservableProperty] private string _label = "";
     [ObservableProperty] private string _deviceSn = "";
+
+    /// <summary>设备类型 Key（Pd/Wm/Wba/自定义；空 = 旧文件未标注）。</summary>
+    [ObservableProperty] private string _deviceType = "";
+
+    /// <summary>属性面板 SN 候选（按设备类型过滤：PD→PD 清单；WBA→WBA 清单；WM→单台身份；其余→全部）。</summary>
+    [ObservableProperty] private List<string> _snCandidates = new();
+
     [ObservableProperty] private string _containerId = "";
     [ObservableProperty] private int _portCount;
     [ObservableProperty] private bool _isSelected;
@@ -43,12 +50,28 @@ public partial class DesignerNodeViewModel : ObservableObject
 
     public string KindText => Kind.ToString();
 
+    /// <summary>节点卡徽章：非设备 = 类别名；设备 = 类型短名（PD/WM/WBA/自定义 Key）。</summary>
+    public string TypeBadge => Kind == TopologyNodeKind.Device
+        ? DeviceTypeCatalog.ForKey(DeviceType).Badge
+        : KindText;
+
+    partial void OnKindChanged(TopologyNodeKind value)
+    {
+        OnPropertyChanged(nameof(KindText));
+        OnPropertyChanged(nameof(TypeBadge));
+    }
+
+    partial void OnDeviceTypeChanged(string value)
+    {
+        OnPropertyChanged(nameof(TypeBadge));
+    }
+
     /// <summary>设备通道数（高度估算；SN 变更时随通道表刷新）。</summary>
     [ObservableProperty] private int _channelCount;
 
-    partial void OnDeviceSnChanged(string? value)
+    partial void OnDeviceSnChanged(string value)
     {
-        // WPF ComboBox SelectedItem 双向绑定在值不在候选列表时会回写 null（空设备清单场景）——防御
+        // WPF ComboBox 双向绑定可能回写 null（空设备清单/自由输入场景）——防御
         ChannelCount = _channelCountBySn.TryGetValue((value ?? "").Trim(), out var count) ? count : 0;
         OnPropertyChanged(nameof(Height));
     }
@@ -153,6 +176,12 @@ public partial class DesignerViewModel : ObservableObject
     /// <summary>设备 SN 候选（属性面板下拉——从源头杜绝悬空引用；未加载设备清单时为空）。</summary>
     public List<string> DeviceSnCandidates { get; private set; } = new();
 
+    /// <summary>元件面板：设备类型条目（内置 PD/WM/WBA + 文档中出现的自定义类型）。</summary>
+    public ObservableCollection<DeviceTypeDescriptor> DeviceTypeEntries { get; } = new();
+
+    /// <summary>属性面板：设备类型下拉候选（内置 + 自定义 + 空）。</summary>
+    public ObservableCollection<string> DeviceTypeKeys { get; } = new();
+
     /// <summary>机柜归属候选（"" = 不归属任何机柜）。</summary>
     public ObservableCollection<string> RackCandidates { get; } = new();
 
@@ -176,9 +205,16 @@ public partial class DesignerViewModel : ObservableObject
 
     public DesignerViewModel()
     {
-        Nodes.CollectionChanged += (_, _) => { SyncNodeLayers(); RecomputeCanvasExtent(); MarkDirty(); };
+        Nodes.CollectionChanged += (_, _) =>
+        {
+            SyncNodeLayers();
+            RecomputeCanvasExtent();
+            MarkDirty();
+            RefreshDeviceTypePalette();
+        };
         Links.CollectionChanged += (_, _) => { RecomputeCanvasExtent(); MarkDirty(); };
         RefreshRackCandidates();
+        RefreshDeviceTypePalette();
         RefreshValidation();
     }
 
@@ -343,11 +379,24 @@ public partial class DesignerViewModel : ObservableObject
                 X = node.X,
                 Y = node.Y,
                 Label = node.Label,
-                DeviceSn = node.DeviceSn,
+                DeviceSn = node.DeviceSn ?? "",
+                DeviceType = node.DeviceType ?? "",
                 ContainerId = node.ContainerId,
                 PortCount = node.PortCount,
-                ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn, out var count) ? count : 0
+                ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn ?? "", out var count) ? count : 0
             };
+
+            // 旧文件无 deviceType：从设备清单推导（Pd/Wba），与主程序运行态判定同源
+            if (vm.Kind == TopologyNodeKind.Device && string.IsNullOrWhiteSpace(vm.DeviceType))
+            {
+                var sn = (node.DeviceSn ?? "").Trim();
+                if (CurrentDirectory.PdSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
+                    vm.DeviceType = "Pd";
+                else if (CurrentDirectory.WbaSns.Contains(sn, StringComparer.OrdinalIgnoreCase))
+                    vm.DeviceType = "Wba";
+            }
+
+            UpdateSnCandidates(vm);
             vm.PropertyChanged += OnNodePropertyChanged;
             Nodes.Add(vm);
         }
@@ -404,9 +453,12 @@ public partial class DesignerViewModel : ObservableObject
 
         DriverSourcePath = directory.SourcePath;
 
-        // 已摆放设备的通道数随新清单刷新（高度估算）
+        // 已摆放设备的通道数随新清单刷新（高度估算）+ SN 候选按类型重过滤
         foreach (var node in Nodes.Where(n => n.Kind == TopologyNodeKind.Device))
+        {
             node.ChannelCount = _channelCountBySn.TryGetValue(node.DeviceSn, out var count) ? count : 0;
+            UpdateSnCandidates(node);
+        }
     }
 
     [RelayCommand]
@@ -502,6 +554,7 @@ public partial class DesignerViewModel : ObservableObject
             Y = n.Y,
             Label = n.Label ?? "",
             DeviceSn = n.DeviceSn?.Trim() ?? "",
+            DeviceType = n.DeviceType?.Trim() ?? "",
             ContainerId = n.ContainerId?.Trim() ?? "",
             PortCount = n.PortCount
         }).ToList(),
@@ -573,6 +626,36 @@ public partial class DesignerViewModel : ObservableObject
     private void AddNode(string kindName)
     {
         var kind = Enum.TryParse<TopologyNodeKind>(kindName, true, out var parsed) ? parsed : TopologyNodeKind.Station;
+        AddNodeCore(kind);
+    }
+
+    /// <summary>按设备类型添加（元件面板类型按钮）：预填该类型首个未占用的 SN。</summary>
+    [RelayCommand]
+    private void AddDevice(string typeKey)
+    {
+        var node = AddNodeCore(TopologyNodeKind.Device);
+        node.DeviceType = (typeKey ?? "").Trim();
+        node.DeviceSn = DefaultSnForType(node.DeviceType);
+        UpdateSnCandidates(node);
+    }
+
+    /// <summary>自定义设备类型：输入 Key → 添加该类型设备（Key 持久化于节点 deviceType 字段）。</summary>
+    [RelayCommand]
+    private void AddCustomDevice()
+    {
+        var key = InputDialog.Prompt("自定义设备类型", "设备类型 Key（写入节点 deviceType 字段，如 Otdr、Sensor）：");
+        if (string.IsNullOrWhiteSpace(key))
+            return;
+
+        key = key.Trim();
+        AddDevice(key);
+        StatusText = DeviceTypeCatalog.IsBuiltIn(key)
+            ? $"已添加 {DeviceTypeCatalog.ForKey(key).DisplayName}"
+            : $"已添加自定义设备类型「{key}」";
+    }
+
+    private DesignerNodeViewModel AddNodeCore(TopologyNodeKind kind)
+    {
         var offset = (Nodes.Count % 6) * GridSnap * 2;
 
         var node = new DesignerNodeViewModel(_channelCountBySn)
@@ -583,8 +666,6 @@ public partial class DesignerViewModel : ObservableObject
             Y = Snap(80 + offset)
         };
 
-        if (kind == TopologyNodeKind.Device)
-            node.DeviceSn = DeviceSnCandidates.FirstOrDefault() ?? "";
         if (kind == TopologyNodeKind.Splitter)
             node.PortCount = 8;
 
@@ -594,6 +675,62 @@ public partial class DesignerViewModel : ObservableObject
         SelectedLink = null;
         RefreshRackCandidates();
         RefreshValidation();
+        return node;
+    }
+
+    /// <summary>该类型的默认 SN：内置类型取清单中首个未被占用的 SN；WM 取系统级单台身份（AlarmService 侧缺省 "WM"）。</summary>
+    private string DefaultSnForType(string typeKey)
+    {
+        var directory = CurrentDirectory;
+        IEnumerable<string> candidates = typeKey.Equals("Pd", StringComparison.OrdinalIgnoreCase) ? directory.PdSns
+            : typeKey.Equals("Wba", StringComparison.OrdinalIgnoreCase) ? directory.WbaSns
+            : typeKey.Equals("Wm", StringComparison.OrdinalIgnoreCase) ? new[] { "WM" }
+            : Array.Empty<string>();
+
+        var occupied = Nodes
+            .Where(n => n.Kind == TopologyNodeKind.Device)
+            .Select(n => (n.DeviceSn ?? "").Trim())
+            .Where(sn => sn.Length > 0)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+        return candidates.FirstOrDefault(sn => !occupied.Contains(sn)) ?? "";
+    }
+
+    /// <summary>按设备类型刷新节点属性面板的 SN 候选（未定/自定义类型 = 全部候选，可自由输入）。</summary>
+    private void UpdateSnCandidates(DesignerNodeViewModel node)
+    {
+        if (node.Kind != TopologyNodeKind.Device)
+        {
+            node.SnCandidates = new List<string>();
+            return;
+        }
+
+        var type = (node.DeviceType ?? "").Trim();
+        node.SnCandidates = type.Equals("Pd", StringComparison.OrdinalIgnoreCase) ? CurrentDirectory.PdSns.ToList()
+            : type.Equals("Wba", StringComparison.OrdinalIgnoreCase) ? CurrentDirectory.WbaSns.ToList()
+            : type.Equals("Wm", StringComparison.OrdinalIgnoreCase) ? new List<string> { "WM" }
+            : DeviceSnCandidates.ToList();
+    }
+
+    /// <summary>元件面板类型条目 = 内置类型 + 文档中出现的自定义类型（重开文档自动恢复）。</summary>
+    private void RefreshDeviceTypePalette()
+    {
+        DeviceTypeEntries.Clear();
+        foreach (var descriptor in DeviceTypeCatalog.BuiltIns)
+            DeviceTypeEntries.Add(descriptor);
+
+        var customs = Nodes
+            .Select(n => (n.DeviceType ?? "").Trim())
+            .Where(t => t.Length > 0 && !DeviceTypeCatalog.IsBuiltIn(t))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .OrderBy(t => t, StringComparer.OrdinalIgnoreCase);
+        foreach (var custom in customs)
+            DeviceTypeEntries.Add(DeviceTypeCatalog.ForKey(custom));
+
+        DeviceTypeKeys.Clear();
+        DeviceTypeKeys.Add("");
+        foreach (var descriptor in DeviceTypeEntries)
+            DeviceTypeKeys.Add(descriptor.Key);
     }
 
     [RelayCommand]
@@ -701,9 +838,9 @@ public partial class DesignerViewModel : ObservableObject
                 }
                 else
                 {
-                    // 设备无通道（WBA/未知/未加载清单）——不允许作为通道源
+                    // 设备无通道（WBA/WM/自定义/未加载清单）——不允许作为通道源
                     _linkSourceNode = null;
-                    LinkHint = "该设备没有通道（WBA/未加载设备清单），不能作为通道源";
+                    LinkHint = "该设备没有通道（WBA/WM/自定义或未加载设备清单），不能作为通道源";
                 }
             }
             else
@@ -796,8 +933,17 @@ public partial class DesignerViewModel : ObservableObject
 
     private void OnNodePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
+        if (e.PropertyName is nameof(DesignerNodeViewModel.DeviceType))
+        {
+            // 改类型：SN 候选按新类型重过滤 + 元件面板合并文档中的自定义类型
+            if (sender is DesignerNodeViewModel typedNode)
+                UpdateSnCandidates(typedNode);
+            RefreshDeviceTypePalette();
+        }
+
         if (e.PropertyName is nameof(DesignerNodeViewModel.DeviceSn) or nameof(DesignerNodeViewModel.Label)
-            or nameof(DesignerNodeViewModel.PortCount) or nameof(DesignerNodeViewModel.ContainerId))
+            or nameof(DesignerNodeViewModel.PortCount) or nameof(DesignerNodeViewModel.ContainerId)
+            or nameof(DesignerNodeViewModel.DeviceType))
         {
             MarkDirty();
             RefreshRackFrames();
