@@ -23,6 +23,8 @@ public enum GlobalStatusKind
 
 public partial class MainViewModel : ObservableObject
 {
+    public const int AlarmPageIndex = 3;
+
     private readonly IServiceProvider _services;
     private readonly ILocalizationService _localization;
     private readonly IAlarmService _alarmService;
@@ -108,7 +110,7 @@ public partial class MainViewModel : ObservableObject
                     0 => _services.GetService(typeof(OverviewViewModel)),
                     1 => _services.GetService(typeof(TopologyViewModel)),
                     2 => _services.GetService(typeof(TrendViewModel)),
-                    3 => _services.GetService(typeof(AlarmViewModel)),
+                    AlarmPageIndex => _services.GetService(typeof(AlarmViewModel)),
                     4 => _services.GetService(typeof(HealthViewModel)),
                     5 => _services.GetService(typeof(StabilityViewModel)),
                     6 => _services.GetService(typeof(SettingsViewModel)),
