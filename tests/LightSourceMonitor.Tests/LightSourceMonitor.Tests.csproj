@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LightSourceMonitor\LightSourceMonitor.csproj" />
+    <ProjectReference Include="..\..\tools\TopologyDesigner\TopologyDesigner.csproj" />
   </ItemGroup>
 
 </Project>

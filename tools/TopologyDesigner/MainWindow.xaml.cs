@@ -10,6 +10,7 @@ using Microsoft.Win32;
 using Ellipse = System.Windows.Shapes.Ellipse;
 using Polyline = System.Windows.Shapes.Polyline;
 using TopologyDesigner.ViewModels;
+using LightSourceMonitor.Services.Topology;
 using TopologyDesigner.Contract;
 
 namespace TopologyDesigner;
@@ -357,6 +358,8 @@ public partial class MainWindow : Window
 
     private void OnSaveFeedback(string message, SaveFeedbackKind kind)
     {
+        if (SelfTestMode)
+            return;
         if (kind == SaveFeedbackKind.Success)
         {
             ShowToast(message);
@@ -727,11 +730,12 @@ public partial class MainWindow : Window
             failures.Add("drop-target: highlight not cleared after EndDrag");
         App.Log("SELFTEST wire: non-device/device-channel/cancel/drop-target all verified");
 
-        // 12) 卡高统一（三类卡共用模板）+ 连线穿透 Z 序（机柜框 < 连线 < 设备卡）
+        // 12) 卡高与共享几何引擎一致 + 连线穿透 Z 序（机柜框 < 连线 < 设备卡）
         foreach (var node in _viewModel.Nodes.Where(n => n.Kind != TopologyNodeKind.Rack))
         {
-            if (Math.Abs(node.Height - 74) > 0.01)
-                failures.Add($"card-height: node '{node.Id}' ({node.Kind}) Height={node.Height}, expected 74 (shared template)");
+            var expectedHeight = TopologyLayoutEngine.NodeHeight((TopologyLayoutNodeKind)(int)node.Kind, node.ChannelCount);
+            if (Math.Abs(node.Height - expectedHeight) > 0.01)
+                failures.Add($"card-height: node '{node.Id}' ({node.Kind}) Height={node.Height}, expected {expectedHeight} (shared layout engine)");
         }
         // Z 序：连线 ItemsControl 必须位于机柜框层之后、设备层之前（穿透机柜框直达设备）
         var canvasChildren = EditCanvas.Children.Cast<DependencyObject>().ToList();
@@ -744,7 +748,7 @@ public partial class MainWindow : Window
             failures.Add($"z-order: layers not found (rack={rackLayerIndex} free={freeLayerIndex} links={linkLayers.Count})");
         else if (linkLayers.Any(i => i < rackLayerIndex || i > freeLayerIndex))
             failures.Add($"z-order: link layers must be between rack ({rackLayerIndex}) and free ({freeLayerIndex}), got [{string.Join(",", linkLayers)}]");
-        App.Log($"SELFTEST card-height+zorder: uniform 74, layers rack={rackLayerIndex} links=[{string.Join(",", linkLayers)}] free={freeLayerIndex}");
+        App.Log($"SELFTEST card-height+zorder: shared layout engine, layers rack={rackLayerIndex} links=[{string.Join(",", linkLayers)}] free={freeLayerIndex}");
 
         // 13) 待摆放设备面板：清单=启用的采集域−已摆放（WBA-003/004/005 在 appsettings 中为 Enabled=false，不入清单）
         // 初始：4 台启用设备全部已摆放 → 清单空（✓ 全部已摆放）

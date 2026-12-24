@@ -63,6 +63,7 @@
   <ItemGroup>
     <!-- 看门狗守护进程：随主程序构建并复制到输出目录，开机自启（HKCU Run 键）指向它 -->
     <ProjectReference Include="..\LightSourceMonitor.Watchdog\LightSourceMonitor.Watchdog.csproj" />
+    <ProjectReference Include="..\LightSourceMonitor.Topology.Core\LightSourceMonitor.Topology.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

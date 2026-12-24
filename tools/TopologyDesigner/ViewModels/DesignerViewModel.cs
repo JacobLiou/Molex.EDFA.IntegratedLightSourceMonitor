@@ -6,24 +6,15 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Win32;
 using TopologyDesigner.Contract;
+using LightSourceMonitor.Services.Topology;
 
 namespace TopologyDesigner.ViewModels;
 
 /// <summary>
-/// 编辑器节点（可变工作副本）。宽度常量与主程序一致；设备卡高度用设计器模板实际渲染值
-/// （设计器卡不渲染通道 chips，与运行态卡高度不同——槽位布局以此为准防卡片重叠）。
+/// 编辑器节点（可变工作副本）。尺寸、机柜槽位和连线几何与主程序共用 TopologyLayoutEngine。
 /// </summary>
 public partial class DesignerNodeViewModel : ObservableObject
 {
-    private const double DeviceWidth = 300;
-    /// <summary>设计器节点卡实际渲染高度：三类卡（Device/Splitter/Station）共用同一模板（徽章+SN+通道行+内边距），
-    /// 统一为实测值 74——锚点中点必须用它，否则线端点与圆点（模板居中）不重合。</summary>
-    private const double NodeCardHeight = 74;
-    private const double SplitterWidth = 120;
-    private const double StationWidth = 150;
-    private const double RackWidth = 176;
-    private const double RackHeight = 196;
-
     private readonly Dictionary<string, int> _channelCountBySn;
 
     public DesignerNodeViewModel(Dictionary<string, int> channelCountBySn)
@@ -80,21 +71,9 @@ public partial class DesignerNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(Height));
     }
 
-    public double Width => Kind switch
-    {
-        TopologyNodeKind.Device => DeviceWidth,
-        TopologyNodeKind.Splitter => SplitterWidth,
-        TopologyNodeKind.Station => StationWidth,
-        _ => RackWidth
-    };
+    public double Width => TopologyLayoutEngine.NodeWidth((TopologyLayoutNodeKind)(int)Kind);
 
-    public double Height => Kind switch
-    {
-        // 三类卡共用模板（不渲染通道 chips，与运行态卡不同）——统一实际渲染高度，
-        // 锚点中点与圆点（模板 VerticalAlignment.Center）才重合；槽位布局亦用此值防重叠
-        TopologyNodeKind.Device or TopologyNodeKind.Splitter or TopologyNodeKind.Station => NodeCardHeight,
-        _ => RackHeight
-    };
+    public double Height => TopologyLayoutEngine.NodeHeight((TopologyLayoutNodeKind)(int)Kind, ChannelCount);
 
     // ── 机柜框（派生渲染几何）：框原点 = rack.X/Y（父容器坐标源），框 = 标题条 + 边距 + 子项槽位栈，由 VM.LayoutAllRacks 计算 ──
 
@@ -155,80 +134,24 @@ public partial class DesignerLinkViewModel : ObservableObject
         }
     }
 
+    private static TopologyLayoutNode LayoutOf(DesignerNodeViewModel node) =>
+        new(node.Id, node.X, node.Y, node.Width, node.Height);
+
     /// <summary>节点的四个连接锚点（四边中点）：左、右、上、下。</summary>
-    internal static (double X, double Y)[] AnchorsOf(DesignerNodeViewModel node) => new[]
-    {
-        (node.X, node.Y + node.Height / 2),
-        (node.X + node.Width, node.Y + node.Height / 2),
-        (node.X + node.Width / 2, node.Y),
-        (node.X + node.Width / 2, node.Y + node.Height)
-    };
+    internal static (double X, double Y)[] AnchorsOf(DesignerNodeViewModel node) =>
+        TopologyLayoutEngine.GetAnchors(LayoutOf(node)).Select(point => (point.X, point.Y)).ToArray();
 
-    /// <summary>16 组锚点对按线长升序；取第 PairOrdinal 组（平行连线错开）。Side：0=左 1=右（水平出入），2=上 3=下（垂直出入）。</summary>
-    private (double X1, double Y1, double X2, double Y2, int FromSide, int ToSide) Endpoints
-    {
-        get
-        {
-            var pair = AnchorsOf(FromNode)
-                .SelectMany((f, fi) => AnchorsOf(ToNode).Select((t, ti) => (F: f, T: t, FI: fi, TI: ti)))
-                .OrderBy(p => (p.F.X - p.T.X) * (p.F.X - p.T.X) + (p.F.Y - p.T.Y) * (p.F.Y - p.T.Y))
-                .ElementAt(PairOrdinal % 16);
-            return (pair.F.X, pair.F.Y, pair.T.X, pair.T.Y, pair.FI, pair.TI);
-        }
-    }
+    private TopologyAnchorPair BestEnginePair =>
+        TopologyLayoutEngine.BestAnchorPair(LayoutOf(FromNode), LayoutOf(ToNode), PairOrdinal);
 
-    public double X1 => Endpoints.X1;
-    public double Y1 => Endpoints.Y1;
-    public double X2 => Endpoints.X2;
-    public double Y2 => Endpoints.Y2;
+    public double X1 => BestEnginePair.From.X;
+    public double Y1 => BestEnginePair.From.Y;
+    public double X2 => BestEnginePair.To.X;
+    public double Y2 => BestEnginePair.To.Y;
 
-    /// <summary>正交折线路由点（端点仍严格为四边中点锚点）：同轴对 Z 形三段（中点坐标），
-    /// 混合对 L 形两段（源轴先行）；相邻重复点去重（共线时 Z 退化为直线）。</summary>
-    public PointCollection RoutePoints
-    {
-        get
-        {
-            var (x1, y1, x2, y2, fromSide, toSide) = Endpoints;
-            var fromHorizontal = fromSide <= 1;
-            var toHorizontal = toSide <= 1;
-
-            var points = new List<Point> { new(x1, y1) };
-            if (fromHorizontal && toHorizontal)
-            {
-                var midX = (x1 + x2) / 2;
-                points.Add(new Point(midX, y1));
-                points.Add(new Point(midX, y2));
-            }
-            else if (!fromHorizontal && !toHorizontal)
-            {
-                var midY = (y1 + y2) / 2;
-                points.Add(new Point(x1, midY));
-                points.Add(new Point(x2, midY));
-            }
-            else if (fromHorizontal)
-            {
-                points.Add(new Point(x2, y1)); // 源横出 → 目标纵入（L 形）
-            }
-            else
-            {
-                points.Add(new Point(x1, y2)); // 源纵出 → 目标横入（L 形）
-            }
-            points.Add(new Point(x2, y2));
-
-            var result = new PointCollection();
-            foreach (var p in points)
-            {
-                if (result.Count > 0)
-                {
-                    var last = result[^1];
-                    if (Math.Abs(last.X - p.X) < 0.01 && Math.Abs(last.Y - p.Y) < 0.01)
-                        continue;
-                }
-                result.Add(p);
-            }
-            return result;
-        }
-    }
+    /// <summary>正交折线路由点：由运行态与设计器共享的几何引擎计算。</summary>
+    public PointCollection RoutePoints => new(
+        TopologyLayoutEngine.BuildOrthogonalRoute(BestEnginePair).Select(point => new Point(point.X, point.Y)));
 
     public string ToolTipText => FromChannelIndex >= 0
         ? $"{FromNode.DeviceSn} CH{FromChannelIndex + 1} → {ToNode.Label}"
@@ -243,10 +166,6 @@ public partial class DesignerViewModel : ObservableObject
 {
     private const double GridSnap = 10;
     private const double CanvasMargin = 60;
-    private const double RackPad = 16;
-    private const double RackHeaderHeight = 34;
-    /// <summary>机柜内子项纵向间距（槽位布局）。</summary>
-    private const double RackChildGap = 10;
     private const int SupportedSchemaVersion = 2;
 
     private readonly Dictionary<string, int> _channelCountBySn = new(StringComparer.OrdinalIgnoreCase);
@@ -561,37 +480,21 @@ public partial class DesignerViewModel : ObservableObject
                 && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase))
             .OrderBy(n => n.Y).ThenBy(n => n.X)
             .ToList();
+        var layout = TopologyLayoutEngine.LayoutRack(rack.Id, rack.X, rack.Y,
+            members.Select(member => new TopologyLayoutNode(member.Id, member.X, member.Y, member.Width, member.Height)).ToList());
 
         rack.ContainedCount = members.Count;
-        rack.FrameX = rack.X;
-        rack.FrameY = rack.Y;
-
-        if (members.Count == 0)
-        {
-            rack.FrameW = 220;
-            rack.FrameH = 160;
-            return;
-        }
-
-        var slotX = Snap(rack.X + RackPad);
-        var slotY = Snap(rack.Y + RackHeaderHeight + RackPad);
-        var maxRight = slotX;
-        var maxBottom = slotY;
-
+        rack.FrameX = layout.FrameX;
+        rack.FrameY = layout.FrameY;
+        rack.FrameW = layout.FrameW;
+        rack.FrameH = layout.FrameH;
         foreach (var child in members)
         {
-            if (child != draggedDevice) // 拖拽中：占槽不落座（渲染跟随鼠标，松手落座）
-            {
-                child.X = slotX;
-                child.Y = slotY;
-            }
-            maxRight = Math.Max(maxRight, slotX + child.Width);
-            maxBottom = Math.Max(maxBottom, slotY + child.Height);
-            slotY = Snap(slotY + child.Height + RackChildGap);
+            if (child == draggedDevice) continue; // 拖拽中：占槽不落座（渲染跟随鼠标，松手落座）
+            var position = layout.Positions[child.Id];
+            child.X = position.X;
+            child.Y = position.Y;
         }
-
-        rack.FrameW = Math.Max(220, maxRight + RackPad - rack.X);
-        rack.FrameH = Math.Max(160, maxBottom + RackPad - rack.Y);
     }
 
     /// <summary>设备拖拽中/结束时按中心点判定归属：在机柜框内 → ContainerId=该机柜；否则清除。</summary>
@@ -1546,8 +1449,8 @@ public partial class DesignerViewModel : ObservableObject
         // 组移动：多选时其余节点按相同增量（已选机柜的成员由落座跟随，不重复位移）
         foreach (var other in GetMoveSet(node).Where(n => !ReferenceEquals(n, node)))
         {
-            other.X = Math.Max(0, Snap(other.X + dx));
-            other.Y = Math.Max(0, Snap(other.Y + dy));
+            other.X = Math.Max(0, other.X + dx);
+            other.Y = Math.Max(0, other.Y + dy);
         }
 
         if (node.Kind == TopologyNodeKind.Device)

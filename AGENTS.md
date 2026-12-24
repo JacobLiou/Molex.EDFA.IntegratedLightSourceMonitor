@@ -25,6 +25,7 @@
 | 硬件协议 / 领域知识 / 监控方法论 | [knowledge/](knowledge/)（domain / references；方法论见 [监控的本质](knowledge/references/监控的本质-从SCADA到OpenTelemetry.md) + [监控系统的历史发展探讨](knowledge/references/监控系统的历史发展探讨.md)） |
 | C++ MFC 遗留参考实现 | [legacy/multi-wave-monitor-mfc/](legacy/multi-wave-monitor-mfc/) |
 | 实现 | [src/LightSourceMonitor/](src/LightSourceMonitor/) |
+| 拓扑共享几何库 | [src/LightSourceMonitor.Topology.Core/](src/LightSourceMonitor.Topology.Core/)（运行态/设计器共用节点尺寸、机柜槽位、锚点与正交路由） |
 | 光源设备调试工具（独立工程） | [tools/LightSourceDeviceTester/](tools/LightSourceDeviceTester/)（WPF x86，WBA / PD / WM 三 Tab：WBA DD 帧逐条/一键验证，PD USB 枚举/MFG/全通道功率，WM Socket QUERY 与 UDL COM 单扫；已收录根目录 LightSourceMonitor.sln 的 tools 文件夹） |
 | 机房拓扑设计器（独立拓扑编辑工具） | [tools/TopologyDesigner/](tools/TopologyDesigner/)（WPF，编辑 config/TopologyConfig.json 的可视化工具：拖放布局/连线/校验/原子写盘；模型为主工程的**刻意复制**，防漂移契约见工具 Contract/TopologyContract.cs 头注；已收录根目录 LightSourceMonitor.sln 的 tools 文件夹） |
 | 发布打包（自包含） | [scripts/publish.ps1](scripts/publish.ps1) + [部署说明模板](scripts/部署说明模板.md)（产物 `dist/` 不入库） |

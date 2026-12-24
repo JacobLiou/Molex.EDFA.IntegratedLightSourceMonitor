@@ -413,7 +413,7 @@
                                         <Thumb.Template>
                                             <ControlTemplate TargetType="Thumb">
                                                 <Grid>
-                                                    <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}">
+                                                    <Border Style="{StaticResource EditNodeCard}" Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}">
                                                         <StackPanel VerticalAlignment="Center">
                                                         <DockPanel Margin="0,0,0,4">
                                                             <!-- 类型徽章：PD 蓝 / WM 绿 / WBA 橙 / 其余中性 -->

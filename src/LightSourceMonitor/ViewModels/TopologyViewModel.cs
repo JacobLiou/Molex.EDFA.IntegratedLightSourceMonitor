@@ -110,21 +110,9 @@ public partial class TopologyNodeViewModel : ObservableObject
     public ObservableCollection<TopologyNodeViewModel> ContainedDevices { get; } = new();
 
     /// <summary>渲染尺寸（连线端点计算；设备高度随通道行数扩展）。</summary>
-    public double Width => Kind switch
-    {
-        TopologyNodeKind.Device => DeviceWidth,
-        TopologyNodeKind.Splitter => SplitterWidth,
-        TopologyNodeKind.Station => StationWidth,
-        _ => RackWidth
-    };
+    public double Width => TopologyLayoutEngine.NodeWidth((TopologyLayoutNodeKind)(int)Kind);
 
-    public double Height => Kind switch
-    {
-        TopologyNodeKind.Device => DeviceHeaderHeight + DeviceChipRowHeight * ((Channels.Count + 7) / 8),
-        TopologyNodeKind.Splitter => SplitterHeight,
-        TopologyNodeKind.Station => StationHeight,
-        _ => RackHeight
-    };
+    public double Height => TopologyLayoutEngine.NodeHeight((TopologyLayoutNodeKind)(int)Kind, Channels.Count);
 }
 
 /// <summary>光路边：通道→节点 或 节点→节点（区带 = 源通道/源节点状态）。</summary>
@@ -158,25 +146,18 @@ public partial class TopologyLinkViewModel : ObservableObject
     [ObservableProperty] private int _pairOrdinal;
     partial void OnPairOrdinalChanged(int value) => OnPropertyChanged(string.Empty);
 
-    private static (double X, double Y)[] AnchorsOf(TopologyNodeViewModel node) => new[]
-    {
-        (node.X, node.Y + node.Height / 2),
-        (node.X + node.Width, node.Y + node.Height / 2),
-        (node.X + node.Width / 2, node.Y),
-        (node.X + node.Width / 2, node.Y + node.Height)
-    };
+    private static TopologyLayoutNode LayoutOf(TopologyNodeViewModel node) =>
+        new(node.Id, node.X, node.Y, node.Width, node.Height);
 
-    /// <summary>16 组锚点对按线长升序取第 PairOrdinal 组；Side：0=左 1=右（水平出入），2=上 3=下（垂直出入）。</summary>
-    private (Point F, Point T, int FromSide, int ToSide) BestPair
+    private TopologyAnchorPair BestEnginePair =>
+        TopologyLayoutEngine.BestAnchorPair(LayoutOf(FromNode), LayoutOf(ToNode), PairOrdinal);
+
+    private (Point F, Point T) BestPair
     {
         get
         {
-            var fromAnchors = AnchorsOf(FromNode);
-            var toAnchors = AnchorsOf(ToNode);
-            return fromAnchors
-                .SelectMany((f, fi) => toAnchors.Select((t, ti) => (F: new Point(f.X, f.Y), T: new Point(t.X, t.Y), FromSide: fi, ToSide: ti)))
-                .OrderBy(p => (p.F.X - p.T.X) * (p.F.X - p.T.X) + (p.F.Y - p.T.Y) * (p.F.Y - p.T.Y))
-                .ElementAt(PairOrdinal % 16);
+            var pair = BestEnginePair;
+            return (new Point(pair.From.X, pair.From.Y), new Point(pair.To.X, pair.To.Y));
         }
     }
 
@@ -185,52 +166,9 @@ public partial class TopologyLinkViewModel : ObservableObject
     public double RawX2 => BestPair.T.X;
     public double RawY2 => BestPair.T.Y;
 
-    /// <summary>原始布局正交折线路由点：同轴对 Z 形三段（中点坐标），混合对 L 形两段；相邻重复点去重。</summary>
-    public PointCollection RawRoutePoints
-    {
-        get
-        {
-            var (f, t, fromSide, toSide) = BestPair;
-            var fromHorizontal = fromSide <= 1;
-            var toHorizontal = toSide <= 1;
-
-            var points = new List<Point> { f };
-            if (fromHorizontal && toHorizontal)
-            {
-                var midX = (f.X + t.X) / 2;
-                points.Add(new Point(midX, f.Y));
-                points.Add(new Point(midX, t.Y));
-            }
-            else if (!fromHorizontal && !toHorizontal)
-            {
-                var midY = (f.Y + t.Y) / 2;
-                points.Add(new Point(f.X, midY));
-                points.Add(new Point(t.X, midY));
-            }
-            else if (fromHorizontal)
-            {
-                points.Add(new Point(t.X, f.Y));
-            }
-            else
-            {
-                points.Add(new Point(f.X, t.Y));
-            }
-            points.Add(t);
-
-            var result = new PointCollection();
-            foreach (var p in points)
-            {
-                if (result.Count > 0)
-                {
-                    var last = result[^1];
-                    if (Math.Abs(last.X - p.X) < 0.01 && Math.Abs(last.Y - p.Y) < 0.01)
-                        continue;
-                }
-                result.Add(p);
-            }
-            return result;
-        }
-    }
+    /// <summary>原始布局正交折线路由点：由运行态与设计器共享的几何引擎计算。</summary>
+    public PointCollection RawRoutePoints => new(
+        TopologyLayoutEngine.BuildOrthogonalRoute(BestEnginePair).Select(point => new Point(point.X, point.Y)));
 
     public string ToolTipText => FromChip is { } chip
         ? $"{chip.Device?.DeviceSn} {chip.ChannelName} → {ToNode.Label}"
@@ -386,11 +324,24 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
             .GroupBy(c => c.DeviceSN, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.OrderBy(c => c.ChannelIndex).ToList(), StringComparer.OrdinalIgnoreCase);
         var occupiedSns = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var rackLayouts = settings.Nodes.Where(node => node.Kind == TopologyNodeKind.Rack)
+            .ToDictionary(rack => rack.Id, rack => TopologyLayoutEngine.LayoutRack(
+                rack.Id, rack.X, rack.Y,
+                settings.Nodes.Where(node => node.Kind == TopologyNodeKind.Device
+                        && string.Equals(node.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase))
+                    .Select(node => new TopologyLayoutNode(node.Id, node.X, node.Y,
+                        TopologyLayoutEngine.NodeWidth(TopologyLayoutNodeKind.Device),
+                        TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device,
+                            channelsBySn.TryGetValue(node.DeviceSn, out var channels) ? channels.Count : 0)))
+                    .ToList()), StringComparer.OrdinalIgnoreCase);
+        var layoutPositions = rackLayouts.Values.SelectMany(layout => layout.Positions)
+            .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase);
 
         // 1) 节点：Rack（容器）/ Device / Splitter / Station
         foreach (var nodeSettings in settings.Nodes)
         {
-            var node = CreateNode(nodeSettings, pdSns, wbaSns, channelsBySn);
+            var node = CreateNode(nodeSettings, pdSns, wbaSns, channelsBySn,
+                layoutPositions.TryGetValue(nodeSettings.Id, out var position) ? position : null);
             GraphNodes.Add(node);
             _nodeById[node.Id] = node;
 
@@ -453,26 +404,14 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
                 link.PairOrdinal = ordinal++;
         }
 
-        // 机柜包围框几何（原始布局：Frame = 子项包围盒 + 边距 + 标题条，与设计器同源）
+        // 机柜框与槽位坐标统一由共享几何引擎计算，与设计器保持一致。
         foreach (var rack in RackNodes)
         {
-            var children = rack.ContainedDevices.ToList();
-            if (children.Count == 0)
-            {
-                rack.FrameX = rack.X;
-                rack.FrameY = rack.Y;
-                rack.FrameW = 220;
-                rack.FrameH = 160;
-                continue;
-            }
-            var minX = children.Min(c => c.X) - 16;
-            var minY = children.Min(c => c.Y) - 16 - 34;
-            var maxRight = children.Max(c => c.X + c.Width) + 16;
-            var maxBottom = children.Max(c => c.Y + c.Height) + 16;
-            rack.FrameX = minX;
-            rack.FrameY = minY;
-            rack.FrameW = Math.Max(220, maxRight - minX);
-            rack.FrameH = Math.Max(160, maxBottom - minY);
+            if (!rackLayouts.TryGetValue(rack.Id, out var layout)) continue;
+            rack.FrameX = layout.FrameX;
+            rack.FrameY = layout.FrameY;
+            rack.FrameW = layout.FrameW;
+            rack.FrameH = layout.FrameH;
         }
 
         // 3) 未放置设备收纳区：采集域存在但拓扑未摆放
@@ -536,12 +475,13 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         TopologyNodeSettings nodeSettings,
         HashSet<string> pdSns,
         HashSet<string> wbaSns,
-        Dictionary<string, List<LaserChannel>> channelsBySn)
+        Dictionary<string, List<LaserChannel>> channelsBySn,
+        TopologyPoint? layoutPoint = null)
     {
         if (nodeSettings.Kind == TopologyNodeKind.Device)
         {
             return CreateDeviceNode(
-                nodeSettings.DeviceSn, nodeSettings.X, nodeSettings.Y, nodeSettings.Label,
+                nodeSettings.DeviceSn, layoutPoint?.X ?? nodeSettings.X, layoutPoint?.Y ?? nodeSettings.Y, nodeSettings.Label,
                 TopologyDeviceKind.Unknown, channelsBySn, pdSns, wbaSns);
         }
 
@@ -549,8 +489,8 @@ public partial class TopologyViewModel : ObservableObject, IDisposable
         {
             Id = nodeSettings.Id,
             Kind = nodeSettings.Kind,
-            X = nodeSettings.X,
-            Y = nodeSettings.Y,
+            X = layoutPoint?.X ?? nodeSettings.X,
+            Y = layoutPoint?.Y ?? nodeSettings.Y,
             Label = nodeSettings.Label,
             PortCount = nodeSettings.PortCount
         };
