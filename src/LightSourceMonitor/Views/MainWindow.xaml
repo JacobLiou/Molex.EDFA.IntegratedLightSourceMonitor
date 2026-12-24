@@ -166,40 +166,26 @@
                          Background="Transparent" BorderThickness="0" Margin="0,8,0,0">
                     <ListBox.ItemContainerStyle>
                         <Style TargetType="ListBoxItem">
+                            <Setter Property="Foreground" Value="#9898B0"/>
                             <Setter Property="Template">
                                 <Setter.Value>
                                     <ControlTemplate TargetType="ListBoxItem">
                                         <Border x:Name="Bd" Padding="0,12" Cursor="Hand"
                                                 Background="Transparent" CornerRadius="4" Margin="4,2">
                                             <StackPanel HorizontalAlignment="Center">
-                                                <TextBlock x:Name="Icon" HorizontalAlignment="Center"
-                                                           FontSize="24" Foreground="#9898B0"
-                                                           Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"/>
-                                                <Path x:Name="HealthIcon" Width="24" Height="24" Stretch="Uniform" Visibility="Collapsed"
-                                                      Data="M12,21 C9,18 3,14 3,8 C3,3 9,2 12,6 C15,2 21,3 21,8 C21,14 15,18 12,21 Z M6,12 L9,12 L10,9 L12,15 L14,11 L18,11"
-                                                      Stroke="{Binding Foreground, ElementName=Icon}" StrokeThickness="1.4" Fill="Transparent"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                                <Path x:Name="StabilityIcon" Width="24" Height="24" Stretch="Uniform" Visibility="Collapsed"
-                                                      Data="M3,3 L3,21 L21,21 M4,12 C6,4 8,20 10,12 C12,4 14,20 16,12 C18,7 20,10 21,12"
-                                                      Stroke="{Binding Foreground, ElementName=Icon}" StrokeThickness="1.4" Fill="Transparent"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                                <ContentPresenter x:Name="Icon" HorizontalAlignment="Center"
+                                                                  Content="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                                                  TextElement.Foreground="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}"
+                                                                  TextElement.FontSize="24"/>
                                                 <TextBlock x:Name="Label" HorizontalAlignment="Center"
                                                            FontSize="11" Foreground="#9898B0" Margin="0,4,0,0"
                                                            Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"/>
                                             </StackPanel>
                                         </Border>
                                         <ControlTemplate.Triggers>
-                                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="health">
-                                                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
-                                                <Setter TargetName="HealthIcon" Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
-                                            <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Value="stability">
-                                                <Setter TargetName="Icon" Property="Visibility" Value="Collapsed"/>
-                                                <Setter TargetName="StabilityIcon" Property="Visibility" Value="Visible"/>
-                                            </DataTrigger>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter TargetName="Bd" Property="Background" Value="#2D2D4A"/>
-                                                <Setter TargetName="Icon" Property="Foreground" Value="#448AFF"/>
+                                                <Setter Property="Foreground" Value="#448AFF"/>
                                                 <Setter TargetName="Label" Property="Foreground" Value="#448AFF"/>
                                             </Trigger>
                                             <Trigger Property="IsMouseOver" Value="True">
@@ -215,8 +201,24 @@
                     <ListBoxItem Content="{DynamicResource Nav.Topology}" Tag="🗺"/>
                     <ListBoxItem Content="{DynamicResource Nav.Trend}" Tag="📈"/>
                     <ListBoxItem Content="{DynamicResource Nav.Alarm}" Tag="🔔"/>
-                    <ListBoxItem Content="{DynamicResource Nav.Health}" Tag="health"/>
-                    <ListBoxItem Content="{DynamicResource Nav.Stability}" Tag="stability"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Health}">
+                        <ListBoxItem.Tag>
+                            <Path Width="24" Height="24" Stretch="Uniform"
+                                  Data="M12,21 C9,18 3,14 3,8 C3,3 9,2 12,6 C15,2 21,3 21,8 C21,14 15,18 12,21 Z M6,12 L9,12 L10,9 L12,15 L14,11 L18,11"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                  StrokeThickness="1.4" Fill="Transparent" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </ListBoxItem.Tag>
+                    </ListBoxItem>
+                    <ListBoxItem Content="{DynamicResource Nav.Stability}">
+                        <ListBoxItem.Tag>
+                            <Path Width="24" Height="24" Stretch="Uniform"
+                                  Data="M3,3 L3,21 L21,21 M4,12 C6,4 8,20 10,12 C12,4 14,20 16,12 C18,7 20,10 21,12"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                  StrokeThickness="1.4" Fill="Transparent" StrokeStartLineCap="Round"
+                                  StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                        </ListBoxItem.Tag>
+                    </ListBoxItem>
                     <ListBoxItem Content="{DynamicResource Nav.Settings}" Tag="⚙"/>
                 </ListBox>
             </DockPanel>
