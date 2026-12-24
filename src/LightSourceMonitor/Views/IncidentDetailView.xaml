@@ -1,6 +1,7 @@
 <UserControl x:Class="LightSourceMonitor.Views.IncidentDetailView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             TextElement.FontSize="12.5">
     <UserControl.Resources>
         <Style x:Key="IncidentSection" TargetType="Border">
             <Setter Property="Background" Value="#23233D"/>
@@ -19,6 +20,9 @@
             <Setter Property="TextWrapping" Value="Wrap"/>
             <Setter Property="Margin" Value="0,0,0,4"/>
         </Style>
+        <Style x:Key="IncidentSectionTitle" TargetType="TextBlock" BasedOn="{StaticResource SectionHeader}">
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
     </UserControl.Resources>
 
     <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -32,7 +36,7 @@
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel>
-                        <TextBlock Text="{Binding Title}" FontSize="22" FontWeight="SemiBold" Foreground="#E8E8F0"/>
+                        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" Foreground="#E8E8F0"/>
                         <TextBlock Text="{Binding DeviceChannelText}" Foreground="#9898B0" Margin="0,4,0,0"/>
                         <TextBlock Text="{Binding StatusText}" Foreground="#FFAB00" FontWeight="SemiBold" Margin="0,4,0,0"/>
                     </StackPanel>
@@ -59,7 +63,7 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource IncidentSection}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Incident.ImpactTitle}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="{DynamicResource Incident.ImpactTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                         <TextBlock Text="{DynamicResource Incident.Rack}" Style="{StaticResource IncidentLabel}"/>
                         <TextBlock Text="{Binding RackText}" Style="{StaticResource IncidentValue}"/>
                         <TextBlock Text="{DynamicResource Incident.Stations}" Style="{StaticResource IncidentLabel}"/>
@@ -68,9 +72,9 @@
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource IncidentSection}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Incident.EnvironmentTitle}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="{DynamicResource Incident.EnvironmentTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                         <TextBlock Text="{Binding EnvironmentText}" Style="{StaticResource IncidentValue}"/>
-                        <TextBlock Text="{DynamicResource Incident.OtherIncidentsTitle}" Style="{StaticResource SectionHeader}" Margin="0,12,0,4"/>
+                        <TextBlock Text="{DynamicResource Incident.OtherIncidentsTitle}" Style="{StaticResource IncidentSectionTitle}" Margin="0,12,0,4"/>
                         <TextBlock Text="{Binding OtherIncidentsText}" Style="{StaticResource IncidentValue}"/>
                     </StackPanel>
                 </Border>
@@ -78,7 +82,7 @@
 
             <Border Style="{StaticResource IncidentSection}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource Incident.AnalysisTitle}" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="{DynamicResource Incident.AnalysisTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                     <TextBlock Text="{Binding Detail.Analysis.Phenomenon}" Style="{StaticResource IncidentValue}" FontWeight="SemiBold"/>
                     <TextBlock Text="{DynamicResource Incident.EvidenceTitle}" Style="{StaticResource IncidentLabel}" Margin="0,8,0,4"/>
                     <ItemsControl ItemsSource="{Binding Detail.Analysis.Evidence}">
@@ -101,7 +105,7 @@
 
             <Border Style="{StaticResource IncidentSection}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource Incident.TimelineTitle}" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="{DynamicResource Incident.TimelineTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                     <ItemsControl ItemsSource="{Binding Detail.Timeline}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -120,7 +124,7 @@
 
             <Border Style="{StaticResource IncidentSection}">
                 <StackPanel>
-                    <TextBlock Text="{DynamicResource Incident.NotificationsTitle}" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="{DynamicResource Incident.NotificationsTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                     <TextBlock Text="{Binding NotificationEmptyText}" Foreground="#9898B0" Margin="0,0,0,6"/>
                     <DataGrid ItemsSource="{Binding Notifications}" AutoGenerateColumns="False" IsReadOnly="True"
                               CanUserAddRows="False" CanUserDeleteRows="False" MaxHeight="240"
@@ -146,7 +150,7 @@
                 </Grid.ColumnDefinitions>
                 <Border Style="{StaticResource IncidentSection}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Incident.AckTitle}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="{DynamicResource Incident.AckTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                         <TextBlock Text="{Binding AckInfoText}" Style="{StaticResource IncidentValue}"/>
                         <TextBlock Text="{DynamicResource Incident.AckNoteLabel}" Style="{StaticResource IncidentLabel}"/>
                         <TextBox Text="{Binding AckNote, UpdateSourceTrigger=PropertyChanged}" MinHeight="70" AcceptsReturn="True"
@@ -158,7 +162,7 @@
                 </Border>
                 <Border Grid.Column="2" Style="{StaticResource IncidentSection}">
                     <StackPanel>
-                        <TextBlock Text="{DynamicResource Incident.MaintenanceTitle}" Style="{StaticResource SectionHeader}"/>
+                        <TextBlock Text="{DynamicResource Incident.MaintenanceTitle}" Style="{StaticResource IncidentSectionTitle}"/>
                         <TextBlock Text="{Binding MaintenanceStatusText}" Style="{StaticResource IncidentValue}"/>
                         <TextBlock Text="{DynamicResource Incident.MaintenanceReason}" Style="{StaticResource IncidentLabel}"/>
                         <TextBox Text="{Binding MaintenanceReason, UpdateSourceTrigger=PropertyChanged}" Padding="5" Background="#151525" Foreground="#E8E8F0"/>
