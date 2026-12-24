@@ -648,4 +648,26 @@
     <sys:String x:Key="Incident.MaintenanceInactive">当前无维护窗口，通知正常。</sys:String>
     <sys:String x:Key="Incident.ExportSucceeded">报告已导出：{0}</sys:String>
     <sys:String x:Key="Incident.ExportFailed">报告导出失败：{0}</sys:String>
+    <sys:String x:Key="Incident.AnalysisTitle">分析与建议检查</sys:String>
+    <sys:String x:Key="Incident.EvidenceTitle">证据</sys:String>
+    <sys:String x:Key="Incident.RecommendationTitle">建议检查</sys:String>
+    <sys:String x:Key="Incident.AnalysisPower">功率测量 {0}，Spec 中心 {1}，峰值偏差 {2}，已超过 Spec 窗口。</sys:String>
+    <sys:String x:Key="Incident.AnalysisWavelength">波长测量 {0} nm，标称 {1} nm，峰值偏差 {2} nm，已超过 Spec 窗口。</sys:String>
+    <sys:String x:Key="Incident.AnalysisStability">稳定性指标 {0} 超过基线阈值 {1}，属于早期偏离，不等同设备已故障。</sys:String>
+    <sys:String x:Key="Incident.AnalysisOffline">设备离线或无有效测量，当前状态不可信，应先恢复真实数据链路。</sys:String>
+    <sys:String x:Key="Incident.AnalysisGeneric">测量 {0}，Spec {1}，偏差 {2}，需要结合事件时间窗证据判断。</sys:String>
+    <sys:String x:Key="Incident.EvidencePeak">事件峰值偏差：{0}</sys:String>
+    <sys:String x:Key="Incident.EvidenceStability">事件窗口分钟聚合：Std {0}，漂移速率 {1}/h</sys:String>
+    <sys:String x:Key="Incident.EvidenceNoStability">该事件时间窗暂无分钟级稳定性聚合。</sys:String>
+    <sys:String x:Key="Incident.EvidenceOtherCount">同期其他通道事件：{0} 个</sys:String>
+    <sys:String x:Key="Incident.EvidenceStations">影响工位：{0}</sys:String>
+    <sys:String x:Key="Incident.EvidenceNoStations">未关联下游工位</sys:String>
+    <sys:String x:Key="Incident.RecommendStabilityTrend">打开稳定性页检查 15m/1h 趋势，并核对近期维修和配置变更。</sys:String>
+    <sys:String x:Key="Incident.RecommendNoFaultClaim">这是早期偏离证据，不据此宣称设备已故障；持续观察是否发展为 Spec 超限。</sys:String>
+    <sys:String x:Key="Incident.RecommendOffline">检查 USB、COM、网络和物理连接，确认波长服务可用；恢复后必须出现真实新测量。</sys:String>
+    <sys:String x:Key="Incident.RecommendCommonSource">同期存在多通道异常，建议优先检查公共供电、公共光源、环境和公共光路。</sys:String>
+    <sys:String x:Key="Incident.RecommendSingleChannel">单通道异常为主，建议检查该通道连接器、对应激光器和独立光路。</sys:String>
+    <sys:String x:Key="Incident.RecommendEnvironment">同期温度或电压变化达到提示阈值，存在相关性，建议排查温控/供电，但不据此断定根因。</sys:String>
+    <sys:String x:Key="Incident.EnvironmentSummary">WBA {0} 点：平均温度 {1} → {2} °C（Δ {3}），平均电压 {4} → {5} V（Δ {6}），气压 {7} → {8}（Δ {9}）。</sys:String>
+    <sys:String x:Key="Incident.EnvironmentEmpty">事件时间窗内暂无 WBA 环境数据。</sys:String>
 </ResourceDictionary>

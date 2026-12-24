@@ -78,6 +78,29 @@
 
             <Border Style="{StaticResource IncidentSection}">
                 <StackPanel>
+                    <TextBlock Text="{DynamicResource Incident.AnalysisTitle}" Style="{StaticResource SectionHeader}"/>
+                    <TextBlock Text="{Binding Detail.Analysis.Phenomenon}" Style="{StaticResource IncidentValue}" FontWeight="SemiBold"/>
+                    <TextBlock Text="{DynamicResource Incident.EvidenceTitle}" Style="{StaticResource IncidentLabel}" Margin="0,8,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Detail.Analysis.Evidence}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource IncidentValue}"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Incident.RecommendationTitle}" Style="{StaticResource IncidentLabel}" Margin="0,8,0,4"/>
+                    <ItemsControl ItemsSource="{Binding Detail.Analysis.Recommendations}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock Text="{Binding}" Style="{StaticResource IncidentValue}" Foreground="#FFAB00"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource IncidentSection}">
+                <StackPanel>
                     <TextBlock Text="{DynamicResource Incident.TimelineTitle}" Style="{StaticResource SectionHeader}"/>
                     <ItemsControl ItemsSource="{Binding Detail.Timeline}">
                         <ItemsControl.ItemTemplate>

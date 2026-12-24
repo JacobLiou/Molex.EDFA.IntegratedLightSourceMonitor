@@ -100,7 +100,8 @@ public class IncidentDetailServiceTests
         var buildInfo = new BuildInfoService(temp.Paths, Options.Create(topology));
         var service = new IncidentDetailService(
             db.Services.GetRequiredService<IServiceScopeFactory>(), catalog,
-            Options.Create(new WavelengthServiceSettings()), Options.Create(topology), temp.Paths, buildInfo);
+            Options.Create(new WavelengthServiceSettings()), Options.Create(topology), temp.Paths, buildInfo,
+            new FakeLocalizationService(), Options.Create(new IncidentAnalysisOptions()));
 
         var detail = await service.GetAsync(incidentId);
 
@@ -109,6 +110,8 @@ public class IncidentDetailServiceTests
         Assert.Single(detail.Notifications);
         Assert.Single(detail.OtherIncidents);
         Assert.Contains("WBA 1 点", detail.EnvironmentSummary);
+        Assert.NotNull(detail.Analysis);
+        Assert.Contains("公共", string.Join(";", detail.Analysis.Recommendations));
         Assert.Contains(detail.Timeline, item => item.Kind == "Started");
 
         var acknowledged = await service.AcknowledgeAsync(incidentId, "Tightened connector");
@@ -122,5 +125,6 @@ public class IncidentDetailServiceTests
         Assert.Contains("A12", report);
         Assert.Contains("Tightened connector", report);
         Assert.Contains("digest-1", report);
+        Assert.Contains("分析与建议检查", report);
     }
 }

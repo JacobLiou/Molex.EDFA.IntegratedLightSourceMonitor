@@ -30,7 +30,7 @@ public partial class TrendPage : UserControl
             }
         };
 
-        if (dialog.ShowDialog() != true) return;
+        if (AppDialog.ShowDialog(dialog) != true) return;
 
         var target = vm.SelectedTrendSubTabIndex switch
         {

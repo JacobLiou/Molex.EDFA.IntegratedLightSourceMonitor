@@ -616,7 +616,7 @@ public partial class TrendViewModel : ObservableObject, IDisposable
             FileName = $"trend_pd_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
         };
 
-        if (dialog.ShowDialog() != true) return;
+        if (Views.AppDialog.ShowDialog(dialog) != true) return;
 
         var (from, to) = GetTimeRange();
         var channels = _channelCatalog.GetEnabledChannels();
@@ -651,7 +651,7 @@ public partial class TrendViewModel : ObservableObject, IDisposable
             FileName = $"trend_wm_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
         };
 
-        if (dialog.ShowDialog() != true) return;
+        if (Views.AppDialog.ShowDialog(dialog) != true) return;
 
         var (from, to) = GetTimeRange();
         var queryId = ResolveWmQueryDeviceId();
@@ -695,7 +695,7 @@ public partial class TrendViewModel : ObservableObject, IDisposable
             FileName = $"trend_wba_{DateTime.Now:yyyyMMdd_HHmmss}.csv"
         };
 
-        if (dialog.ShowDialog() != true) return;
+        if (Views.AppDialog.ShowDialog(dialog) != true) return;
 
         var wbaDevices = _driverSettings.GetEffectiveWbaDevices();
         var deviceSns = wbaDevices.Select(d => d.DeviceSN).Where(s => !string.IsNullOrWhiteSpace(s)).ToList();

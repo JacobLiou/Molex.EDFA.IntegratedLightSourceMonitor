@@ -47,6 +47,27 @@ public sealed record IncidentTimelineItem(
     string Title,
     string Details);
 
+public sealed record EnvironmentChange
+{
+    public int SampleCount { get; init; }
+    public double AverageTemperatureDelta { get; init; }
+    public double AverageVoltageDelta { get; init; }
+    public double PressureDelta { get; init; }
+}
+
+public sealed record IncidentAnalysisModel
+{
+    public string Phenomenon { get; init; } = "";
+    public IReadOnlyList<string> Evidence { get; init; } = [];
+    public IReadOnlyList<string> Recommendations { get; init; } = [];
+}
+
+public class IncidentAnalysisOptions
+{
+    public double TemperatureChangeThresholdC { get; set; } = 1.0;
+    public double VoltageChangeThresholdV { get; set; } = 0.5;
+}
+
 public sealed record IncidentDetailModel
 {
     public required AlarmEvent Incident { get; init; }
@@ -55,6 +76,9 @@ public sealed record IncidentDetailModel
     public string RackName { get; init; } = "";
     public IReadOnlyList<string> Stations { get; init; } = [];
     public string EnvironmentSummary { get; init; } = "";
+    public EnvironmentChange? Environment { get; init; }
+    public ChannelStabilityRecord? StabilityContext { get; init; }
+    public IncidentAnalysisModel? Analysis { get; init; }
     public IReadOnlyList<AlarmEvent> OtherIncidents { get; init; } = [];
     public IReadOnlyList<AlarmNotificationRecord> Notifications { get; init; } = [];
     public IReadOnlyList<IncidentTimelineItem> Timeline { get; init; } = [];

@@ -3,6 +3,7 @@ using System.Text;
 using LightSourceMonitor.Data;
 using LightSourceMonitor.Models;
 using LightSourceMonitor.Services.Channels;
+using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Runtime;
 using LightSourceMonitor.Services.Support;
 using LightSourceMonitor.Services.Topology;
@@ -20,6 +21,8 @@ public sealed class IncidentDetailService : IIncidentDetailService
     private readonly TopologySettings _topologySettings;
     private readonly IRuntimePaths _paths;
     private readonly IBuildInfoService _buildInfoService;
+    private readonly ILocalizationService _localization;
+    private readonly IncidentAnalysisOptions _analysisOptions;
 
     public IncidentDetailService(
         IServiceScopeFactory scopeFactory,
@@ -27,7 +30,9 @@ public sealed class IncidentDetailService : IIncidentDetailService
         IOptions<WavelengthServiceSettings> wmOptions,
         IOptions<TopologySettings> topologyOptions,
         IRuntimePaths paths,
-        IBuildInfoService buildInfoService)
+        IBuildInfoService buildInfoService,
+        ILocalizationService localization,
+        IOptions<IncidentAnalysisOptions> analysisOptions)
     {
         _scopeFactory = scopeFactory;
         _channelCatalog = channelCatalog;
@@ -35,6 +40,8 @@ public sealed class IncidentDetailService : IIncidentDetailService
         _topologySettings = topologyOptions.Value;
         _paths = paths;
         _buildInfoService = buildInfoService;
+        _localization = localization;
+        _analysisOptions = analysisOptions.Value;
     }
 
     public async Task<IncidentDetailModel> GetAsync(long incidentId, CancellationToken cancellationToken = default)
@@ -61,20 +68,29 @@ public sealed class IncidentDetailService : IIncidentDetailService
             .Where(item => item.Timestamp >= from && item.Timestamp <= to)
             .OrderBy(item => item.Timestamp)
             .ToListAsync(cancellationToken);
+        var environment = BuildEnvironmentChange(wba);
+        var stabilityContext = await db.ChannelStabilityRecords.AsNoTracking()
+            .Where(item => item.ChannelId == incident.ChannelId
+                && item.Timestamp >= from && item.Timestamp <= to)
+            .OrderByDescending(item => item.Timestamp)
+            .FirstOrDefaultAsync(cancellationToken);
         var timeline = BuildTimeline(incident, notifications);
-        return new IncidentDetailModel
+        var detail = new IncidentDetailModel
         {
             Incident = incident,
             DeviceSn = deviceSn,
             ChannelName = channelName,
             RackName = impact.RackName,
             Stations = impact.Stations,
-            EnvironmentSummary = BuildEnvironmentSummary(wba),
+            EnvironmentSummary = BuildEnvironmentSummary(wba, environment),
+            Environment = environment,
+            StabilityContext = stabilityContext,
             OtherIncidents = otherIncidents,
             Notifications = notifications,
             Timeline = timeline,
             Duration = end - incident.OccurredAt
         };
+        return detail with { Analysis = IncidentAnalysisBuilder.Build(detail, _analysisOptions, _localization) };
     }
 
     public async Task<IncidentDetailModel> AcknowledgeAsync(long incidentId, string note, CancellationToken cancellationToken = default)
@@ -133,10 +149,9 @@ public sealed class IncidentDetailService : IIncidentDetailService
         return items.OrderBy(item => item.Timestamp).ToList();
     }
 
-    private static string BuildEnvironmentSummary(IReadOnlyList<WbaMeasurementRecord> records)
+    private static EnvironmentChange? BuildEnvironmentChange(IReadOnlyList<WbaMeasurementRecord> records)
     {
-        if (records.Count == 0)
-            return "事件时间窗内暂无 WBA 环境数据。";
+        if (records.Count == 0) return null;
         var first = records[0];
         var last = records[^1];
         double Temp(WbaMeasurementRecord record, int index) => index switch
@@ -157,9 +172,44 @@ public sealed class IncidentDetailService : IIncidentDetailService
         var lastTemp = Enumerable.Range(0, 4).Average(index => Temp(last, index));
         var firstVoltage = Enumerable.Range(0, 4).Average(index => Voltage(first, index));
         var lastVoltage = Enumerable.Range(0, 4).Average(index => Voltage(last, index));
-        return $"WBA {records.Count} 点：平均温度 {firstTemp:F2} → {lastTemp:F2} °C（Δ {lastTemp - firstTemp:+0.00;-0.00}），" +
-               $"平均电压 {firstVoltage:F2} → {lastVoltage:F2} V（Δ {lastVoltage - firstVoltage:+0.00;-0.00}），" +
-               $"气压 {first.AtmospherePressure:F2} → {last.AtmospherePressure:F2}（Δ {last.AtmospherePressure - first.AtmospherePressure:+0.00;-0.00}）。";
+        return new EnvironmentChange
+        {
+            SampleCount = records.Count,
+            AverageTemperatureDelta = lastTemp - firstTemp,
+            AverageVoltageDelta = lastVoltage - firstVoltage,
+            PressureDelta = last.AtmospherePressure - first.AtmospherePressure
+        };
+    }
+
+    private string BuildEnvironmentSummary(IReadOnlyList<WbaMeasurementRecord> records, EnvironmentChange? change)
+    {
+        if (change == null)
+            return _localization.GetString("Incident.EnvironmentEmpty");
+        var first = records[0];
+        var last = records[^1];
+        double Temp(WbaMeasurementRecord record, int index) => index switch
+        {
+            0 => record.Temperature0,
+            1 => record.Temperature1,
+            2 => record.Temperature2,
+            _ => record.Temperature3
+        };
+        double Voltage(WbaMeasurementRecord record, int index) => index switch
+        {
+            0 => record.Voltage0,
+            1 => record.Voltage1,
+            2 => record.Voltage2,
+            _ => record.Voltage3
+        };
+        var firstTemp = Enumerable.Range(0, 4).Average(index => Temp(first, index));
+        var lastTemp = Enumerable.Range(0, 4).Average(index => Temp(last, index));
+        var firstVoltage = Enumerable.Range(0, 4).Average(index => Voltage(first, index));
+        var lastVoltage = Enumerable.Range(0, 4).Average(index => Voltage(last, index));
+        return _localization.GetFormat("Incident.EnvironmentSummary", records.Count,
+            firstTemp.ToString("F2"), lastTemp.ToString("F2"), change.AverageTemperatureDelta.ToString("+0.00;-0.00"),
+            firstVoltage.ToString("F2"), lastVoltage.ToString("F2"), change.AverageVoltageDelta.ToString("+0.00;-0.00"),
+            first.AtmospherePressure.ToString("F2"), last.AtmospherePressure.ToString("F2"),
+            change.PressureDelta.ToString("+0.00;-0.00"));
     }
 
     private string BuildReport(IncidentDetailModel detail)
@@ -188,6 +238,18 @@ public sealed class IncidentDetailService : IIncidentDetailService
         builder.AppendLine("## 同期环境");
         builder.AppendLine(detail.EnvironmentSummary);
         builder.AppendLine();
+        if (detail.Analysis != null)
+        {
+            builder.AppendLine("## 分析与建议检查");
+            builder.AppendLine(detail.Analysis.Phenomenon);
+            builder.AppendLine("### 证据");
+            foreach (var evidence in detail.Analysis.Evidence)
+                builder.AppendLine($"- {evidence}");
+            builder.AppendLine("### 建议检查");
+            foreach (var recommendation in detail.Analysis.Recommendations)
+                builder.AppendLine($"- {recommendation}");
+            builder.AppendLine();
+        }
         builder.AppendLine("## 同期其他事件");
         if (detail.OtherIncidents.Count == 0)
             builder.AppendLine("无");

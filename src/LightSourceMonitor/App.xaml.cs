@@ -162,6 +162,7 @@ public partial class App : Application
                 services.Configure<WavelengthServiceSettings>(context.Configuration.GetSection("WavelengthService"));
                 services.Configure<SimulationSettings>(context.Configuration.GetSection("Simulation"));
                 services.Configure<StabilityOptions>(context.Configuration.GetSection("Stability"));
+                services.Configure<IncidentAnalysisOptions>(context.Configuration.GetSection("IncidentAnalysis"));
                 services.Configure<AlarmEmailOptions>(context.Configuration.GetSection("AlarmEmail"));
                 services.AddHttpClient(nameof(EmailService));
 

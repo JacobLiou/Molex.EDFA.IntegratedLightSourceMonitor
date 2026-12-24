@@ -644,4 +644,26 @@
     <sys:String x:Key="Incident.MaintenanceInactive">No active maintenance window; notifications normal.</sys:String>
     <sys:String x:Key="Incident.ExportSucceeded">Report exported: {0}</sys:String>
     <sys:String x:Key="Incident.ExportFailed">Report export failed: {0}</sys:String>
+    <sys:String x:Key="Incident.AnalysisTitle">Analysis &amp; Recommended Checks</sys:String>
+    <sys:String x:Key="Incident.EvidenceTitle">Evidence</sys:String>
+    <sys:String x:Key="Incident.RecommendationTitle">Recommended checks</sys:String>
+    <sys:String x:Key="Incident.AnalysisPower">Power {0}, Spec center {1}, peak delta {2}: outside the Spec window.</sys:String>
+    <sys:String x:Key="Incident.AnalysisWavelength">Wavelength {0} nm, nominal {1} nm, peak delta {2} nm: outside the Spec window.</sys:String>
+    <sys:String x:Key="Incident.AnalysisStability">Stability metric {0} exceeds baseline threshold {1}. This is early deviation, not proof of device failure.</sys:String>
+    <sys:String x:Key="Incident.AnalysisOffline">Device offline or no valid measurement. Current state is untrustworthy; restore the real data link first.</sys:String>
+    <sys:String x:Key="Incident.AnalysisGeneric">Measured {0}, Spec {1}, delta {2}. Evaluate evidence within the incident window.</sys:String>
+    <sys:String x:Key="Incident.EvidencePeak">Incident peak delta: {0}</sys:String>
+    <sys:String x:Key="Incident.EvidenceStability">Minute aggregate in window: Std {0}, drift rate {1}/h</sys:String>
+    <sys:String x:Key="Incident.EvidenceNoStability">No minute-level stability aggregate in this incident window.</sys:String>
+    <sys:String x:Key="Incident.EvidenceOtherCount">Other channel incidents in window: {0}</sys:String>
+    <sys:String x:Key="Incident.EvidenceStations">Affected stations: {0}</sys:String>
+    <sys:String x:Key="Incident.EvidenceNoStations">No downstream station linked</sys:String>
+    <sys:String x:Key="Incident.RecommendStabilityTrend">Open the Stability page to inspect 15m/1h trends and review recent maintenance and configuration changes.</sys:String>
+    <sys:String x:Key="Incident.RecommendNoFaultClaim">This is early deviation, not proof of device failure. Watch whether it develops into a Spec violation.</sys:String>
+    <sys:String x:Key="Incident.RecommendOffline">Check USB, COM, network and physical links, and verify the wavelength service. Real new measurements must appear after recovery.</sys:String>
+    <sys:String x:Key="Incident.RecommendCommonSource">Multiple channels are abnormal in the same window. Check shared power, shared light source, environment and common optical paths first.</sys:String>
+    <sys:String x:Key="Incident.RecommendSingleChannel">Primarily a single-channel issue. Check its connector, laser and independent optical path.</sys:String>
+    <sys:String x:Key="Incident.RecommendEnvironment">Temperature or voltage changed beyond the correlation threshold. Investigate thermal control/power supply, but do not treat correlation as proof of root cause.</sys:String>
+    <sys:String x:Key="Incident.EnvironmentSummary">WBA {0} points: average temperature {1} → {2} °C (Δ {3}), average voltage {4} → {5} V (Δ {6}), pressure {7} → {8} (Δ {9}).</sys:String>
+    <sys:String x:Key="Incident.EnvironmentEmpty">No WBA environmental data in this incident window.</sys:String>
 </ResourceDictionary>

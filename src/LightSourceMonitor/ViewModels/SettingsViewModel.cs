@@ -612,13 +612,11 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            var choice = System.Windows.MessageBox.Show(
-                L10n.Get("Settings.ApplyRestartText"),
+            var confirmed = Views.AppDialog.Confirm(
                 L10n.Get("Settings.ApplyRestartTitle"),
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Question);
+                L10n.Get("Settings.ApplyRestartText"));
 
-            if (choice == MessageBoxResult.OK)
+            if (confirmed)
             {
                 RestartApplication();
                 return;
@@ -644,13 +642,11 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            var choice = System.Windows.MessageBox.Show(
-                L10n.GetFormat("Settings.UndoRestartText", message),
+            var confirmed = Views.AppDialog.Confirm(
                 L10n.Get("Settings.UndoTitle"),
-                MessageBoxButton.OKCancel,
-                MessageBoxImage.Question);
+                L10n.GetFormat("Settings.UndoRestartText", message));
 
-            if (choice == MessageBoxResult.OK)
+            if (confirmed)
             {
                 RestartApplication();
                 return;
