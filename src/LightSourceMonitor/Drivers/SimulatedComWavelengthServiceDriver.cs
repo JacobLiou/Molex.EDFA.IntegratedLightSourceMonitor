@@ -83,7 +83,10 @@ public class SimulatedComWavelengthServiceDriver : IWavelengthServiceDriver
         lock (_sync)
         {
             var elapsed = (DateTime.UtcNow - _start).TotalSeconds;
-            var baseWl = _settings.SimulatedWavelengthMin + channelIndex * _settings.SimulatedChannelSpacingNm;
+            var spec = _settings.ResolveChannelSpec(channelIndex);
+            var baseWl = spec?.SpecWavelengthNm > 0
+                ? spec.SpecWavelengthNm
+                : _settings.SimulatedWavelengthMin + channelIndex * _settings.SimulatedChannelSpacingNm;
             var drift = 0.01 * Math.Sin(elapsed / 12.0 + channelIndex * 0.7);
             var noiseWl = (_random.NextDouble() * 2 - 1) * _settings.SimulatedComNoiseNm;
 
