@@ -1,0 +1,63 @@
+<UserControl x:Class="LightSourceMonitor.Views.MorningInspectionView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Margin="0,0,0,10">
+            <StackPanel DockPanel.Dock="Left">
+                <TextBlock Text="{DynamicResource Morning.Title}" FontSize="22" FontWeight="SemiBold" Foreground="#E8E8F0"/>
+                <TextBlock Text="{Binding SummaryText}" Foreground="#9898B0" Margin="0,4,0,0"/>
+            </StackPanel>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="{DynamicResource Morning.Generate}" Command="{Binding GenerateCommand}"
+                        Style="{StaticResource ButtonPrimary}" Padding="12,5" Margin="0,0,8,0"/>
+                <Button Content="{DynamicResource Morning.Export}" Command="{Binding ExportCommand}"
+                        Style="{StaticResource ButtonPrimary}" Padding="12,5"/>
+            </StackPanel>
+        </DockPanel>
+
+        <TextBlock Grid.Row="1" Text="{Binding NoIssuesText}" Foreground="#00E676" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+        <DataGrid Grid.Row="2" ItemsSource="{Binding Items}" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False" Background="Transparent"
+                  RowBackground="#23233D" AlternatingRowBackground="#1B1B2F" BorderBrush="#334466" BorderThickness="1"
+                  GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="#334466" Foreground="#E8E8F0" FontSize="12">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="{DynamicResource Morning.ColSeverity}" Binding="{Binding SeverityText}" Width="70"/>
+                <DataGridTextColumn Header="{DynamicResource Morning.ColCategory}" Binding="{Binding CategoryText}" Width="100"/>
+                <DataGridTextColumn Header="{DynamicResource Morning.ColItem}" Binding="{Binding Title}" MinWidth="170"/>
+                <DataGridTextColumn Header="{DynamicResource Morning.ColEvidence}" Binding="{Binding Evidence}" MinWidth="260">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="{DynamicResource Morning.ColRecommendation}" Binding="{Binding Recommendation}" MinWidth="220">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock">
+                            <Setter Property="TextWrapping" Value="Wrap"/>
+                        </Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+                <DataGridTextColumn Header="{DynamicResource Incident.Stations}" Binding="{Binding StationsText}" Width="110"/>
+                <DataGridTemplateColumn Header="{DynamicResource Alarm.ColAction}" Width="70">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <Button Content="{DynamicResource Alarm.BtnLocate}" Command="{Binding DataContext.LocateCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                    CommandParameter="{Binding}" Padding="5,1"/>
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="3" Text="{Binding OperationStatus}" Foreground="#9898B0" TextWrapping="Wrap" Margin="0,10,0,0"/>
+    </Grid>
+</UserControl>

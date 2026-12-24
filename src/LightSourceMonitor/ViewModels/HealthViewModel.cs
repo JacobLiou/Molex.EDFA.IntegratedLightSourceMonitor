@@ -8,6 +8,7 @@ using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Health;
 using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Support;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace LightSourceMonitor.ViewModels;
 
@@ -27,6 +28,7 @@ public sealed record HealthSourceItemViewModel
 
 public partial class HealthViewModel : ObservableObject, IDisposable
 {
+    private readonly IServiceProvider _services;
     private readonly IRuntimeHealthService _healthService;
     private readonly IRuntimeJsonConfigService _configService;
     private readonly ILocalizationService _localization;
@@ -43,10 +45,13 @@ public partial class HealthViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _refreshStatus = "";
     [ObservableProperty] private string _dataProtectionStatus = "";
     [ObservableProperty] private bool _isDataProtectionBusy;
+    [ObservableProperty] private MorningInspectionViewModel? _morningInspection;
+    [ObservableProperty] private bool _isMorningInspectionVisible;
 
     public ObservableCollection<HealthSourceItemViewModel> Sources { get; } = new();
 
     public HealthViewModel(
+        IServiceProvider services,
         IRuntimeHealthService healthService,
         IRuntimeJsonConfigService configService,
         ILocalizationService localization,
@@ -54,6 +59,7 @@ public partial class HealthViewModel : ObservableObject, IDisposable
         ISupportPackageService supportPackageService,
         IBuildInfoService buildInfoService)
     {
+        _services = services;
         _healthService = healthService;
         _configService = configService;
         _localization = localization;
@@ -204,6 +210,21 @@ public partial class HealthViewModel : ObservableObject, IDisposable
         {
             RefreshStatus = ex.Message;
         }
+    }
+
+    [RelayCommand]
+    private async Task ShowMorningInspection()
+    {
+        MorningInspection ??= _services.GetRequiredService<MorningInspectionViewModel>();
+        IsMorningInspectionVisible = true;
+        await MorningInspection.GenerateCommand.ExecuteAsync(null);
+    }
+
+    [RelayCommand]
+    private void CloseMorningInspection()
+    {
+        IsMorningInspectionVisible = false;
+        MorningInspection = null;
     }
 
     [RelayCommand]

@@ -103,6 +103,8 @@ public sealed class FakeLocalizationService : ILocalizationService
         ["Incident.RecommendEnvironment"] = "同期温度或电压变化达到提示阈值，存在相关性，建议排查温控/供电，但不据此断定根因。",
         ["Incident.EnvironmentSummary"] = "WBA {0} 点：平均温度 {1} → {2} °C（Δ {3}），平均电压 {4} → {5} V（Δ {6}），气压 {7} → {8}（Δ {9}）。",
         ["Incident.EnvironmentEmpty"] = "事件时间窗内暂无 WBA 环境数据。",
+        ["Morning.Summary"] = "summary {0} {1} {2}",
+        ["Morning.NoIssues"] = "clean",
 
         // TMS
         ["Tms.CycleError"] = "上传周期异常：{0}",

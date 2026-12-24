@@ -1,7 +1,8 @@
 <UserControl x:Class="LightSourceMonitor.Views.HealthPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:vm="clr-namespace:LightSourceMonitor.ViewModels">
+             xmlns:vm="clr-namespace:LightSourceMonitor.ViewModels"
+             xmlns:views="clr-namespace:LightSourceMonitor.Views">
     <UserControl.Resources>
         <Style x:Key="HealthCard" TargetType="Border">
             <Setter Property="Background" Value="#23233D"/>
@@ -23,6 +24,7 @@
         </Style>
     </UserControl.Resources>
 
+    <Grid>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
         <StackPanel Margin="0,0,0,16">
             <DockPanel Margin="0,0,0,12">
@@ -30,9 +32,13 @@
                     <TextBlock Text="{DynamicResource Health.Title}" Style="{StaticResource SectionHeader}" Margin="0"/>
                     <TextBlock Text="{DynamicResource Health.Subtitle}" Foreground="#9898B0" Margin="0,5,0,0"/>
                 </StackPanel>
-                <Button DockPanel.Dock="Right" Content="{DynamicResource Health.Refresh}"
-                        Command="{Binding RefreshCommand}" Style="{StaticResource ButtonPrimary}"
-                        Padding="16,6" VerticalAlignment="Top"/>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="{DynamicResource Morning.Open}" Command="{Binding ShowMorningInspectionCommand}"
+                            Style="{StaticResource ButtonPrimary}" Padding="16,6" Margin="0,0,8,0" VerticalAlignment="Top"/>
+                    <Button Content="{DynamicResource Health.Refresh}"
+                            Command="{Binding RefreshCommand}" Style="{StaticResource ButtonPrimary}"
+                            Padding="16,6" VerticalAlignment="Top"/>
+                </StackPanel>
             </DockPanel>
 
             <Border Style="{StaticResource HealthCard}" BorderBrush="{Binding OverallLevel, Converter={StaticResource HealthLevelToBrush}}">
@@ -236,4 +242,16 @@
             </Border>
         </StackPanel>
     </ScrollViewer>
+    <Border Panel.ZIndex="10" Background="#F2151525" Visibility="{Binding IsMorningInspectionVisible, Converter={StaticResource BoolToVisibility}}">
+        <Grid Margin="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Button Grid.Row="0" Content="{DynamicResource Incident.Close}" Command="{Binding CloseMorningInspectionCommand}"
+                    HorizontalAlignment="Right" Padding="10,4" Margin="0,0,0,10"/>
+            <views:MorningInspectionView Grid.Row="1" DataContext="{Binding MorningInspection}"/>
+        </Grid>
+    </Border>
+    </Grid>
 </UserControl>
