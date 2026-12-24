@@ -59,8 +59,8 @@ public partial class TopologyNodeViewModel : ObservableObject
 {
     // 节点渲染尺寸常量（连线端点计算与 XAML 模板保持一致）
     public const double DeviceWidth = 300;
-    public const double DeviceHeaderHeight = 48;
-    public const double DeviceChipRowHeight = 34;
+    public const double DeviceHeaderHeight = 58;
+    public const double DeviceChipRowHeight = 30;
     public const double SplitterWidth = 120;
     public const double SplitterHeight = 64;
     public const double StationWidth = 150;

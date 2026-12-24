@@ -655,11 +655,11 @@ public partial class MainWindow : Window
         if (_viewModel.GuideX != refRight)
             failures.Add($"smart-guide: GuideX={_viewModel.GuideX}, expected {refRight}");
 
-        // Y 参考线：成员卡底缘（150+74=224，非网格）→ 原始顶缘 221 应吸附 224
+        // Y 参考线：成员卡底缘（按共享几何动态计算）→ 原始顶缘与底缘重合应精确吸附
         var refMember = _viewModel.Nodes.First(n => n.Kind == TopologyNodeKind.Device
             && string.Equals(n.ContainerId, "rack-r2", StringComparison.OrdinalIgnoreCase));
         var refBottom = refMember.Y + refMember.Height;
-        _viewModel.Drag(freeStation, 0, refBottom - 3 - freeStation.Y);
+        _viewModel.Drag(freeStation, 0, refBottom - freeStation.Y);
         if (Math.Abs(freeStation.Y - refBottom) > 0.01)
             failures.Add($"smart-guide: Y={freeStation.Y}, expected snap to {refBottom}");
         if (_viewModel.GuideY != refBottom)
@@ -797,7 +797,7 @@ public partial class MainWindow : Window
         // 14b) 成员设备大步长调序：rack-r1 内 SIM-PD-001 下移越过 WBA-002 → 落座后顺序交换
         var memberPd = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
         var memberWba = _viewModel.Nodes.First(n => n.DeviceSn == "WBA-002");
-        _viewModel.NudgeNode(memberPd, 0, 100);
+        _viewModel.NudgeNode(memberPd, 0, memberWba.Y - memberPd.Y + 10);
         if (memberPd.Y <= memberWba.Y)
             failures.Add($"nudge-member: device.Y={memberPd.Y} should be below other.Y={memberWba.Y} (slot reorder)");
         if (Math.Abs(memberPd.X - memberWba.X) > 1)

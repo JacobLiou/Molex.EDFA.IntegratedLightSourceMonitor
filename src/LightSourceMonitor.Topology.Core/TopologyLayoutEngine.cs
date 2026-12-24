@@ -28,8 +28,8 @@ public static class TopologyLayoutEngine
     public const double RackPad = 16;
     public const double RackHeaderHeight = 34;
     public const double RackChildGap = 10;
-    public const double DeviceHeaderHeight = 48;
-    public const double DeviceChipRowHeight = 34;
+    public const double DeviceHeaderHeight = 58;
+    public const double DeviceChipRowHeight = 30;
 
     public static double NodeWidth(TopologyLayoutNodeKind kind) => kind switch
     {

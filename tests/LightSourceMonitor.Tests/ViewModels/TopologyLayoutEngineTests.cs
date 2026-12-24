@@ -12,8 +12,8 @@ public class TopologyLayoutEngineTests
     [Fact]
     public void NodeSizes_UseChannelRowsForBothApplications()
     {
-        Assert.Equal(82, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 8));
-        Assert.Equal(116, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 9));
+        Assert.Equal(88, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 8));
+        Assert.Equal(118, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 9));
         Assert.Equal(64, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Splitter));
         Assert.Equal(48, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Station));
         Assert.Equal(300, TopologyLayoutEngine.NodeWidth(TopologyLayoutNodeKind.Device));
@@ -50,6 +50,25 @@ public class TopologyLayoutEngineTests
         Assert.Equal(60, layout.FrameY);
         Assert.Equal(220, layout.FrameW);
         Assert.Equal(160, layout.FrameH);
+    }
+
+    [Fact]
+    public void TwoDeviceRack_UsesActualDeviceTemplateHeights()
+    {
+        var members = new[]
+        {
+            new TopologyLayoutNode("dev-pd", 36, 272, 300,
+                TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 8)),
+            new TopologyLayoutNode("dev-wba", 36, 368, 300,
+                TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Device, 0))
+        };
+
+        var layout = TopologyLayoutEngine.LayoutRack("rack-b1", 20, 236, members);
+
+        Assert.Equal(new TopologyPoint(40, 290), layout.Positions["dev-pd"]);
+        Assert.Equal(new TopologyPoint(40, 390), layout.Positions["dev-wba"]);
+        Assert.Equal(336, layout.FrameW);
+        Assert.Equal(228, layout.FrameH);
     }
 
     [Fact]

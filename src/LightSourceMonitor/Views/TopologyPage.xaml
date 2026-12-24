@@ -117,7 +117,7 @@
 
         <!-- 设备节点卡（物理详情 / 光路视图 / 未放置区共用） -->
         <DataTemplate x:Key="DeviceNodeCard" DataType="{x:Type vm:TopologyNodeViewModel}">
-            <Border Width="{Binding Width, Mode=OneWay}" Margin="0,0,8,8" Padding="10" CornerRadius="6"
+            <Border Width="{Binding Width, Mode=OneWay}" Height="{Binding Height, Mode=OneWay}" Margin="0,0,8,8" Padding="10" CornerRadius="6"
                     Background="#1B1B2F" BorderThickness="1">
                 <Border.Style>
                     <Style TargetType="Border">
