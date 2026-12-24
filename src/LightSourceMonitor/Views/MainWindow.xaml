@@ -199,8 +199,8 @@
                     <ListBoxItem Content="{DynamicResource Nav.Topology}" Tag="🗺"/>
                     <ListBoxItem Content="{DynamicResource Nav.Trend}" Tag="📈"/>
                     <ListBoxItem Content="{DynamicResource Nav.Alarm}" Tag="🔔"/>
-                    <ListBoxItem Content="{DynamicResource Nav.Health}" Tag="H"/>
-                    <ListBoxItem Content="{DynamicResource Nav.Stability}" Tag="S"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Health}" Tag="🩺"/>
+                    <ListBoxItem Content="{DynamicResource Nav.Stability}" Tag="∿"/>
                     <ListBoxItem Content="{DynamicResource Nav.Settings}" Tag="⚙"/>
                 </ListBox>
             </DockPanel>

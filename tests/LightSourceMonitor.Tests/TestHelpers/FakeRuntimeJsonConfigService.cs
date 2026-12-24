@@ -9,6 +9,7 @@ public sealed class FakeRuntimeJsonConfigService : IRuntimeJsonConfigService
     public AcquisitionConfig? Acquisition { get; set; }
     public EmailConfig? Email { get; set; }
     public TmsConfig? Tms { get; set; }
+    public MaintenanceConfig? Maintenance { get; set; }
     public TopologySettings? Topology { get; set; }
     public TopologySettings? LastSavedTopology { get; private set; }
 
@@ -36,6 +37,15 @@ public sealed class FakeRuntimeJsonConfigService : IRuntimeJsonConfigService
     public Task SaveTmsAsync(TmsConfig config, CancellationToken cancellationToken = default)
     {
         Tms = config;
+        return Task.CompletedTask;
+    }
+
+    public Task<MaintenanceConfig> LoadMaintenanceAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(Maintenance ?? new MaintenanceConfig());
+
+    public Task SaveMaintenanceAsync(MaintenanceConfig config, CancellationToken cancellationToken = default)
+    {
+        Maintenance = config;
         return Task.CompletedTask;
     }
 

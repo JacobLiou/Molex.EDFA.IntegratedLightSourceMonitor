@@ -42,6 +42,8 @@ public partial class AlarmViewModel : ObservableObject, IDisposable
     [ObservableProperty] private string _searchText = "";
     [ObservableProperty] private bool _isMuted;
     [ObservableProperty] private int _totalAlarmCount;
+    [ObservableProperty] private IncidentDetailViewModel? _selectedIncident;
+    [ObservableProperty] private bool _isDetailVisible;
 
     public List<AlarmLevelOption> LevelOptions { get; } = new()
     {
@@ -170,6 +172,22 @@ public partial class AlarmViewModel : ObservableObject, IDisposable
             Delta = a.Delta,
             EmailSent = a.EmailSent
         };
+    }
+
+    [RelayCommand]
+    private async Task ShowDetails(AlarmRecordViewModel record)
+    {
+        if (SelectedIncident == null)
+            SelectedIncident = _services.GetRequiredService<IncidentDetailViewModel>();
+        IsDetailVisible = true;
+        await SelectedIncident.LoadAsync(record.Id);
+    }
+
+    [RelayCommand]
+    private void CloseDetails()
+    {
+        IsDetailVisible = false;
+        SelectedIncident = null;
     }
 
     /// <summary>定位到拓扑：广播 fly-to 消息（MainViewModel 切页 + TopologyViewModel 高亮通道）。</summary>

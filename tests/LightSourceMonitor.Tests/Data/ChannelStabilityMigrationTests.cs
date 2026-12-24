@@ -17,12 +17,19 @@ public class ChannelStabilityMigrationTests
         {
             await using var db = new MonitorDbContext(options);
             Assert.Contains("20261223160000_AddChannelStabilityRecords", db.Database.GetMigrations());
+            Assert.Contains("20261223170000_AddIncidentWorkflow", db.Database.GetMigrations());
             await db.Database.MigrateAsync();
 
             Assert.Equal(0, await db.ChannelStabilityRecords.CountAsync());
             var index = db.Database.SqlQueryRaw<string>(
                 "SELECT name AS Value FROM sqlite_master WHERE type='index' AND name='IX_ChannelStabilityRecords_ChannelId_MetricKind_Timestamp'").Single();
             Assert.Equal("IX_ChannelStabilityRecords_ChannelId_MetricKind_Timestamp", index);
+            Assert.Equal(0, await db.AlarmNotificationRecords.CountAsync());
+            var alarmColumns = db.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('AlarmEvents')").ToList();
+            Assert.Contains("AcknowledgedAt", alarmColumns);
+            Assert.Contains("AcknowledgedBy", alarmColumns);
+            Assert.Contains("AckNote", alarmColumns);
+            Assert.Contains("EscalatedAt", alarmColumns);
         }
         finally
         {

@@ -24,6 +24,7 @@ using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Diagnostics;
 using LightSourceMonitor.Services.Email;
 using LightSourceMonitor.Services.Health;
+using LightSourceMonitor.Services.Incident;
 using LightSourceMonitor.Services.Localization;
 using LightSourceMonitor.Services.Retention;
 using LightSourceMonitor.Services.Runtime;
@@ -233,6 +234,7 @@ public partial class App : Application
                 services.AddSingleton<IChannelCatalog, ChannelCatalog>();
                 services.AddSingleton<IRuntimeJsonConfigService, RuntimeJsonConfigService>();
                 services.AddSingleton<IAutoStartService, AutoStartService>();
+                services.AddSingleton<IMaintenanceService, MaintenanceService>();
                 services.AddSingleton<IEmailService, EmailService>();
                 services.AddSingleton<IAcquisitionService, AcquisitionService>();
                 services.AddSingleton<ITmsService, TmsUploadService>();
@@ -243,6 +245,7 @@ public partial class App : Application
                 services.AddSingleton<IDatabaseBackupService, DatabaseBackupService>();
                 services.AddHostedService(sp => (DatabaseBackupService)sp.GetRequiredService<IDatabaseBackupService>());
                 services.AddSingleton<ISupportPackageService, SupportPackageService>();
+                services.AddSingleton<IIncidentDetailService, IncidentDetailService>();
                 services.AddSingleton<IRuntimeHealthService, RuntimeHealthService>();
                 services.AddHostedService(sp => (RuntimeHealthService)sp.GetRequiredService<IRuntimeHealthService>());
                 services.AddSingleton<ITrendService, TrendService>();
@@ -253,6 +256,7 @@ public partial class App : Application
                 services.AddTransient<TopologyViewModel>();
                 services.AddTransient<TrendViewModel>();
                 services.AddTransient<AlarmViewModel>();
+                services.AddTransient<IncidentDetailViewModel>();
                 services.AddTransient<HealthViewModel>();
                 services.AddTransient<StabilityViewModel>();
                 services.AddTransient<SettingsViewModel>();

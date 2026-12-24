@@ -10,6 +10,7 @@ public class MonitorDbContext : DbContext
     public DbSet<WbaMeasurementRecord> WbaMeasurementRecords => Set<WbaMeasurementRecord>();
     public DbSet<AlarmEvent> AlarmEvents => Set<AlarmEvent>();
     public DbSet<ChannelStabilityRecord> ChannelStabilityRecords => Set<ChannelStabilityRecord>();
+    public DbSet<AlarmNotificationRecord> AlarmNotificationRecords => Set<AlarmNotificationRecord>();
 
     public MonitorDbContext(DbContextOptions<MonitorDbContext> options) : base(options)
     {
@@ -42,6 +43,12 @@ public class MonitorDbContext : DbContext
         modelBuilder.Entity<ChannelStabilityRecord>(entity =>
         {
             entity.HasIndex(e => new { e.ChannelId, e.MetricKind, e.Timestamp });
+        });
+
+        modelBuilder.Entity<AlarmNotificationRecord>(entity =>
+        {
+            entity.HasIndex(e => new { e.AlarmEventId, e.OccurredAt });
+            entity.HasIndex(e => e.DigestId);
         });
     }
 }

@@ -2,6 +2,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using LightSourceMonitor.Data;
 using LightSourceMonitor.Models;
+using LightSourceMonitor.Services.Alarm;
 using LightSourceMonitor.Services.Config;
 using LightSourceMonitor.Services.Localization;
 using Microsoft.EntityFrameworkCore;
@@ -19,6 +20,7 @@ public class EmailService : IEmailService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILocalizationService _localization;
     private readonly DriverSettings _driverSettings;
+    private readonly IMaintenanceService _maintenanceService;
     private readonly object _deliveryLock = new();
     private EmailDeliverySnapshot _deliveryStatus = new();
 
@@ -33,7 +35,8 @@ public class EmailService : IEmailService
         IRuntimeJsonConfigService runtimeJsonConfig,
         IServiceScopeFactory scopeFactory,
         ILocalizationService localization,
-        IOptions<DriverSettings> driverOptions)
+        IOptions<DriverSettings> driverOptions,
+        IMaintenanceService maintenanceService)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
@@ -41,6 +44,7 @@ public class EmailService : IEmailService
         _scopeFactory = scopeFactory;
         _localization = localization;
         _driverSettings = driverOptions.Value;
+        _maintenanceService = maintenanceService;
     }
 
     public async Task<bool> SendAlarmEmailAsync(
@@ -52,6 +56,8 @@ public class EmailService : IEmailService
         double? specMax = null)
     {
         var config = await GetEmailConfigAsync();
+        if (await _maintenanceService.IsSuppressedAsync())
+            return RecordSkipped("Alarm", "MaintenanceWindow");
         if (IsSimulatedSendBlocked(config))
             return RecordSkipped("Alarm");
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl))
@@ -111,6 +117,8 @@ public class EmailService : IEmailService
     public async Task<bool> SendAlarmDigestAsync(AlarmDigest digest, CancellationToken cancellationToken = default)
     {
         var config = await GetEmailConfigAsync();
+        if (await _maintenanceService.IsSuppressedAsync())
+            return RecordSkipped("AlarmDigest", "MaintenanceWindow");
         if (IsSimulatedSendBlocked(config))
             return RecordSkipped("AlarmDigest");
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl) || digest.Level < config.MinAlarmLevel)
@@ -184,6 +192,8 @@ public class EmailService : IEmailService
         CancellationToken cancellationToken = default)
     {
         var config = await GetEmailConfigAsync();
+        if (await _maintenanceService.IsSuppressedAsync())
+            return RecordSkipped("Health", "MaintenanceWindow");
         if (IsSimulatedSendBlocked(config))
             return RecordSkipped("Health");
         if (config == null || string.IsNullOrWhiteSpace(config.ApiUrl)
@@ -332,7 +342,7 @@ public class EmailService : IEmailService
         string.Equals(_driverSettings.Mode, "Simulated", StringComparison.OrdinalIgnoreCase)
         && !(config?.AllowExternalSendInSimulated ?? false);
 
-    private bool RecordSkipped(string operation)
+    private bool RecordSkipped(string operation, string reason = "SimulatedExternalSendDisabled")
     {
         lock (_deliveryLock)
         {
@@ -340,10 +350,10 @@ public class EmailService : IEmailService
             {
                 Operation = operation,
                 LastError = null,
-                LastSkippedReason = "SimulatedExternalSendDisabled"
+                LastSkippedReason = reason
             };
         }
-        _logger.LogInformation("Email send blocked by Simulated external-send protection: {Operation}", operation);
+        _logger.LogInformation("Email send skipped: operation={Operation}, reason={Reason}", operation, reason);
         return false;
     }
 

@@ -128,6 +128,10 @@ public class AlarmServiceEmailThrottleTests : IDisposable
             using var ctx = _db.NewDbContext();
             return ctx.AlarmEvents.AsNoTracking().Any(a => a.EmailSent);
         }, "告警未标记 EmailSent");
+        await using var ctx = _db.NewDbContext();
+        var notification = Assert.Single(await ctx.AlarmNotificationRecords.ToListAsync());
+        Assert.Equal(AlarmNotificationStatus.Success, notification.Status);
+        Assert.Equal(AlarmNotificationPhase.Started, notification.Phase);
     }
 
     public void Dispose() => _db.Dispose();

@@ -35,6 +35,20 @@ namespace LightSourceMonitor.Migrations
                     b.Property<bool>("EmailSent")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("EscalatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("AcknowledgedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AcknowledgedBy")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("AckNote")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Level")
                         .HasColumnType("INTEGER");
 
@@ -55,6 +69,51 @@ namespace LightSourceMonitor.Migrations
                     b.HasIndex("ChannelId", "OccurredAt");
 
                     b.ToTable("AlarmEvents");
+                });
+
+            modelBuilder.Entity("LightSourceMonitor.Models.AlarmNotificationRecord", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DigestId")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long>("AlarmEventId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("DeviceSN")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AlarmType")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Phase")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ChannelCount")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AlarmEventId", "OccurredAt");
+
+                    b.HasIndex("DigestId");
+
+                    b.ToTable("AlarmNotificationRecords");
                 });
 
             modelBuilder.Entity("LightSourceMonitor.Models.ChannelStabilityRecord", b =>

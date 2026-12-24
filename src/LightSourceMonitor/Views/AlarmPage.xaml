@@ -1,7 +1,8 @@
 <UserControl x:Class="LightSourceMonitor.Views.AlarmPage"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:hc="https://handyorg.github.io/handycontrol">
+             xmlns:hc="https://handyorg.github.io/handycontrol"
+             xmlns:views="clr-namespace:LightSourceMonitor.Views">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -128,16 +129,33 @@
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
-                <DataGridTemplateColumn Header="{DynamicResource Alarm.ColAction}" Width="64">
+                <DataGridTemplateColumn Header="{DynamicResource Alarm.ColAction}" Width="120">
                     <DataGridTemplateColumn.CellTemplate>
                         <DataTemplate>
-                            <Button Command="{Binding DataContext.LocateOnTopologyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                            <StackPanel Orientation="Horizontal">
+                                <Button Command="{Binding DataContext.ShowDetailsCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                        CommandParameter="{Binding}" Content="{DynamicResource Alarm.BtnDetails}" Padding="6,1" Margin="2" Cursor="Hand"/>
+                                <Button Command="{Binding DataContext.LocateOnTopologyCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                     CommandParameter="{Binding}"
                                     Content="{DynamicResource Alarm.BtnLocate}" Padding="6,1" Margin="2" Cursor="Hand"/>
+                            </StackPanel>
                         </DataTemplate>
                     </DataGridTemplateColumn.CellTemplate>
                 </DataGridTemplateColumn>
             </DataGrid.Columns>
         </DataGrid>
+
+        <Border Grid.RowSpan="2" Panel.ZIndex="10" Background="#F2151525"
+                Visibility="{Binding IsDetailVisible, Converter={StaticResource BoolToVisibility}}">
+            <Grid Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <Button Grid.Row="0" Content="{DynamicResource Incident.Close}" Command="{Binding CloseDetailsCommand}"
+                        HorizontalAlignment="Right" Padding="10,4" Margin="0,0,0,10"/>
+                <views:IncidentDetailView Grid.Row="1" DataContext="{Binding SelectedIncident}"/>
+            </Grid>
+        </Border>
     </Grid>
 </UserControl>

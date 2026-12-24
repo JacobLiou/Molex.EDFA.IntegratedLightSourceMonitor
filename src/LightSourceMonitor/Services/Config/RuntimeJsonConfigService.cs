@@ -11,6 +11,7 @@ public sealed class RuntimeJsonConfigService : IRuntimeJsonConfigService
     public const string AcquisitionFileName = "AcquisitionConfig.json";
     public const string EmailFileName = "EmailConfig.json";
     public const string TmsFileName = "TmsConfig.json";
+    public const string MaintenanceFileName = "MaintenanceConfig.json";
     public const string TopologyFileName = "TopologyConfig.json";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -117,6 +118,12 @@ public sealed class RuntimeJsonConfigService : IRuntimeJsonConfigService
 
     public Task SaveTmsAsync(TmsConfig config, CancellationToken cancellationToken = default) =>
         WriteAsync(TmsFileName, config, cancellationToken);
+
+    public Task<MaintenanceConfig> LoadMaintenanceAsync(CancellationToken cancellationToken = default) =>
+        ReadAsync(MaintenanceFileName, () => new MaintenanceConfig(), cancellationToken);
+
+    public Task SaveMaintenanceAsync(MaintenanceConfig config, CancellationToken cancellationToken = default) =>
+        WriteAsync(MaintenanceFileName, config, cancellationToken);
 
     public async Task<TopologySettings> LoadTopologyAsync(CancellationToken cancellationToken = default)
     {

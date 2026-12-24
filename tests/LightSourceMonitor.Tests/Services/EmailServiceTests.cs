@@ -33,7 +33,8 @@ public class EmailServiceTests : IDisposable
             _config,
             _provider.GetRequiredService<IServiceScopeFactory>(),
             new FakeLocalizationService(),
-            Options.Create(new DriverSettings { Mode = "Hardware" }));
+            Options.Create(new DriverSettings { Mode = "Hardware" }),
+            new FakeMaintenanceService());
     }
 
     private static AlarmEvent MakeAlarm(AlarmLevel level = AlarmLevel.Critical) => new()
@@ -246,7 +247,8 @@ public class EmailServiceTests : IDisposable
         var simulated = new EmailService(
             _provider.GetRequiredService<IHttpClientFactory>(), NullLogger<EmailService>.Instance, _config,
             _provider.GetRequiredService<IServiceScopeFactory>(), new FakeLocalizationService(),
-            Options.Create(new DriverSettings { Mode = "Simulated" }));
+            Options.Create(new DriverSettings { Mode = "Simulated" }),
+            new FakeMaintenanceService());
         var digest = new AlarmDigest { Level = AlarmLevel.Critical, Items = [] };
 
         Assert.False(await simulated.SendAlarmEmailAsync(MakeAlarm(), "CH1", "SN-A"));
@@ -264,12 +266,33 @@ public class EmailServiceTests : IDisposable
         var simulated = new EmailService(
             _provider.GetRequiredService<IHttpClientFactory>(), NullLogger<EmailService>.Instance, _config,
             _provider.GetRequiredService<IServiceScopeFactory>(), new FakeLocalizationService(),
-            Options.Create(new DriverSettings { Mode = "Simulated" }));
+            Options.Create(new DriverSettings { Mode = "Simulated" }),
+            new FakeMaintenanceService());
 
         var sent = await simulated.SendHealthEmailAsync("health", "body");
 
         Assert.True(sent);
         Assert.Single(await _server.WaitRequestsAsync(1));
+    }
+
+    [Fact]
+    public async Task MaintenanceWindow_SkipsEveryEmailPathWithoutNetwork()
+    {
+        _config.Email = new() { ApiUrl = _server.BaseUri + "send", Recipients = "a@x.com" };
+        var maintenance = new FakeMaintenanceService();
+        await maintenance.StartAsync(TimeSpan.FromHours(1), "planned");
+        var service = new EmailService(
+            _provider.GetRequiredService<IHttpClientFactory>(), NullLogger<EmailService>.Instance, _config,
+            _provider.GetRequiredService<IServiceScopeFactory>(), new FakeLocalizationService(),
+            Options.Create(new DriverSettings { Mode = "Hardware" }), maintenance);
+        var digest = new AlarmDigest { Level = AlarmLevel.Critical, Items = [] };
+
+        Assert.False(await service.SendAlarmEmailAsync(MakeAlarm(), "CH1", "SN-A"));
+        Assert.False(await service.SendAlarmDigestAsync(digest));
+        Assert.False(await service.SendHealthEmailAsync("health", "body"));
+
+        Assert.Empty(_server.Requests);
+        Assert.Equal("MaintenanceWindow", service.DeliveryStatus.LastSkippedReason);
     }
 
     public void Dispose()

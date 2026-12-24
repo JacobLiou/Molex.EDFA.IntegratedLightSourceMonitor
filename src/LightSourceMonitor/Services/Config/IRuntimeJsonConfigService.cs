@@ -16,6 +16,9 @@ public interface IRuntimeJsonConfigService
     Task<TmsConfig> LoadTmsAsync(CancellationToken cancellationToken = default);
     Task SaveTmsAsync(TmsConfig config, CancellationToken cancellationToken = default);
 
+    Task<MaintenanceConfig> LoadMaintenanceAsync(CancellationToken cancellationToken = default);
+    Task SaveMaintenanceAsync(MaintenanceConfig config, CancellationToken cancellationToken = default);
+
     /// <summary>机房拓扑配置（v1 读取自动迁移 v2；损坏/缺失时返回空配置，由页面引导）。</summary>
     Task<TopologySettings> LoadTopologyAsync(CancellationToken cancellationToken = default);
 

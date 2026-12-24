@@ -190,6 +190,7 @@ public class AlarmService : IAlarmService
                         action.Incident.AlarmType, assessment.ChannelName, action.Incident.Level, action.Incident.Delta);
                     break;
                 case AlarmIncidentActionKind.Escalated:
+                    action.Incident.EscalatedAt ??= assessment.OccurredAt;
                     if (!await SaveAlarmUpdateAsync(action.Incident, "escalation")) continue;
                     QueueNotification(action, AlarmNotificationPhase.Escalated);
                     _logger.LogWarning("Alarm escalated: channelId={ChannelId}, type={Type}, peak={Delta:F3}",
@@ -339,16 +340,56 @@ public class AlarmService : IAlarmService
         {
             var sent = await _emailService.SendAlarmDigestAsync(digest);
             if (sent)
+            {
                 await MarkDigestEmailSentAsync(digest.Items);
+                await RecordNotificationResultsAsync(digest, AlarmNotificationStatus.Success, "");
+            }
+            else
+            {
+                await RecordNotificationResultsAsync(digest, AlarmNotificationStatus.Skipped,
+                    string.IsNullOrWhiteSpace(_emailService.DeliveryStatus.LastSkippedReason)
+                        ? "FilteredOrUnconfigured" : _emailService.DeliveryStatus.LastSkippedReason);
+            }
         }
         catch (Exception ex)
         {
+            await RecordNotificationResultsAsync(digest, AlarmNotificationStatus.Failed, ex.Message);
             _logger.LogWarning(ex, "Failed to send alarm digest: {Device}, {Type}, {Phase}",
                 digest.DeviceSn, digest.AlarmType, digest.Phase);
         }
         finally
         {
             _emailSendGate.Release();
+        }
+    }
+
+    private async Task RecordNotificationResultsAsync(AlarmDigest digest, AlarmNotificationStatus status, string reason)
+    {
+        try
+        {
+            using var scope = _services.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<MonitorDbContext>();
+            var digestId = Guid.NewGuid().ToString("N");
+            foreach (var item in digest.Items)
+            {
+                db.AlarmNotificationRecords.Add(new AlarmNotificationRecord
+                {
+                    DigestId = digestId,
+                    AlarmEventId = item.Alarm.Id,
+                    DeviceSN = digest.DeviceSn,
+                    AlarmType = digest.AlarmType,
+                    Phase = digest.Phase,
+                    OccurredAt = DateTime.Now,
+                    Status = status,
+                    Reason = reason,
+                    ChannelCount = digest.Items.Count
+                });
+            }
+            await db.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to persist alarm notification result {Phase}", digest.Phase);
         }
     }
 
