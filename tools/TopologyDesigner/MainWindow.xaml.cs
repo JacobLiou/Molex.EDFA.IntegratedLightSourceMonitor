@@ -1242,6 +1242,56 @@ public partial class MainWindow : Window
         }
         App.Log("SELFTEST batch-create: rack-horizontal/splitter-vertical/station-grid/no-overlap/labels/ports/undo-redo/validation verified");
 
+        var channelRange = ChannelRangeParser.Parse("1-8,12,16-20", 50);
+        if (!channelRange.IsValid || channelRange.Channels.Count != 14
+            || ChannelRangeParser.Format(channelRange.Channels) != "1-8,12,16-20")
+        {
+            failures.Add($"channel-range: parse/format mismatch ({channelRange.Error}, count={channelRange.Channels.Count})");
+        }
+        var chineseRange = ChannelRangeParser.Parse("1，2；3-4", 4);
+        if (!chineseRange.IsValid || ChannelRangeParser.Format(chineseRange.Channels) != "1-4")
+            failures.Add("channel-range: Chinese separators or consecutive compression failed");
+        var duplicateRange = ChannelRangeParser.Parse("1,1,2-3", 3);
+        if (!duplicateRange.IsValid || ChannelRangeParser.Format(duplicateRange.Channels) != "1-3")
+            failures.Add("channel-range: duplicate channels were not normalized");
+        var invalidRange = ChannelRangeParser.Parse("1-8,x,12", 50);
+        if (invalidRange.IsValid || invalidRange.ErrorPosition != 5)
+            failures.Add($"channel-range: invalid token position expected 5, got {invalidRange.ErrorPosition}");
+        var reversedRange = ChannelRangeParser.Parse("8-2", 8);
+        if (reversedRange.IsValid || reversedRange.ErrorPosition != 2)
+            failures.Add($"channel-range: reversed range position expected 2, got {reversedRange.ErrorPosition}");
+        var overflowRange = ChannelRangeParser.Parse("49-51", 50);
+        if (overflowRange.IsValid || overflowRange.Error?.Contains("CH51") != true)
+            failures.Add("channel-range: out-of-range channel was not identified");
+        var emptyTokenRange = ChannelRangeParser.Parse("1,,2", 2);
+        if (emptyTokenRange.IsValid || emptyTokenRange.ErrorPosition != 3)
+            failures.Add($"channel-range: empty token position expected 3, got {emptyTokenRange.ErrorPosition}");
+        if (!ChannelRangeParser.Parse("", 0).IsValid)
+            failures.Add("channel-range: empty expression should be valid with zero channels");
+
+        var queryPd = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
+        var queryStation = _viewModel.Nodes.First(n => n.Id == "station-a12");
+        if (!BatchNodeQuery.Matches(queryPd, "sim-pd 001")
+            || BatchNodeQuery.Matches(queryPd, "A12")
+            || !BatchNodeQuery.Matches(queryStation, "工位 a12"))
+        {
+            failures.Add("batch-query: SN/Label/Id multi-term filtering is incorrect");
+        }
+        var queryNodes = _viewModel.Nodes.Take(8).ToList();
+        var nameOrdered = BatchNodeQuery.OrderTargets(queryNodes, BatchTargetSortMode.Name);
+        var expectedNameOrdered = queryNodes.OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(n => n.Id, StringComparer.OrdinalIgnoreCase).ToList();
+        if (!nameOrdered.SequenceEqual(expectedNameOrdered))
+            failures.Add("batch-query: name ordering is incorrect");
+        var canvasOrdered = BatchNodeQuery.OrderTargets(queryNodes, BatchTargetSortMode.Canvas);
+        var expectedCanvasOrdered = queryNodes.OrderBy(n => n.Y).ThenBy(n => n.X)
+            .ThenBy(n => n.Id, StringComparer.OrdinalIgnoreCase).ToList();
+        if (!canvasOrdered.SequenceEqual(expectedCanvasOrdered))
+            failures.Add("batch-query: canvas ordering is incorrect");
+        if (!BatchNodeQuery.OrderTargets(queryNodes, BatchTargetSortMode.Manual).SequenceEqual(queryNodes))
+            failures.Add("batch-query: manual ordering did not preserve the current sequence");
+        App.Log("SELFTEST batch-query: channel expressions/errors/formatting/search/name-canvas-manual-order verified");
+
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
         App.Log(failures.Count == 0

@@ -29,6 +29,13 @@ public partial class MainWindow
         Check(sources.Count == 2, $"baseline: expected 2 channel-capable PD devices, got {sources.Count}");
         Check(sources.FirstOrDefault(n => n.DeviceSn == "S2")?.ChannelCount == 27, "baseline: S2 channel count must be 27");
         Check(sources.FirstOrDefault(n => n.DeviceSn == "S3")?.ChannelCount == 23, "baseline: S3 channel count must be 23");
+        var expressionChannels = ChannelRangeParser.Parse("1-8,12,16-20", 50);
+        Check(expressionChannels.IsValid && expressionChannels.Channels.Count == 14
+            && ChannelRangeParser.Format(expressionChannels.Channels) == "1-8,12,16-20",
+            "baseline: channel expression did not preserve the 14-channel selection");
+        Check(ChannelRangeParser.Parse("1-27", 27).Channels.Count == 27
+            && ChannelRangeParser.Parse("1-23", 23).Channels.Count == 23,
+            "baseline: full S2/S3 channel expressions must select all channels without individual clicks");
 
         foreach (var (sn, count) in new[] { ("S2", 27), ("S3", 23) })
         {

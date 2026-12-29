@@ -29,6 +29,7 @@
 | 拓扑双端几何一致 | 新增共享 `LightSourceMonitor.Topology.Core`：统一节点尺寸、机柜槽位/框、锚点和正交路由；设计器落座持久化，运行态只读同一几何；修复组移动二次吸附 | `TopologyLayoutEngine` + 双端 VM 契约测试；330 项全绿 + 设计器完整 selftest PASS，见 [验证策略](docs/verification/验证策略.md) §13 |
 | 真实规模建模基准 | S2=27 + S3=23 真实 waveplan，合成 3 机柜 / 6 分光器 / 24 工位拓扑；固定 38 节点 / 70 连线 / 50 通道与 108→49 建模动作基线；明确非现场物理接线事实 | `tools/TopologyDesigner/Fixtures/RealScale` + `--baseline-selftest` PASS，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-01 |
 | 设计器批量图元 | 机柜 / 分光器 / 工位按前缀、起始编号和数量批量创建；横排 / 纵排 / 自动方阵、整块空闲区域检测、唯一 Id、整批 Undo/Redo；动作基线 49→23 | `BatchCreateDialog` + `BatchCreateNodes`；330 项全绿 + 两个 selftest PASS + UIA A01～A16 创建撤销，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-02 |
+| 批量向导效率 | 通道表达式与勾选双向同步、字符级错误定位、来源 / 目标多关键字搜索、名称 / 画布 / 手动目标排序、选择计数、预览状态色及输入变化失效 | `ChannelRangeParser` + `BatchNodeQuery` + `BatchLinkDialog`；330 项全绿 + 两个 selftest PASS + UIA 双向同步与手动顺序映射，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-03 |
 | 设计器批量建模 | 待摆放设备多选入柜；通道范围→单目标、单节点→多目标、通道→有序目标一对一；预览、重复跳过、冲突阻断、整批 Undo/Redo；主监控与 v2 契约不变 | `BatchPlaceDialog` / `BatchLinkDialog` + 批量规划 VM；330 项全绿 + 扩展 selftest PASS + UIA 实际操作，见 [机房拓扑设计](docs/design/机房拓扑设计.md) Designer 1.1 |
 | 事件中心与运维闭环 | 事件时间线（开始/升级/确认/恢复）、拓扑影响面、同期 WBA/其他事件、通知历史（DigestId/阶段/结果/原因）、Ack/处置备注、维护窗口、单事件 Markdown 报告；规则化「现象/证据/建议检查」（单通道/公共源/稳定性/离线/环境相关） | `IncidentDetailService` + `IncidentAnalysisBuilder`；320 项全绿 + Simulated Ack/维护/分析/导出验证，见 [验证策略](docs/verification/验证策略.md) §11 |
 | 主动晨检 | 健康页一键生成 Top N 优先事项：稳定性偏离、接近 Spec、采集异常、SQLite、通知/TMS、备份/磁盘；证据/建议/工位定位/Markdown 导出，不自动发日报 | `MorningInspectionService` + `MorningInspectionViewModel`；322 项全绿 + Simulated 24 通道/5 数据源晨检与导出，见 [验证策略](docs/verification/验证策略.md) §12 |
@@ -191,5 +192,6 @@
 | 2026-12-24 | 拓扑双端几何一致：新增共享 `LightSourceMonitor.Topology.Core`，运行态/设计器统一节点尺寸、机柜槽位/框、锚点与正交路由；设计器落座持久化，运行态只读同一几何；修复组移动二次吸附与自测模态弹框阻塞；330 项全绿 + 设计器完整 selftest PASS，见 [验证策略](docs/verification/验证策略.md) §13 |
 | 2026-12-24 | 拓扑机柜实际模板尺寸复核：发现 `DeviceNodeCard` 未绑定 Height 导致 Auto 高度与引擎不一致，统一为 58px 头部 + 30px 芯片行并绑定 Height；B1 双设备专项 336×228，设计器自测改为按当前几何计算参考线与跨槽位距离；330 项全绿 + selftest PASS，见 [验证策略](docs/verification/验证策略.md) §13 |
 | 2026-12-29 | 独立设计器新增批量入柜与批量连线向导：三种批量连线模式、预览、重复跳过、同通道跨目标冲突阻断、整批 Undo/Redo；主监控与 v2 JSON 契约不变；330 项全绿 + 扩展 selftest PASS + UIA 实际操作，见 [机房拓扑设计](docs/design/机房拓扑设计.md) Designer 1.1 |
+| 2026-12-29 | TD-03 批量向导效率：通道表达式与勾选双向同步、错误位置、来源 / 目标搜索、名称 / 画布 / 手动排序、选择计数与预览状态色；一对一按显示顺序映射，输入变化使旧预览失效；330 项与两个 selftest 全绿 + UIA 验证，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-03 |
 | 2026-12-29 | TD-02 批量创建基础图元：机柜 / 分光器 / 工位支持前缀、编号、数量与横纵 / 方阵布局，整块不重叠、整批 Undo/Redo；真实规模动作基线 49→23，版本提升 Designer 1.2.0；330 项与两个 selftest 全绿 + UIA 创建 A01～A16 后一步撤销，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-02 |
 | 2026-12-29 | TD-01 真实规模建模基准：S2=27 + S3=23 waveplan，38 节点 / 70 连线 / 50 通道，108→49 建模动作基线；新增独立 `--baseline-selftest` PASS，拓扑明确为合成用例而非现场物理接线事实，见 [机房拓扑设计](docs/design/机房拓扑设计.md) TD-01 |
