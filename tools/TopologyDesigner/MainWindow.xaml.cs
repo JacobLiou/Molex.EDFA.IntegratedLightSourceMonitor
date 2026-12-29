@@ -214,6 +214,36 @@ public partial class MainWindow : Window
 
     private void Background_Clear(object sender, RoutedEventArgs e) => _viewModel.ClearBackground();
 
+    private void BatchPlace_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.UnplacedDevices.Count == 0)
+        {
+            ShowToast("没有待摆放设备");
+            return;
+        }
+
+        var dialog = new BatchPlaceDialog(_viewModel.UnplacedDevices.ToList(), _viewModel.RackNodes.ToList())
+        {
+            Owner = this
+        };
+        if (dialog.ShowDialog() == true
+            && _viewModel.BatchPlaceUnplaced(dialog.SelectedDevices, dialog.SelectedRackId) > 0)
+        {
+            ShowToast(_viewModel.StatusText);
+        }
+    }
+
+    private void BatchLink_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new BatchLinkDialog(_viewModel) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Plan is not { } plan)
+            return;
+
+        var result = _viewModel.ApplyBatchLinks(plan);
+        if (result.Created > 0)
+            ShowToast(_viewModel.StatusText);
+    }
+
     // ── 待摆放面板拖出摆放 ──────────────────────────────────────────
 
     private UnplacedDeviceEntry? _pendingPlace;
@@ -986,6 +1016,138 @@ public partial class MainWindow : Window
         if (!feedbackLog.Any(f => f.Kind == SaveFeedbackKind.ValidationError))
             failures.Add("save-feedback: no ValidationError feedback after invalid save");
         App.Log($"SELFTEST save-feedback: {feedbackLog.Count} events, kinds=[{string.Join(",", feedbackLog.Select(f => f.Kind).Distinct())}]");
+
+        _viewModel.AddNodeCommand.Execute("Station");
+        var batchTargetAId = _viewModel.Nodes.Last().Id;
+        _viewModel.AddNodeCommand.Execute("Station");
+        var batchTargetBId = _viewModel.Nodes.Last().Id;
+        var batchPdId = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001").Id;
+        var batchSplitterId = _viewModel.Nodes.First(n => n.Id == "split-1").Id;
+        DesignerNodeViewModel BatchNode(string id) => _viewModel.Nodes.First(n => n.Id == id);
+
+        var batchLinkDepth = _viewModel.UndoDepth;
+        var batchLinkCount = _viewModel.Links.Count;
+        var fanInPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToSingleTarget,
+            BatchNode(batchPdId),
+            new[] { 5, 6 },
+            new[] { BatchNode(batchTargetAId) });
+        if (!fanInPlan.CanApply || fanInPlan.CreateCount != 2)
+            failures.Add($"batch-fan-in: invalid plan ({fanInPlan.Summary})");
+        var fanInResult = _viewModel.ApplyBatchLinks(fanInPlan);
+        if (fanInResult.Created != 2 || _viewModel.Links.Count != batchLinkCount + 2)
+            failures.Add($"batch-fan-in: expected 2 new links, created={fanInResult.Created} count={_viewModel.Links.Count}");
+        if (_viewModel.UndoDepth != batchLinkDepth + 1)
+            failures.Add($"batch-fan-in: expected one undo step, depth {_viewModel.UndoDepth} != {batchLinkDepth + 1}");
+        _viewModel.UndoCommand.Execute(null);
+        if (_viewModel.Links.Count != batchLinkCount)
+            failures.Add("batch-fan-in: one undo did not remove the whole batch");
+        _viewModel.RedoCommand.Execute(null);
+        if (_viewModel.Links.Count != batchLinkCount + 2)
+            failures.Add("batch-fan-in: redo did not restore the whole batch");
+        _viewModel.UndoCommand.Execute(null);
+
+        var orderedPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToOrderedTargets,
+            BatchNode(batchPdId),
+            new[] { 5, 6 },
+            new[] { BatchNode(batchTargetAId), BatchNode(batchTargetBId) });
+        var orderedResult = _viewModel.ApplyBatchLinks(orderedPlan);
+        if (orderedResult.Created != 2
+            || !_viewModel.Links.Any(l => l.FromNode.Id == batchPdId && l.FromChannelIndex == 5 && l.ToNode.Id == batchTargetAId)
+            || !_viewModel.Links.Any(l => l.FromNode.Id == batchPdId && l.FromChannelIndex == 6 && l.ToNode.Id == batchTargetBId))
+        {
+            failures.Add("batch-ordered: one-to-one channel mapping is incorrect");
+        }
+
+        var duplicatePlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToOrderedTargets,
+            BatchNode(batchPdId),
+            new[] { 5, 6 },
+            new[] { BatchNode(batchTargetAId), BatchNode(batchTargetBId) });
+        var duplicateDepth = _viewModel.UndoDepth;
+        var duplicateResult = _viewModel.ApplyBatchLinks(duplicatePlan);
+        if (duplicatePlan.DuplicateCount != 2 || duplicateResult.Created != 0 || _viewModel.UndoDepth != duplicateDepth)
+            failures.Add("batch-duplicate: duplicates were not skipped without an undo step");
+
+        var conflictPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToSingleTarget,
+            BatchNode(batchPdId),
+            new[] { 5 },
+            new[] { BatchNode(batchSplitterId) });
+        var conflictCount = _viewModel.Links.Count;
+        var conflictResult = _viewModel.ApplyBatchLinks(conflictPlan);
+        if (conflictPlan.ConflictCount != 1 || conflictPlan.CanApply || conflictResult.Created != 0
+            || _viewModel.Links.Count != conflictCount)
+        {
+            failures.Add("batch-conflict: an existing channel connection did not block the batch");
+        }
+        _viewModel.UndoCommand.Execute(null);
+
+        var fanOutPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.NodeToMultipleTargets,
+            BatchNode(batchSplitterId),
+            Array.Empty<int>(),
+            new[] { BatchNode(batchTargetAId), BatchNode(batchTargetBId) });
+        var fanOutDepth = _viewModel.UndoDepth;
+        var fanOutCount = _viewModel.Links.Count;
+        var fanOutResult = _viewModel.ApplyBatchLinks(fanOutPlan);
+        if (fanOutResult.Created != 2 || _viewModel.Links.Count != fanOutCount + 2
+            || _viewModel.UndoDepth != fanOutDepth + 1)
+        {
+            failures.Add("batch-fan-out: expected two links and one undo step");
+        }
+        _viewModel.UndoCommand.Execute(null);
+        if (_viewModel.Links.Count != fanOutCount)
+            failures.Add("batch-fan-out: one undo did not restore the previous links");
+
+        var invalidChannelPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToSingleTarget,
+            BatchNode(batchPdId),
+            new[] { BatchNode(batchPdId).ChannelCount },
+            new[] { BatchNode(batchTargetAId) });
+        var mismatchPlan = _viewModel.PreviewBatchLinks(
+            BatchLinkMode.ChannelsToOrderedTargets,
+            BatchNode(batchPdId),
+            new[] { 5, 6 },
+            new[] { BatchNode(batchTargetAId) });
+        if (invalidChannelPlan.Errors.Count == 0 || mismatchPlan.Errors.Count == 0)
+            failures.Add("batch-validation: invalid channel or source/target count mismatch was not reported");
+        App.Log("SELFTEST batch-link: fan-in/ordered/duplicates/conflict/fan-out/validation/batch-undo verified");
+
+        var batchWbas = _viewModel.Nodes
+            .Where(n => n.DeviceSn is "WBA-001" or "WBA-002")
+            .ToList();
+        _viewModel.SetSelection(batchWbas);
+        _viewModel.DeleteSelectionCommand.Execute(null);
+        var pendingBatch = _viewModel.UnplacedDevices
+            .Where(e => e.Sn is "WBA-001" or "WBA-002")
+            .ToList();
+        if (pendingBatch.Count != 2)
+            failures.Add($"batch-place-prep: expected 2 pending WBA devices, got {pendingBatch.Count}");
+        var batchPlaceDepth = _viewModel.UndoDepth;
+        var batchPlaceNodeCount = _viewModel.Nodes.Count;
+        var beforeBatchPlace = Snap();
+        var batchPlaced = _viewModel.BatchPlaceUnplaced(pendingBatch, "rack-r2");
+        if (batchPlaced != 2 || _viewModel.Nodes.Count != batchPlaceNodeCount + 2)
+            failures.Add($"batch-place: expected 2 placed devices, result={batchPlaced} nodes={_viewModel.Nodes.Count}");
+        if (_viewModel.UndoDepth != batchPlaceDepth + 1)
+            failures.Add($"batch-place: expected one undo step, depth {_viewModel.UndoDepth} != {batchPlaceDepth + 1}");
+        if (_viewModel.Nodes.Where(n => n.DeviceSn is "WBA-001" or "WBA-002")
+            .Any(n => !string.Equals(n.ContainerId, "rack-r2", StringComparison.OrdinalIgnoreCase)))
+        {
+            failures.Add("batch-place: not all devices were assigned to rack-r2");
+        }
+        _viewModel.UndoCommand.Execute(null);
+        if (Snap() != beforeBatchPlace)
+            failures.Add("batch-place: one undo did not restore the pre-batch snapshot");
+        _viewModel.RedoCommand.Execute(null);
+        if (_viewModel.Nodes.Where(n => n.DeviceSn is "WBA-001" or "WBA-002")
+            .Any(n => !string.Equals(n.ContainerId, "rack-r2", StringComparison.OrdinalIgnoreCase)))
+        {
+            failures.Add("batch-place: redo did not restore both rack assignments");
+        }
+        App.Log("SELFTEST batch-place: two-device placement/rack-assignment/undo/redo verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

@@ -1159,6 +1159,74 @@ public partial class DesignerViewModel : ObservableObject
         finally { _captureSuppressed = false; }
     }
 
+    public int BatchPlaceUnplaced(IEnumerable<UnplacedDeviceEntry> entries, string rackId)
+    {
+        var rack = Nodes.FirstOrDefault(n => n.Kind == TopologyNodeKind.Rack
+            && string.Equals(n.Id, (rackId ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
+        if (rack is null)
+        {
+            StatusText = "批量入柜失败：请选择有效机柜";
+            return 0;
+        }
+
+        var candidates = (entries ?? Enumerable.Empty<UnplacedDeviceEntry>())
+            .GroupBy(e => (e.Sn ?? "").Trim(), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .Where(e => e.Sn?.Trim().Length > 0
+                && !Nodes.Any(n => n.Kind == TopologyNodeKind.Device
+                    && string.Equals((n.DeviceSn ?? "").Trim(), e.Sn.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            StatusText = "没有可入柜的设备";
+            return 0;
+        }
+
+        PushUndo();
+        var placed = 0;
+        DesignerNodeViewModel? last = null;
+        var nextY = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
+                && string.Equals(n.ContainerId, rack.Id, StringComparison.OrdinalIgnoreCase))
+            .Select(n => (double?)n.Y + n.Height + GridSnap)
+            .Max() ?? rack.Y;
+        _captureSuppressed = true;
+        _suspendLayout = true;
+        try
+        {
+            foreach (var entry in candidates)
+            {
+                var node = new DesignerNodeViewModel(_channelCountBySn)
+                {
+                    Id = NextNodeId(TopologyNodeKind.Device),
+                    Kind = TopologyNodeKind.Device,
+                    DeviceType = entry.DeviceType,
+                    DeviceSn = entry.Sn.Trim(),
+                    ContainerId = rack.Id,
+                    X = rack.X,
+                    Y = nextY + placed * GridSnap
+                };
+                node.PropertyChanged += OnNodePropertyChanged;
+                Nodes.Add(node);
+                UpdateSnCandidates(node);
+                last = node;
+                placed++;
+            }
+        }
+        finally
+        {
+            _suspendLayout = false;
+            _captureSuppressed = false;
+        }
+
+        LayoutAllRacks();
+        RefreshRackCandidates();
+        RefreshValidation();
+        if (last is not null)
+            SelectSingle(last);
+        StatusText = $"批量入柜完成：{placed} 台 → {rack.Id}";
+        return placed;
+    }
+
     /// <summary>从待摆放面板拖出时：悬停机柜框高亮预览（不改归属）。</summary>
     public void PreviewDropTarget(double x, double y)
     {
@@ -1651,18 +1719,165 @@ public partial class DesignerViewModel : ObservableObject
         if (!exists)
         {
             PushUndo();
-            var link = new DesignerLinkViewModel
-            {
-                FromNode = source,
-                FromChannelIndex = _linkSourceChannelIndex,
-                ToNode = target
-            };
-            link.Attach();
-            Links.Add(link);
+            AddLinkCore(source, _linkSourceChannelIndex, target);
         }
 
         ClearLinkState();
         RefreshValidation();
+    }
+
+    private void AddLinkCore(DesignerNodeViewModel source, int channelIndex, DesignerNodeViewModel target)
+    {
+        var link = new DesignerLinkViewModel
+        {
+            FromNode = source,
+            FromChannelIndex = channelIndex,
+            ToNode = target
+        };
+        link.Attach();
+        Links.Add(link);
+    }
+
+    public IReadOnlyList<DesignerNodeViewModel> GetBatchSourceDevices() => Nodes
+        .Where(n => n.Kind == TopologyNodeKind.Device && n.ChannelCount > 0)
+        .OrderBy(n => n.DeviceSn, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    public IReadOnlyList<DesignerNodeViewModel> GetBatchSourceNodes() => Nodes
+        .Where(n => n.Kind is TopologyNodeKind.Splitter or TopologyNodeKind.Station)
+        .OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(n => n.Id, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    public IReadOnlyList<DesignerNodeViewModel> GetBatchTargetNodes() => Nodes
+        .Where(n => n.Kind != TopologyNodeKind.Rack)
+        .OrderBy(n => n.Label, StringComparer.OrdinalIgnoreCase)
+        .ThenBy(n => n.Id, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    public BatchLinkPlan PreviewBatchLinks(
+        BatchLinkMode mode,
+        DesignerNodeViewModel? source,
+        IEnumerable<int>? channels,
+        IEnumerable<DesignerNodeViewModel>? targets)
+    {
+        var plan = new BatchLinkPlan();
+        if (source is null)
+        {
+            plan.Errors.Add("请选择来源节点");
+            return plan;
+        }
+
+        var targetList = (targets ?? Enumerable.Empty<DesignerNodeViewModel>())
+            .Where(t => t is not null)
+            .GroupBy(t => t.Id, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.First())
+            .ToList();
+        if (targetList.Count == 0)
+            plan.Errors.Add("请选择目标节点");
+
+        if (mode == BatchLinkMode.NodeToMultipleTargets)
+        {
+            if (source.Kind is TopologyNodeKind.Device or TopologyNodeKind.Rack)
+                plan.Errors.Add("节点扇出模式的来源必须是分光器或工位");
+            foreach (var target in targetList)
+                AddBatchLinkItem(plan, source, -1, target);
+            return plan;
+        }
+
+        if (source.Kind != TopologyNodeKind.Device || source.ChannelCount <= 0)
+        {
+            plan.Errors.Add("通道来源必须是具有通道清单的设备");
+            return plan;
+        }
+
+        var channelList = (channels ?? Enumerable.Empty<int>()).Distinct().OrderBy(i => i).ToList();
+        if (channelList.Count == 0)
+            plan.Errors.Add("请选择至少一个通道");
+        foreach (var invalid in channelList.Where(i => i < 0 || i >= source.ChannelCount))
+            plan.Errors.Add($"CH{invalid + 1} 超出设备通道范围");
+        channelList = channelList.Where(i => i >= 0 && i < source.ChannelCount).ToList();
+
+        if (mode == BatchLinkMode.ChannelsToOrderedTargets && channelList.Count != targetList.Count)
+            plan.Errors.Add($"一对一模式要求通道数与目标数一致（当前 {channelList.Count} : {targetList.Count}）");
+
+        if (mode == BatchLinkMode.ChannelsToOrderedTargets)
+        {
+            foreach (var pair in channelList.Zip(targetList))
+                AddBatchLinkItem(plan, source, pair.First, pair.Second);
+        }
+        else
+        {
+            foreach (var channel in channelList)
+            foreach (var target in targetList)
+                AddBatchLinkItem(plan, source, channel, target);
+        }
+        return plan;
+    }
+
+    private void AddBatchLinkItem(
+        BatchLinkPlan plan,
+        DesignerNodeViewModel source,
+        int channelIndex,
+        DesignerNodeViewModel target)
+    {
+        var status = BatchLinkItemStatus.Create;
+        if (ReferenceEquals(source, target))
+        {
+            status = BatchLinkItemStatus.Invalid;
+        }
+        else
+        {
+            var duplicate = Links.Any(l => l.FromNode == source && l.ToNode == target
+                    && l.FromChannelIndex == channelIndex)
+                || plan.Items.Any(l => l.FromNode == source && l.ToNode == target
+                    && l.FromChannelIndex == channelIndex);
+            if (duplicate)
+            {
+                status = BatchLinkItemStatus.Duplicate;
+            }
+            else if (channelIndex >= 0 && (Links.Any(l => l.FromNode == source
+                         && l.FromChannelIndex == channelIndex && l.ToNode != target)
+                     || plan.Items.Any(l => l.FromNode == source
+                         && l.FromChannelIndex == channelIndex && l.ToNode != target)))
+            {
+                status = BatchLinkItemStatus.Conflict;
+            }
+        }
+
+        plan.Items.Add(new BatchLinkItem
+        {
+            FromNode = source,
+            FromChannelIndex = channelIndex,
+            ToNode = target,
+            Status = status
+        });
+    }
+
+    public BatchLinkResult ApplyBatchLinks(BatchLinkPlan plan)
+    {
+        if (!plan.CanApply)
+        {
+            StatusText = $"批量连线未应用：{plan.Summary}";
+            return new BatchLinkResult(0, plan.DuplicateCount);
+        }
+
+        PushUndo();
+        var created = 0;
+        _captureSuppressed = true;
+        try
+        {
+            foreach (var item in plan.Items.Where(i => i.Status == BatchLinkItemStatus.Create))
+            {
+                AddLinkCore(item.FromNode, item.FromChannelIndex, item.ToNode);
+                created++;
+            }
+        }
+        finally { _captureSuppressed = false; }
+
+        RefreshValidation();
+        StatusText = $"批量连线完成：新增 {created}，重复跳过 {plan.DuplicateCount}";
+        return new BatchLinkResult(created, plan.DuplicateCount);
     }
 
     /// <summary>ESC / 模式切换时清连线状态（点选与橡皮筋两条路径共用）。</summary>
