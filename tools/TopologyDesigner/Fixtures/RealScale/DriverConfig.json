@@ -1,0 +1,70 @@
+{
+  "Devices": [
+    {
+      "DeviceSN": "S2",
+      "Enabled": true,
+      "Channels": [
+        { "ChannelIndex": 0, "ChannelName": "S2-CH01", "SpecWavelength": 1527.604882, "IsEnabled": true },
+        { "ChannelIndex": 1, "ChannelName": "S2-CH02", "SpecWavelength": 1528.773371, "IsEnabled": true },
+        { "ChannelIndex": 2, "ChannelName": "S2-CH03", "SpecWavelength": 1530.33414, "IsEnabled": true },
+        { "ChannelIndex": 3, "ChannelName": "S2-CH04", "SpecWavelength": 1531.898099, "IsEnabled": true },
+        { "ChannelIndex": 4, "ChannelName": "S2-CH05", "SpecWavelength": 1533.465258, "IsEnabled": true },
+        { "ChannelIndex": 5, "ChannelName": "S2-CH06", "SpecWavelength": 1535.035627, "IsEnabled": true },
+        { "ChannelIndex": 6, "ChannelName": "S2-CH07", "SpecWavelength": 1536.609216, "IsEnabled": true },
+        { "ChannelIndex": 7, "ChannelName": "S2-CH08", "SpecWavelength": 1538.186034, "IsEnabled": true },
+        { "ChannelIndex": 8, "ChannelName": "S2-CH09", "SpecWavelength": 1539.766091, "IsEnabled": true },
+        { "ChannelIndex": 9, "ChannelName": "S2-CH10", "SpecWavelength": 1541.349398, "IsEnabled": true },
+        { "ChannelIndex": 10, "ChannelName": "S2-CH11", "SpecWavelength": 1542.935965, "IsEnabled": true },
+        { "ChannelIndex": 11, "ChannelName": "S2-CH12", "SpecWavelength": 1544.525801, "IsEnabled": true },
+        { "ChannelIndex": 12, "ChannelName": "S2-CH13", "SpecWavelength": 1546.118917, "IsEnabled": true },
+        { "ChannelIndex": 13, "ChannelName": "S2-CH14", "SpecWavelength": 1547.715323, "IsEnabled": true },
+        { "ChannelIndex": 14, "ChannelName": "S2-CH15", "SpecWavelength": 1549.315028, "IsEnabled": true },
+        { "ChannelIndex": 15, "ChannelName": "S2-CH16", "SpecWavelength": 1550.918044, "IsEnabled": true },
+        { "ChannelIndex": 16, "ChannelName": "S2-CH17", "SpecWavelength": 1552.524381, "IsEnabled": true },
+        { "ChannelIndex": 17, "ChannelName": "S2-CH18", "SpecWavelength": 1554.134049, "IsEnabled": true },
+        { "ChannelIndex": 18, "ChannelName": "S2-CH19", "SpecWavelength": 1555.747058, "IsEnabled": true },
+        { "ChannelIndex": 19, "ChannelName": "S2-CH20", "SpecWavelength": 1557.363418, "IsEnabled": true },
+        { "ChannelIndex": 20, "ChannelName": "S2-CH21", "SpecWavelength": 1558.983141, "IsEnabled": true },
+        { "ChannelIndex": 21, "ChannelName": "S2-CH22", "SpecWavelength": 1560.606236, "IsEnabled": true },
+        { "ChannelIndex": 22, "ChannelName": "S2-CH23", "SpecWavelength": 1562.232715, "IsEnabled": true },
+        { "ChannelIndex": 23, "ChannelName": "S2-CH24", "SpecWavelength": 1563.862587, "IsEnabled": true },
+        { "ChannelIndex": 24, "ChannelName": "S2-CH25", "SpecWavelength": 1565.495864, "IsEnabled": true },
+        { "ChannelIndex": 25, "ChannelName": "S2-CH26", "SpecWavelength": 1566.73, "IsEnabled": true },
+        { "ChannelIndex": 26, "ChannelName": "S2-CH27", "SpecWavelength": 1568.362323, "IsEnabled": true }
+      ]
+    },
+    {
+      "DeviceSN": "S3",
+      "Enabled": true,
+      "Channels": [
+        { "ChannelIndex": 0, "ChannelName": "S3-CH01", "SpecWavelength": 1570.619, "IsEnabled": true },
+        { "ChannelIndex": 1, "ChannelName": "S3-CH02", "SpecWavelength": 1572.059, "IsEnabled": true },
+        { "ChannelIndex": 2, "ChannelName": "S3-CH03", "SpecWavelength": 1573.709, "IsEnabled": true },
+        { "ChannelIndex": 3, "ChannelName": "S3-CH04", "SpecWavelength": 1575.361, "IsEnabled": true },
+        { "ChannelIndex": 4, "ChannelName": "S3-CH05", "SpecWavelength": 1577.023, "IsEnabled": true },
+        { "ChannelIndex": 5, "ChannelName": "S3-CH06", "SpecWavelength": 1578.682, "IsEnabled": true },
+        { "ChannelIndex": 6, "ChannelName": "S3-CH07", "SpecWavelength": 1580.347, "IsEnabled": true },
+        { "ChannelIndex": 7, "ChannelName": "S3-CH08", "SpecWavelength": 1582.011, "IsEnabled": true },
+        { "ChannelIndex": 8, "ChannelName": "S3-CH09", "SpecWavelength": 1583.686, "IsEnabled": true },
+        { "ChannelIndex": 9, "ChannelName": "S3-CH10", "SpecWavelength": 1585.364, "IsEnabled": true },
+        { "ChannelIndex": 10, "ChannelName": "S3-CH11", "SpecWavelength": 1587.041, "IsEnabled": true },
+        { "ChannelIndex": 11, "ChannelName": "S3-CH12", "SpecWavelength": 1588.72, "IsEnabled": true },
+        { "ChannelIndex": 12, "ChannelName": "S3-CH13", "SpecWavelength": 1590.404, "IsEnabled": true },
+        { "ChannelIndex": 13, "ChannelName": "S3-CH14", "SpecWavelength": 1592.099, "IsEnabled": true },
+        { "ChannelIndex": 14, "ChannelName": "S3-CH15", "SpecWavelength": 1593.785, "IsEnabled": true },
+        { "ChannelIndex": 15, "ChannelName": "S3-CH16", "SpecWavelength": 1595.485, "IsEnabled": true },
+        { "ChannelIndex": 16, "ChannelName": "S3-CH17", "SpecWavelength": 1597.191, "IsEnabled": true },
+        { "ChannelIndex": 17, "ChannelName": "S3-CH18", "SpecWavelength": 1598.885, "IsEnabled": true },
+        { "ChannelIndex": 18, "ChannelName": "S3-CH19", "SpecWavelength": 1600.597, "IsEnabled": true },
+        { "ChannelIndex": 19, "ChannelName": "S3-CH20", "SpecWavelength": 1602.309, "IsEnabled": true },
+        { "ChannelIndex": 20, "ChannelName": "S3-CH21", "SpecWavelength": 1605.745, "IsEnabled": true },
+        { "ChannelIndex": 21, "ChannelName": "S3-CH22", "SpecWavelength": 1608.996, "IsEnabled": true },
+        { "ChannelIndex": 22, "ChannelName": "S3-CH23", "SpecWavelength": 1610.956, "IsEnabled": true }
+      ]
+    }
+  ],
+  "WbaDevices": [
+    { "DeviceSN": "WBA-001", "Enabled": true },
+    { "DeviceSN": "WBA-002", "Enabled": true }
+  ]
+}
