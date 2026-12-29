@@ -1324,6 +1324,121 @@ public partial class DesignerViewModel : ObservableObject
         return node;
     }
 
+    public static string BatchCreateLabel(TopologyNodeKind kind, string? namePrefix, int number)
+    {
+        var prefix = string.IsNullOrWhiteSpace(namePrefix)
+            ? kind switch
+            {
+                TopologyNodeKind.Rack => "机柜 ",
+                TopologyNodeKind.Splitter => "分光器 ",
+                _ => "工位 "
+            }
+            : namePrefix;
+        return $"{prefix}{Math.Max(1, number):00}";
+    }
+
+    public int BatchCreateNodes(
+        TopologyNodeKind kind,
+        string? namePrefix,
+        int startNumber,
+        int count,
+        int portCount,
+        BatchCreateLayout layout)
+    {
+        if (kind is not (TopologyNodeKind.Rack or TopologyNodeKind.Splitter or TopologyNodeKind.Station))
+        {
+            StatusText = "批量创建仅支持机柜、分光器和工位";
+            return 0;
+        }
+        if (startNumber < 1 || count is < 1 or > 200 || kind == TopologyNodeKind.Splitter && portCount < 1)
+        {
+            StatusText = "批量创建参数无效：起始编号 ≥ 1，数量 1～200，分光器端口数 ≥ 1";
+            return 0;
+        }
+
+        var size = BatchNodeSize(kind);
+        var columns = layout switch
+        {
+            BatchCreateLayout.Horizontal => count,
+            BatchCreateLayout.Vertical => 1,
+            _ => (int)Math.Ceiling(Math.Sqrt(count))
+        };
+        var rows = (int)Math.Ceiling(count / (double)columns);
+        var stepX = Snap(size.Width + 40);
+        var stepY = Snap(size.Height + 30);
+        var blockWidth = (columns - 1) * stepX + size.Width;
+        var blockHeight = (rows - 1) * stepY + size.Height;
+        var origin = FindBatchSpawnArea(blockWidth, blockHeight);
+
+        PushUndo();
+        DesignerNodeViewModel? last = null;
+        _captureSuppressed = true;
+        _suspendLayout = true;
+        try
+        {
+            for (var i = 0; i < count; i++)
+            {
+                var column = i % columns;
+                var row = i / columns;
+                var node = new DesignerNodeViewModel(_channelCountBySn)
+                {
+                    Id = NextNodeId(kind),
+                    Kind = kind,
+                    Label = BatchCreateLabel(kind, namePrefix, startNumber + i),
+                    PortCount = kind == TopologyNodeKind.Splitter ? portCount : 0,
+                    X = Snap(origin.X + column * stepX),
+                    Y = Snap(origin.Y + row * stepY)
+                };
+                node.PropertyChanged += OnNodePropertyChanged;
+                Nodes.Add(node);
+                last = node;
+            }
+        }
+        finally
+        {
+            _suspendLayout = false;
+            _captureSuppressed = false;
+        }
+
+        LayoutAllRacks();
+        RefreshRackCandidates();
+        RefreshValidation();
+        RecomputeCanvasExtent();
+        if (last is not null)
+            SelectSingle(last);
+        SelectedLink = null;
+        StatusText = $"批量创建完成：{BatchCreateLabel(kind, namePrefix, startNumber)} 起，共 {count} 个";
+        return count;
+    }
+
+    private static (double Width, double Height) BatchNodeSize(TopologyNodeKind kind)
+    {
+        if (kind == TopologyNodeKind.Rack)
+        {
+            var empty = TopologyLayoutEngine.LayoutRack("", 0, 0, Array.Empty<TopologyLayoutNode>());
+            return (Math.Max(empty.FrameW, TopologyLayoutEngine.NodeWidth(TopologyLayoutNodeKind.Rack)),
+                Math.Max(empty.FrameH, TopologyLayoutEngine.NodeHeight(TopologyLayoutNodeKind.Rack)));
+        }
+        return (TopologyLayoutEngine.NodeWidth((TopologyLayoutNodeKind)(int)kind),
+            TopologyLayoutEngine.NodeHeight((TopologyLayoutNodeKind)(int)kind));
+    }
+
+    private (double X, double Y) FindBatchSpawnArea(double width, double height)
+    {
+        for (var attempt = 0; attempt < 64; attempt++)
+        {
+            var x = Snap(80 + attempt % 8 * 80);
+            var y = Snap(80 + attempt / 8 * 80);
+            if (IsFreeArea(x, y, width, height))
+                return (x, y);
+        }
+
+        var fallbackRight = Nodes.Count == 0
+            ? 80
+            : Nodes.Max(n => n.Kind == TopologyNodeKind.Rack ? n.FrameX + n.FrameW : n.X + n.Width);
+        return (Snap(fallbackRight + 60), 80);
+    }
+
     /// <summary>找空闲落点：级联候选位逐个试探（不压任何机柜框/图元），密集画布兜底到最右内容之外。</summary>
     private (double X, double Y) FindSpawnPosition(double width, double height)
     {

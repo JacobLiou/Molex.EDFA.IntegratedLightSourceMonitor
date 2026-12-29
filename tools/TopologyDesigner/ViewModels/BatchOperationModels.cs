@@ -15,6 +15,13 @@ public enum BatchLinkItemStatus
     Invalid
 }
 
+public enum BatchCreateLayout
+{
+    Horizontal,
+    Vertical,
+    Grid
+}
+
 public sealed class BatchLinkItem
 {
     public required DesignerNodeViewModel FromNode { get; init; }

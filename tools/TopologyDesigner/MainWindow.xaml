@@ -180,6 +180,7 @@
                             Content="+ 分光器" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
                     <Button Command="{Binding AddNodeCommand}" CommandParameter="Station"
                             Content="+ 工位" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
+                    <Button Content="批量图元…" Click="BatchCreate_Click" Margin="0,0,0,6" Padding="6" Cursor="Hand"/>
                     <TextBlock Text="拖动网格吸附 10px；设备拖入机柜框 = 自动归属（拖出解除）；拖机柜 = 整组移动；Delete 删除；ESC 取消连线" Foreground="#55556A" FontSize="10"
                                TextWrapping="Wrap" Margin="2,10,0,0"/>
 

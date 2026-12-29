@@ -101,6 +101,41 @@ public partial class MainWindow
                 $"baseline: cross-target conflict was not detected ({conflictPlan.Summary})");
         }
 
+        var beforeBatchCreateNodes = _viewModel.Nodes.Count;
+        var beforeBatchCreateLinks = _viewModel.Links.Count;
+        var beforeBatchCreateDepth = _viewModel.UndoDepth;
+        var beforeBatchCreateContent = _viewModel.Nodes.ToList();
+        var batchStations = _viewModel.BatchCreateNodes(
+            TopologyNodeKind.Station, "工位 T", 1, 24, 0, BatchCreateLayout.Grid);
+        var addedStations = _viewModel.Nodes.Skip(beforeBatchCreateNodes).ToList();
+        Check(batchStations == 24 && addedStations.Count == 24,
+            $"baseline: expected 24 batch stations, got {batchStations}");
+        Check(_viewModel.Nodes.Count == beforeBatchCreateNodes + 24
+            && _viewModel.Links.Count == beforeBatchCreateLinks
+            && _viewModel.UndoDepth == beforeBatchCreateDepth + 1,
+            "baseline: batch station creation must preserve links and add one undo step");
+        Check(addedStations.FirstOrDefault()?.Label == "工位 T01"
+            && addedStations.LastOrDefault()?.Label == "工位 T24",
+            "baseline: batch station labels are incorrect");
+        Check(addedStations.Take(5).Select(n => n.Y).Distinct().Count() == 1
+            && addedStations.Take(5).Select(n => n.X).Distinct().Count() == 5,
+            "baseline: 24 stations should form a five-column grid");
+        foreach (var added in addedStations)
+        {
+            Check(!beforeBatchCreateContent.Any(existing => RectsOverlap(existing, added)),
+                $"baseline: batch station '{added.Label}' overlaps existing content");
+        }
+        _viewModel.UndoCommand.Execute(null);
+        Check(_viewModel.Nodes.Count == beforeBatchCreateNodes && _viewModel.Links.Count == beforeBatchCreateLinks,
+            "baseline: one undo did not remove all 24 stations");
+        _viewModel.RedoCommand.Execute(null);
+        Check(_viewModel.Nodes.Count == beforeBatchCreateNodes + 24 && _viewModel.Links.Count == beforeBatchCreateLinks,
+            "baseline: redo did not restore all 24 stations");
+        _viewModel.UndoCommand.Execute(null);
+        Check(_viewModel.Nodes.Count == beforeBatchCreateNodes && _viewModel.Links.Count == beforeBatchCreateLinks,
+            "baseline: final undo did not restore the original benchmark");
+        App.Log("BASELINE batch-create: 24 stations/five-column-grid/no-overlap/one-step-undo-redo verified");
+
         var waveplanFailureCount = failures.Count;
         try
         {
@@ -162,7 +197,8 @@ public partial class MainWindow
 
         const int manualActions = 3 + 5 + 6 + 24 + 70;
         const int designer11Actions = 3 + 3 + 6 + 24 + 7 + 6;
-        App.Log($"BASELINE metrics: nodes=38 links=70 channels=50 racks=3 splitters=6 stations=24 manualActions={manualActions} designer1.1Actions={designer11Actions} actionReduction={(1 - designer11Actions / (double)manualActions):P1}");
+        const int designer12Actions = 3 + 3 + 2 + 2 + 7 + 6;
+        App.Log($"BASELINE metrics: nodes=38 links=70 channels=50 racks=3 splitters=6 stations=24 manualActions={manualActions} designer1.1Actions={designer11Actions} designer1.2Actions={designer12Actions} reductionFrom1.1={(1 - designer12Actions / (double)designer11Actions):P1} actionReduction={(1 - designer12Actions / (double)manualActions):P1}");
         foreach (var failure in failures)
             App.Log($"BASELINE FAIL: {failure}");
         App.Log(failures.Count == 0 ? "BASELINE PASS" : $"BASELINE FAILED ({failures.Count} failures)");

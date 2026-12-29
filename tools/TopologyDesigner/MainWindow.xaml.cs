@@ -214,6 +214,23 @@ public partial class MainWindow : Window
 
     private void Background_Clear(object sender, RoutedEventArgs e) => _viewModel.ClearBackground();
 
+    private void BatchCreate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new BatchCreateDialog { Owner = this };
+        if (dialog.ShowDialog() != true)
+            return;
+
+        var created = _viewModel.BatchCreateNodes(
+            dialog.Kind,
+            dialog.NamePrefix,
+            dialog.StartNumber,
+            dialog.Count,
+            dialog.PortCount,
+            dialog.Layout);
+        if (created > 0)
+            ShowToast(_viewModel.StatusText);
+    }
+
     private void BatchPlace_Click(object sender, RoutedEventArgs e)
     {
         if (_viewModel.UnplacedDevices.Count == 0)
@@ -1148,6 +1165,82 @@ public partial class MainWindow : Window
             failures.Add("batch-place: redo did not restore both rack assignments");
         }
         App.Log("SELFTEST batch-place: two-device placement/rack-assignment/undo/redo verified");
+
+        void VerifyBatchCreate(
+            TopologyNodeKind kind,
+            string prefix,
+            int start,
+            int count,
+            int ports,
+            BatchCreateLayout layout)
+        {
+            var before = Snap();
+            var beforeCount = _viewModel.Nodes.Count;
+            var beforeDepth = _viewModel.UndoDepth;
+            var existing = _viewModel.Nodes.ToList();
+            var created = _viewModel.BatchCreateNodes(kind, prefix, start, count, ports, layout);
+            var added = _viewModel.Nodes.Skip(beforeCount).ToList();
+            if (created != count || added.Count != count)
+            {
+                failures.Add($"batch-create-{kind}: expected {count}, created={created} added={added.Count}");
+                return;
+            }
+            if (_viewModel.UndoDepth != beforeDepth + 1)
+                failures.Add($"batch-create-{kind}: expected one undo step");
+            if (added.Select(n => n.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count() != count)
+                failures.Add($"batch-create-{kind}: generated duplicate node ids");
+            for (var i = 0; i < count; i++)
+            {
+                var expectedLabel = DesignerViewModel.BatchCreateLabel(kind, prefix, start + i);
+                if (added[i].Label != expectedLabel)
+                    failures.Add($"batch-create-{kind}: label '{added[i].Label}' expected '{expectedLabel}'");
+                if (existing.Any(old => RectsOverlap(old, added[i])))
+                    failures.Add($"batch-create-{kind}: '{added[i].Label}' overlaps existing content");
+                if (kind == TopologyNodeKind.Splitter && added[i].PortCount != ports)
+                    failures.Add($"batch-create-splitter: expected {ports} ports, got {added[i].PortCount}");
+                for (var j = i + 1; j < count; j++)
+                {
+                    if (RectsOverlap(added[i], added[j]))
+                        failures.Add($"batch-create-{kind}: '{added[i].Label}' overlaps '{added[j].Label}'");
+                }
+            }
+
+            if (layout == BatchCreateLayout.Horizontal && added.Select(n => n.Y).Distinct().Count() != 1)
+                failures.Add($"batch-create-{kind}: horizontal batch has different Y positions");
+            if (layout == BatchCreateLayout.Vertical && added.Select(n => n.X).Distinct().Count() != 1)
+                failures.Add($"batch-create-{kind}: vertical batch has different X positions");
+            if (layout == BatchCreateLayout.Grid && kind == TopologyNodeKind.Station)
+            {
+                if (added.Take(4).Select(n => n.Y).Distinct().Count() != 1
+                    || added.Take(4).Select(n => n.X).Distinct().Count() != 4)
+                {
+                    failures.Add("batch-create-station: expected a four-column grid for 16 stations");
+                }
+            }
+
+            _viewModel.UndoCommand.Execute(null);
+            if (Snap() != before)
+                failures.Add($"batch-create-{kind}: undo did not restore the pre-create snapshot");
+            _viewModel.RedoCommand.Execute(null);
+            if (_viewModel.Nodes.Count != beforeCount + count)
+                failures.Add($"batch-create-{kind}: redo did not restore the whole batch");
+            _viewModel.UndoCommand.Execute(null);
+        }
+
+        VerifyBatchCreate(TopologyNodeKind.Rack, "机柜 T", 1, 2, 0, BatchCreateLayout.Horizontal);
+        VerifyBatchCreate(TopologyNodeKind.Splitter, "分光器 T", 3, 3, 12, BatchCreateLayout.Vertical);
+        VerifyBatchCreate(TopologyNodeKind.Station, "工位 A", 1, 16, 0, BatchCreateLayout.Grid);
+
+        var invalidCreateCount = _viewModel.Nodes.Count;
+        var invalidCreateDepth = _viewModel.UndoDepth;
+        var invalidCreateResult = _viewModel.BatchCreateNodes(
+            TopologyNodeKind.Station, "工位 X", 1, 201, 0, BatchCreateLayout.Grid);
+        if (invalidCreateResult != 0 || _viewModel.Nodes.Count != invalidCreateCount
+            || _viewModel.UndoDepth != invalidCreateDepth)
+        {
+            failures.Add("batch-create-validation: invalid count changed state or undo history");
+        }
+        App.Log("SELFTEST batch-create: rack-horizontal/splitter-vertical/station-grid/no-overlap/labels/ports/undo-redo/validation verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
