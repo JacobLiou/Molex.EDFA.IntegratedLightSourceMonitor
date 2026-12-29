@@ -97,6 +97,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
 
         <!-- 工具栏 -->
@@ -738,8 +739,56 @@
             </Border>
         </Grid>
 
+        <Expander Grid.Row="2" Margin="0,8,0,0" IsExpanded="False" Foreground="#E8E8F0">
+            <Expander.Header>
+                <TextBlock Text="{Binding ValidationIssueSummary, Mode=OneWay}" FontWeight="SemiBold"/>
+            </Expander.Header>
+            <Grid Height="190" Background="#1B1B2F">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+                <DockPanel Margin="6,4">
+                    <TextBlock Text="点击问题定位到节点、连线或待摆放设备" Foreground="#9898B0" VerticalAlignment="Center"/>
+                    <ComboBox x:Name="ValidationFilterCombo" DockPanel.Dock="Right" Width="110" Padding="6,2"
+                              SelectionChanged="ValidationFilter_Changed">
+                        <ComboBoxItem Content="全部" Tag="All" IsSelected="True"/>
+                        <ComboBoxItem Content="仅错误" Tag="Errors"/>
+                        <ComboBoxItem Content="仅提示" Tag="Warnings"/>
+                    </ComboBox>
+                </DockPanel>
+                <ListBox x:Name="ValidationIssueList" Grid.Row="1" ItemsSource="{Binding FilteredValidationIssues}"
+                         Background="#20203A" Foreground="#E8E8F0" SelectionChanged="ValidationIssueList_SelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type vm:DesignerValidationIssue}">
+                            <Grid Margin="2">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="48"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="190"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding SeverityText}" FontWeight="Bold" Foreground="#FFC107">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Severity}" Value="{x:Static vm:DesignerIssueSeverity.Error}">
+                                                    <Setter Property="Foreground" Value="#FF1744"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Grid.Column="1" Text="{Binding Message}" TextWrapping="Wrap" Margin="0,0,10,0"/>
+                                <TextBlock Grid.Column="2" Text="{Binding LocationText}" Foreground="#7CC7FF" TextWrapping="Wrap"/>
+                            </Grid>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Expander>
+
         <!-- 状态栏：连线提示 + 通道源选择面板 + 文件信息 -->
-        <DockPanel Grid.Row="2" Margin="0,8,0,0">
+        <DockPanel Grid.Row="3" Margin="0,8,0,0">
             <TextBlock Text="{Binding StatusText, Mode=OneWay}" Foreground="#9898B0" FontSize="12"
                        VerticalAlignment="Center"/>
             <TextBlock Text="{Binding LinkHint, Mode=OneWay}" Foreground="#448AFF" FontSize="12"
@@ -772,7 +821,7 @@
         </DockPanel>
 
         <!-- 保存成功轻量 toast（右下自动消失 2.5s；失败走模态弹框，不占此通道） -->
-        <Border x:Name="ToastBorder" Grid.Row="2" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+        <Border x:Name="ToastBorder" Grid.Row="3" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                 Background="#1F4A38" BorderBrush="#2E8B6A" BorderThickness="1" CornerRadius="6"
                 Padding="12,7" Margin="0,0,16,8" Visibility="Collapsed">
             <TextBlock x:Name="ToastText" Foreground="#E8F5E9" FontSize="12"/>

@@ -24,6 +24,10 @@ public partial class MainWindow
         Check(_viewModel.Nodes.Count(n => n.Kind == TopologyNodeKind.Station) == 24, "baseline: expected 24 stations");
         Check(_viewModel.UnplacedDevices.Count == 0, $"baseline: all enabled PD/WBA devices should be placed, got {_viewModel.UnplacedDevices.Count} pending");
         Check(!_viewModel.HasValidationErrors, $"baseline: validation errors: {_viewModel.ValidationSummary}");
+        Check(_viewModel.ValidationIssues.Count == 1
+            && _viewModel.ValidationIssues[0].Severity == DesignerIssueSeverity.Warning
+            && _viewModel.ValidationIssues[0].Message.Contains("WM"),
+            $"baseline: expected only the WM system identity warning, got {_viewModel.ValidationIssueSummary}");
 
         var sources = _viewModel.GetBatchSourceDevices();
         Check(sources.Count == 2, $"baseline: expected 2 channel-capable PD devices, got {sources.Count}");

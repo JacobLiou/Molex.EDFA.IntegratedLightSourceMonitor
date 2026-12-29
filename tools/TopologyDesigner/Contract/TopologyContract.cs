@@ -93,7 +93,7 @@ public class TopologySettings
         var result = new TopologyValidationResult();
 
         if (Nodes.Count == 0)
-            result.Warnings.Add("Topology: no nodes configured");
+            result.AddWarning("Topology: no nodes configured");
 
         var nodeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var knownDeviceSns = new HashSet<string>(directory.PdSns.Concat(directory.WbaSns), StringComparer.OrdinalIgnoreCase);
@@ -103,24 +103,24 @@ public class TopologySettings
         {
             if (string.IsNullOrWhiteSpace(node.Id))
             {
-                result.Errors.Add($"Topology: node with empty Id (label='{node.Label}')");
+                result.AddError($"Topology: node with empty Id (label='{node.Label}')", node.Id);
                 continue;
             }
             if (!nodeIds.Add(node.Id))
-                result.Errors.Add($"Topology: duplicate node Id '{node.Id}'");
+                result.AddError($"Topology: duplicate node Id '{node.Id}'", node.Id);
 
             if (node.Kind == TopologyNodeKind.Device)
             {
                 if (string.IsNullOrWhiteSpace(node.DeviceSn))
                 {
-                    result.Errors.Add($"Topology: device node '{node.Id}' has empty DeviceSn");
+                    result.AddError($"Topology: device node '{node.Id}' has empty DeviceSn", node.Id);
                 }
                 else
                 {
                     if (!occupiedSns.Add(node.DeviceSn))
-                        result.Errors.Add($"Topology: device '{node.DeviceSn}' placed in multiple nodes");
+                        result.AddError($"Topology: device '{node.DeviceSn}' placed in multiple nodes", node.Id, deviceSn: node.DeviceSn);
                     if (!knownDeviceSns.Contains(node.DeviceSn))
-                        result.Warnings.Add($"Topology: node device '{node.DeviceSn}' not found in driver config (shown as uncollected)");
+                        result.AddWarning($"Topology: node device '{node.DeviceSn}' not found in driver config (shown as uncollected)", node.Id, deviceSn: node.DeviceSn);
                 }
             }
         }
@@ -131,40 +131,41 @@ public class TopologySettings
             var container = Nodes.FirstOrDefault(n =>
                 string.Equals(n.Id, node.ContainerId, StringComparison.OrdinalIgnoreCase));
             if (container is null)
-                result.Errors.Add($"Topology: node '{node.Id}' references unknown container '{node.ContainerId}'");
+                result.AddError($"Topology: node '{node.Id}' references unknown container '{node.ContainerId}'", node.Id);
             else if (container.Kind != TopologyNodeKind.Rack)
-                result.Errors.Add($"Topology: node '{node.Id}' container '{container.Id}' is not a rack");
+                result.AddError($"Topology: node '{node.Id}' container '{container.Id}' is not a rack", node.Id);
         }
 
-        foreach (var link in Links)
+        for (var linkIndex = 0; linkIndex < Links.Count; linkIndex++)
         {
+            var link = Links[linkIndex];
             var hasChannelSource = !string.IsNullOrWhiteSpace(link.FromDeviceSn);
             if (!hasChannelSource && string.IsNullOrWhiteSpace(link.FromNodeId))
             {
-                result.Errors.Add("Topology: link without source (FromDeviceSn/FromChannelIndex or FromNodeId required)");
+                result.AddError("Topology: link without source (FromDeviceSn/FromChannelIndex or FromNodeId required)", linkIndex: linkIndex);
                 continue;
             }
 
             if (!string.IsNullOrWhiteSpace(link.FromNodeId) && !nodeIds.Contains(link.FromNodeId))
-                result.Errors.Add($"Topology: link from unknown node '{link.FromNodeId}'");
+                result.AddError($"Topology: link from unknown node '{link.FromNodeId}'", linkIndex: linkIndex);
 
             if (string.IsNullOrWhiteSpace(link.ToNodeId))
             {
-                result.Errors.Add("Topology: link without target node");
+                result.AddError("Topology: link without target node", linkIndex: linkIndex);
                 continue;
             }
             if (!nodeIds.Contains(link.ToNodeId))
-                result.Errors.Add($"Topology: link to unknown node '{link.ToNodeId}'");
+                result.AddError($"Topology: link to unknown node '{link.ToNodeId}'", linkIndex: linkIndex);
 
             if (string.Equals(link.FromNodeId, link.ToNodeId, StringComparison.OrdinalIgnoreCase))
-                result.Errors.Add($"Topology: self loop on node '{link.ToNodeId}'");
+                result.AddError($"Topology: self loop on node '{link.ToNodeId}'", link.ToNodeId, linkIndex);
         }
 
         // 反向：采集域存在但拓扑未放置的设备（「未放置」收纳区，不算错误）
         foreach (var sn in knownDeviceSns)
         {
             if (!occupiedSns.Contains(sn))
-                result.Warnings.Add($"Topology: device '{sn}' not placed on topology (shown in unplaced bin)");
+                result.AddWarning($"Topology: device '{sn}' not placed on topology (shown in unplaced bin)", deviceSn: sn);
         }
 
         return result;
@@ -242,9 +243,35 @@ public class TopologySlotSettings
     public string Label { get; set; } = "";
 }
 
+public enum TopologyValidationSeverity
+{
+    Error,
+    Warning
+}
+
+public sealed record TopologyValidationIssue(
+    TopologyValidationSeverity Severity,
+    string Message,
+    string? NodeId = null,
+    int? LinkIndex = null,
+    string? DeviceSn = null);
+
 public class TopologyValidationResult
 {
     public List<string> Errors { get; } = new();
     public List<string> Warnings { get; } = new();
+    public List<TopologyValidationIssue> Issues { get; } = new();
     public bool IsValid => Errors.Count == 0;
+
+    public void AddError(string message, string? nodeId = null, int? linkIndex = null, string? deviceSn = null)
+    {
+        Errors.Add(message);
+        Issues.Add(new TopologyValidationIssue(TopologyValidationSeverity.Error, message, nodeId, linkIndex, deviceSn));
+    }
+
+    public void AddWarning(string message, string? nodeId = null, int? linkIndex = null, string? deviceSn = null)
+    {
+        Warnings.Add(message);
+        Issues.Add(new TopologyValidationIssue(TopologyValidationSeverity.Warning, message, nodeId, linkIndex, deviceSn));
+    }
 }

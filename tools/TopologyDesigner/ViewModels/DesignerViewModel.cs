@@ -338,6 +338,11 @@ public partial class DesignerViewModel : ObservableObject
     [ObservableProperty] private string _statusText = "就绪";
     [ObservableProperty] private string _validationSummary = "";
     [ObservableProperty] private bool _hasValidationErrors;
+    [ObservableProperty] private bool _hasValidationIssues;
+    [ObservableProperty] private string _validationIssueSummary = "校验问题（0）";
+    [ObservableProperty] private DesignerValidationIssueFilter _validationIssueFilter;
+    public ObservableCollection<DesignerValidationIssue> ValidationIssues { get; } = new();
+    public ObservableCollection<DesignerValidationIssue> FilteredValidationIssues { get; } = new();
     [ObservableProperty] private double _graphWidth = 800;
     [ObservableProperty] private double _graphHeight = 600;
 
@@ -762,8 +767,7 @@ public partial class DesignerViewModel : ObservableObject
         var validation = settings.Validate(CurrentDirectory);
         if (!validation.IsValid)
         {
-            HasValidationErrors = true;
-            ValidationSummary = string.Join("; ", validation.Errors.Take(3));
+            RefreshValidation();
             StatusText = "校验未通过，保存被阻止";
             SaveFeedback?.Invoke($"校验未通过，无法保存：\n{ValidationSummary}", SaveFeedbackKind.ValidationError);
             return;
@@ -967,13 +971,182 @@ public partial class DesignerViewModel : ObservableObject
     private void RefreshValidation()
     {
         var result = ExportSettings().Validate(CurrentDirectory);
-        HasValidationErrors = !result.IsValid;
-        ValidationSummary = result.Errors.Count > 0
-            ? string.Join("; ", result.Errors.Take(3)) + (result.Errors.Count > 3 ? " …" : "")
-            : (result.Warnings.Count > 0 ? $"✓（{result.Warnings.Count} 提示）" : "✓");
-        // 工具栏只放紧凑指示，长文本不再挤占/被保存按钮遮挡（用户截图反馈）
-        ValidationShortText = result.Errors.Count > 0 ? $"✗ {result.Errors.Count} 错误"
-            : result.Warnings.Count > 0 ? $"⚠ {result.Warnings.Count} 提示" : "✓";
+        var issues = result.Issues.Select(DesignerValidationIssue.FromContract).ToList();
+        issues.AddRange(BuildDomainValidationIssues());
+        ValidationIssues.Clear();
+        foreach (var issue in issues
+                     .OrderBy(i => i.Severity == DesignerIssueSeverity.Error ? 0 : 1)
+                     .ThenBy(i => i.Message, StringComparer.OrdinalIgnoreCase))
+        {
+            ValidationIssues.Add(issue);
+        }
+
+        var errorCount = ValidationIssues.Count(i => i.Severity == DesignerIssueSeverity.Error);
+        var warningCount = ValidationIssues.Count - errorCount;
+        HasValidationErrors = errorCount > 0;
+        HasValidationIssues = ValidationIssues.Count > 0;
+        ValidationIssueSummary = $"校验问题（{errorCount} 错误 / {warningCount} 提示）";
+        ValidationSummary = ValidationIssues.Count == 0
+            ? "✓"
+            : string.Join("; ", ValidationIssues.Take(3).Select(i => i.Message))
+              + (ValidationIssues.Count > 3 ? " …" : "");
+        ValidationShortText = errorCount > 0 ? $"✗ {errorCount} 错误"
+            : warningCount > 0 ? $"⚠ {warningCount} 提示" : "✓";
+        ApplyValidationIssueFilter();
+    }
+
+    partial void OnValidationIssueFilterChanged(DesignerValidationIssueFilter value) => ApplyValidationIssueFilter();
+
+    private void ApplyValidationIssueFilter()
+    {
+        FilteredValidationIssues.Clear();
+        foreach (var issue in ValidationIssues.Where(i => ValidationIssueFilter switch
+        {
+            DesignerValidationIssueFilter.Errors => i.Severity == DesignerIssueSeverity.Error,
+            DesignerValidationIssueFilter.Warnings => i.Severity == DesignerIssueSeverity.Warning,
+            _ => true
+        }))
+        {
+            FilteredValidationIssues.Add(issue);
+        }
+    }
+
+    private List<DesignerValidationIssue> BuildDomainValidationIssues()
+    {
+        var issues = new List<DesignerValidationIssue>();
+        foreach (var splitter in Nodes.Where(n => n.Kind == TopologyNodeKind.Splitter))
+        {
+            if (!Links.Any(l => l.ToNode == splitter))
+                issues.Add(DesignerValidationIssue.Warning($"分光器「{DisplayNode(splitter)}」没有输入", splitter.Id));
+            if (!Links.Any(l => l.FromNode == splitter))
+                issues.Add(DesignerValidationIssue.Warning($"分光器「{DisplayNode(splitter)}」没有输出", splitter.Id));
+        }
+
+        foreach (var station in Nodes.Where(n => n.Kind == TopologyNodeKind.Station))
+        {
+            if (!Links.Any(l => l.ToNode == station))
+                issues.Add(DesignerValidationIssue.Warning($"工位「{DisplayNode(station)}」没有上游", station.Id));
+        }
+
+        foreach (var device in Nodes.Where(n => n.Kind == TopologyNodeKind.Device && n.ChannelCount > 0))
+        {
+            if (!Links.Any(l => l.FromNode == device || l.ToNode == device))
+            {
+                issues.Add(DesignerValidationIssue.Warning(
+                    $"PD「{DisplayNode(device)}」已摆放但没有任何光路连接", device.Id, deviceSn: device.DeviceSn));
+                continue;
+            }
+
+            for (var channel = 0; channel < device.ChannelCount; channel++)
+            {
+                var outgoing = Links.Where(l => l.FromNode == device && l.FromChannelIndex == channel).ToList();
+                if (outgoing.Count == 0)
+                {
+                    issues.Add(DesignerValidationIssue.Warning(
+                        $"{device.DeviceSn} CH{channel + 1} 未接入任何光路", device.Id, deviceSn: device.DeviceSn));
+                    continue;
+                }
+                var targetCount = outgoing.Select(l => l.ToNode.Id).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+                if (targetCount > 1)
+                {
+                    issues.Add(DesignerValidationIssue.Warning(
+                        $"{device.DeviceSn} CH{channel + 1} 存在 {targetCount} 个不同下游", device.Id, deviceSn: device.DeviceSn));
+                }
+            }
+        }
+
+        issues.AddRange(BuildCycleValidationIssues());
+        return issues;
+    }
+
+    private List<DesignerValidationIssue> BuildCycleValidationIssues()
+    {
+        var issues = new List<DesignerValidationIssue>();
+        var adjacency = new Dictionary<DesignerNodeViewModel, List<(DesignerNodeViewModel Next, int LinkIndex)>>();
+        for (var i = 0; i < Links.Count; i++)
+        {
+            var link = Links[i];
+            if (!adjacency.TryGetValue(link.FromNode, out var edges))
+                adjacency[link.FromNode] = edges = new List<(DesignerNodeViewModel, int)>();
+            edges.Add((link.ToNode, i));
+        }
+
+        var state = new Dictionary<DesignerNodeViewModel, int>();
+        var path = new List<DesignerNodeViewModel>();
+        var cycleKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Visit(DesignerNodeViewModel node)
+        {
+            state[node] = 1;
+            path.Add(node);
+            if (adjacency.TryGetValue(node, out var edges))
+            {
+                foreach (var edge in edges)
+                {
+                    if (ReferenceEquals(edge.Next, node))
+                        continue;
+                    var color = state.GetValueOrDefault(edge.Next);
+                    if (color == 1)
+                    {
+                        var start = path.IndexOf(edge.Next);
+                        if (start < 0)
+                            continue;
+                        var cycle = path.Skip(start).ToList();
+                        if (!cycleKeys.Add(CycleKey(cycle)))
+                            continue;
+                        var text = string.Join(" → ", cycle.Select(DisplayNode).Append(DisplayNode(edge.Next)));
+                        issues.Add(DesignerValidationIssue.Warning(
+                            $"光路存在循环：{text}", edge.Next.Id, edge.LinkIndex));
+                        continue;
+                    }
+                    if (color == 0)
+                        Visit(edge.Next);
+                }
+            }
+            path.RemoveAt(path.Count - 1);
+            state[node] = 2;
+        }
+
+        foreach (var node in Nodes)
+        {
+            if (state.GetValueOrDefault(node) == 0)
+                Visit(node);
+        }
+        return issues;
+    }
+
+    private static string CycleKey(IReadOnlyList<DesignerNodeViewModel> cycle)
+    {
+        var ids = cycle.Select(n => n.Id).ToList();
+        var minimum = ids.Min(StringComparer.OrdinalIgnoreCase) ?? "";
+        var start = ids.IndexOf(minimum);
+        return string.Join("→", ids.Skip(start).Concat(ids.Take(start)));
+    }
+
+    private static string DisplayNode(DesignerNodeViewModel node) =>
+        string.IsNullOrWhiteSpace(node.Label) ? node.Id : node.Label;
+
+    public (DesignerNodeViewModel? Node, DesignerLinkViewModel? Link) LocateValidationIssue(DesignerValidationIssue issue)
+    {
+        if (issue.LinkIndex is int linkIndex && linkIndex >= 0 && linkIndex < Links.Count)
+        {
+            var link = Links[linkIndex];
+            SelectedLink = link;
+            SetSelection(Array.Empty<DesignerNodeViewModel>());
+            return (null, link);
+        }
+        if (!string.IsNullOrWhiteSpace(issue.NodeId))
+        {
+            var node = Nodes.FirstOrDefault(n => string.Equals(n.Id, issue.NodeId, StringComparison.OrdinalIgnoreCase));
+            if (node is not null)
+            {
+                SelectSingle(node);
+                SelectedLink = null;
+                return (node, null);
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(issue.DeviceSn))
+            StatusText = $"设备 {issue.DeviceSn} 位于待摆放设备面板";
+        return (null, null);
     }
 
     // ── 键盘微调 / 复制 ────────────────────────────────────────────

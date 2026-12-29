@@ -399,6 +399,36 @@ public partial class MainWindow : Window
         Mouse.Capture(null);
     }
 
+    private void ValidationFilter_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        var tag = (ValidationFilterCombo.SelectedItem as ComboBoxItem)?.Tag as string;
+        _viewModel.ValidationIssueFilter = Enum.TryParse<DesignerValidationIssueFilter>(tag, out var filter)
+            ? filter
+            : DesignerValidationIssueFilter.All;
+    }
+
+    private void ValidationIssueList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (ValidationIssueList.SelectedItem is not DesignerValidationIssue issue)
+            return;
+        var target = _viewModel.LocateValidationIssue(issue);
+        if (target.Node is not null)
+            FindThumbOf(target.Node)?.BringIntoView();
+        if (target.Link is not null)
+        {
+            FindVisualDescendants<Polyline>(this)
+                .FirstOrDefault(p => ReferenceEquals(p.DataContext, target.Link))?
+                .BringIntoView();
+        }
+        if (target.Node is null && target.Link is null && !string.IsNullOrWhiteSpace(issue.DeviceSn))
+        {
+            FindVisualDescendants<Border>(this)
+                .FirstOrDefault(b => b.DataContext is UnplacedDeviceEntry entry
+                    && string.Equals(entry.Sn, issue.DeviceSn, StringComparison.OrdinalIgnoreCase))?
+                .BringIntoView();
+        }
+    }
+
     // ── 保存反馈：成功 = 轻量 toast（自动消失），失败 = 模态弹框给原因 ──
 
     private DispatcherTimer? _toastTimer;
@@ -1291,6 +1321,86 @@ public partial class MainWindow : Window
         if (!BatchNodeQuery.OrderTargets(queryNodes, BatchTargetSortMode.Manual).SequenceEqual(queryNodes))
             failures.Add("batch-query: manual ordering did not preserve the current sequence");
         App.Log("SELFTEST batch-query: channel expressions/errors/formatting/search/name-canvas-manual-order verified");
+
+        var emptySnNode = _viewModel.Nodes.First(n => n.Kind == TopologyNodeKind.Device
+            && string.IsNullOrWhiteSpace(n.DeviceSn));
+        if (!_viewModel.ValidationIssues.Any(i => i.Severity == DesignerIssueSeverity.Error
+            && i.NodeId == emptySnNode.Id && i.Message.Contains("DeviceSn")))
+        {
+            failures.Add("validation-center: structural error lost its node metadata");
+        }
+        if (!_viewModel.ValidationIssues.Any(i => i.Message.Contains("CH") && i.Message.Contains("未接入")))
+            failures.Add("validation-center: missing PD channel coverage warning");
+        if (_viewModel.ValidationIssues.Any(i => i.DeviceSn?.StartsWith("WBA") == true
+            && i.Message.Contains("没有任何光路连接")))
+        {
+            failures.Add("validation-center: WBA was incorrectly treated as an optical PD source");
+        }
+
+        _viewModel.AddNodeCommand.Execute("Splitter");
+        var domainSplitter = _viewModel.Nodes.Last();
+        var splitterIssues = _viewModel.ValidationIssues.Where(i => i.NodeId == domainSplitter.Id).ToList();
+        if (!splitterIssues.Any(i => i.Message.Contains("没有输入"))
+            || !splitterIssues.Any(i => i.Message.Contains("没有输出"))
+            || splitterIssues.Any(i => i.Severity != DesignerIssueSeverity.Warning))
+        {
+            failures.Add("validation-center: splitter input/output warnings are incorrect");
+        }
+        var splitterLocation = _viewModel.LocateValidationIssue(splitterIssues.First());
+        if (splitterLocation.Node != domainSplitter || _viewModel.SelectedNode != domainSplitter)
+            failures.Add("validation-center: clicking a splitter issue did not select its node");
+        _viewModel.UndoCommand.Execute(null);
+
+        _viewModel.AddNodeCommand.Execute("Station");
+        var domainStation = _viewModel.Nodes.Last();
+        if (!_viewModel.ValidationIssues.Any(i => i.NodeId == domainStation.Id && i.Message.Contains("没有上游")))
+            failures.Add("validation-center: station upstream warning missing");
+        _viewModel.UndoCommand.Execute(null);
+
+        var multiPd = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
+        var multiTarget = _viewModel.Nodes.First(n => n.Id == "station-a13");
+        _viewModel.IsLinkMode = true;
+        _viewModel.NodeClickCommand.Execute(multiPd);
+        _viewModel.ChooseLinkChannelCommand.Execute("CH3");
+        _viewModel.NodeClickCommand.Execute(multiTarget);
+        _viewModel.IsLinkMode = false;
+        if (!_viewModel.ValidationIssues.Any(i => i.DeviceSn == "SIM-PD-001"
+            && i.Message.Contains("CH3") && i.Message.Contains("不同下游")))
+        {
+            failures.Add("validation-center: multiple downstream warning missing for CH3");
+        }
+        _viewModel.UndoCommand.Execute(null);
+
+        var cycleSource = _viewModel.Nodes.First(n => n.Id == "station-a13");
+        var cycleTarget = _viewModel.Nodes.First(n => n.Id == "split-1");
+        _viewModel.IsLinkMode = true;
+        _viewModel.NodeClickCommand.Execute(cycleSource);
+        _viewModel.NodeClickCommand.Execute(cycleTarget);
+        _viewModel.IsLinkMode = false;
+        var cycleIssue = _viewModel.ValidationIssues.FirstOrDefault(i => i.Message.Contains("循环"));
+        if (cycleIssue is null || cycleIssue.Severity != DesignerIssueSeverity.Warning || cycleIssue.LinkIndex is null)
+        {
+            failures.Add("validation-center: non-self cycle was not reported as a warning with link metadata");
+        }
+        else
+        {
+            var cycleLocation = _viewModel.LocateValidationIssue(cycleIssue);
+            if (cycleLocation.Link is null || cycleLocation.Link.FromNode != cycleSource
+                || cycleLocation.Link.ToNode != cycleTarget || _viewModel.SelectedLink != cycleLocation.Link)
+            {
+                failures.Add("validation-center: clicking a cycle issue did not select its link");
+            }
+        }
+        _viewModel.UndoCommand.Execute(null);
+
+        _viewModel.ValidationIssueFilter = DesignerValidationIssueFilter.Errors;
+        if (_viewModel.FilteredValidationIssues.Any(i => i.Severity != DesignerIssueSeverity.Error))
+            failures.Add("validation-center: error filter returned warnings");
+        _viewModel.ValidationIssueFilter = DesignerValidationIssueFilter.Warnings;
+        if (_viewModel.FilteredValidationIssues.Any(i => i.Severity != DesignerIssueSeverity.Warning))
+            failures.Add("validation-center: warning filter returned errors");
+        _viewModel.ValidationIssueFilter = DesignerValidationIssueFilter.All;
+        App.Log("SELFTEST validation-center: metadata/pd-coverage/splitter/station/multi-downstream/cycle/location/filter verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");
