@@ -214,6 +214,16 @@ public partial class MainWindow : Window
 
     private void Background_Clear(object sender, RoutedEventArgs e) => _viewModel.ClearBackground();
 
+    private void BusinessTemplate_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new BusinessTemplateDialog(_viewModel) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Preview is not { } preview)
+            return;
+
+        if (_viewModel.ApplyBusinessTemplate(preview) > 0)
+            ShowToast(_viewModel.StatusText);
+    }
+
     private void BatchCreate_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new BatchCreateDialog { Owner = this };
@@ -1401,6 +1411,147 @@ public partial class MainWindow : Window
             failures.Add("validation-center: warning filter returned errors");
         _viewModel.ValidationIssueFilter = DesignerValidationIssueFilter.All;
         App.Log("SELFTEST validation-center: metadata/pd-coverage/splitter/station/multi-downstream/cycle/location/filter verified");
+
+        void VerifyTemplate(BusinessTemplatePreview preview, int expectedNodes, int expectedLinks, Action? verify = null)
+        {
+            var before = Snap();
+            var beforeNodes = _viewModel.Nodes.Count;
+            var beforeLinks = _viewModel.Links.Count;
+            var beforeDepth = _viewModel.UndoDepth;
+            var created = _viewModel.ApplyBusinessTemplate(preview);
+            if (!preview.CanApply || created != expectedNodes
+                || _viewModel.Nodes.Count != beforeNodes + expectedNodes
+                || _viewModel.Links.Count != beforeLinks + expectedLinks
+                || _viewModel.UndoDepth != beforeDepth + 1)
+            {
+                failures.Add($"template-{preview.Request.Kind}: apply/count/undo mismatch (created={created}, nodes={_viewModel.Nodes.Count}, links={_viewModel.Links.Count})");
+                return;
+            }
+            verify?.Invoke();
+            _viewModel.UndoCommand.Execute(null);
+            if (Snap() != before)
+                failures.Add($"template-{preview.Request.Kind}: one undo did not restore the pre-template snapshot");
+            _viewModel.RedoCommand.Execute(null);
+            if (_viewModel.Nodes.Count != beforeNodes + expectedNodes || _viewModel.Links.Count != beforeLinks + expectedLinks)
+                failures.Add($"template-{preview.Request.Kind}: redo did not restore the template");
+            _viewModel.UndoCommand.Execute(null);
+        }
+
+        var templateWbas = _viewModel.Nodes.Where(n => n.DeviceSn is "WBA-001" or "WBA-002").ToList();
+        _viewModel.SetSelection(templateWbas);
+        _viewModel.DeleteSelectionCommand.Execute(null);
+        var rackDevices = _viewModel.UnplacedDevices.Where(e => e.Sn is "WBA-001" or "WBA-002").ToList();
+        var rackPreview = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.StandardRack,
+            RackPrefix = "机柜 T",
+            RackNumber = 1,
+            SelectedDevices = rackDevices
+        });
+        VerifyTemplate(rackPreview, 3, 0, () =>
+        {
+            var rack = _viewModel.Nodes.FirstOrDefault(n => n.Label == "机柜 T01");
+            if (rack is null || _viewModel.Nodes.Where(n => n.DeviceSn is "WBA-001" or "WBA-002")
+                .Any(n => n.ContainerId != rack.Id))
+            {
+                failures.Add("template-rack: devices were not placed into the generated rack");
+            }
+        });
+
+        var emptyRackPreview = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.StandardRack,
+            RackPrefix = "机柜 Empty",
+            RackNumber = 1
+        });
+        if (!emptyRackPreview.CanApply || emptyRackPreview.NewNodeCount != 1)
+            failures.Add("template-rack: empty rack preview should be valid");
+
+        var stationPreview = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.StationGroup,
+            StationPrefix = "工位 SG",
+            StationStart = 1,
+            StationCount = 3,
+            StationLayout = BatchCreateLayout.Grid
+        });
+        VerifyTemplate(stationPreview, 3, 0, () =>
+        {
+            if (!_viewModel.Nodes.Any(n => n.Label == "工位 SG03"))
+                failures.Add("template-station-group: expected 工位 SG03");
+        });
+
+        var splitSource = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-002");
+        var existingSplitter = _viewModel.Nodes.First(n => n.Id == "split-1");
+        var splitPreview = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.SplitChain,
+            SourceDevice = splitSource,
+            ChannelExpression = "1-4",
+            ExistingSplitter = existingSplitter,
+            StationPrefix = "工位 SC",
+            StationStart = 1,
+            StationCount = 4,
+            StationLayout = BatchCreateLayout.Grid
+        });
+        if (!splitPreview.CanApply || splitPreview.NewLinkCount != 8)
+            failures.Add($"template-split: preview invalid ({splitPreview.DisplayText})");
+        VerifyTemplate(splitPreview, 4, 8, () =>
+        {
+            if (_viewModel.Links.Count(l => l.FromNode.DeviceSn == "SIM-PD-002"
+                    && l.FromChannelIndex >= 0 && l.FromChannelIndex <= 3 && l.ToNode.Id == "split-1") != 4
+                || _viewModel.Links.Count(l => l.FromNode.Id == "split-1"
+                    && l.ToNode.Label.StartsWith("工位 SC")) != 4)
+            {
+                failures.Add("template-split: input/output links are incorrect");
+            }
+        });
+
+        var opticalSource = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-002");
+        var opticalPreview = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.PdOpticalPath,
+            SourceDevice = opticalSource,
+            ChannelExpression = "5-8",
+            SplitterPrefix = "分光器 T",
+            SplitterStart = 1,
+            SplitterPortCount = 12,
+            StationPrefix = "工位 PO",
+            StationStart = 1,
+            StationCount = 3,
+            StationLayout = BatchCreateLayout.Vertical
+        });
+        VerifyTemplate(opticalPreview, 4, 7, () =>
+        {
+            var splitter = _viewModel.Nodes.FirstOrDefault(n => n.Label == "分光器 T01");
+            if (splitter is null || splitter.PortCount != 12
+                || _viewModel.Links.Count(l => l.FromNode.DeviceSn == "SIM-PD-002"
+                    && l.FromChannelIndex >= 4 && l.FromChannelIndex <= 7 && l.ToNode == splitter) != 4
+                || _viewModel.Links.Count(l => l.FromNode == splitter) != 3)
+            {
+                failures.Add("template-optical-path: new splitter or links are incorrect");
+            }
+        });
+
+        var conflictSource = _viewModel.Nodes.First(n => n.DeviceSn == "SIM-PD-001");
+        var conflictSplitter = _viewModel.Nodes.First(n => n.Id == "split-1");
+        var conflictTemplate = _viewModel.PreviewBusinessTemplate(new BusinessTemplateRequest
+        {
+            Kind = BusinessTemplateKind.SplitChain,
+            SourceDevice = conflictSource,
+            ChannelExpression = "1",
+            ExistingSplitter = conflictSplitter,
+            StationCount = 2
+        });
+        var beforeConflict = Snap();
+        var conflictDepth = _viewModel.UndoDepth;
+        var conflictTemplateResult = _viewModel.ApplyBusinessTemplate(conflictTemplate);
+        if (conflictTemplate.CanApply || conflictTemplateResult != 0 || Snap() != beforeConflict
+            || _viewModel.UndoDepth != conflictDepth)
+        {
+            failures.Add("template-conflict: existing channel connection did not block without side effects");
+        }
+        App.Log("SELFTEST business-templates: rack/empty-rack/station-group/split-chain/optical-path/one-undo/conflict verified");
 
         foreach (var failure in failures)
             App.Log($"SELFTEST FAIL: {failure}");

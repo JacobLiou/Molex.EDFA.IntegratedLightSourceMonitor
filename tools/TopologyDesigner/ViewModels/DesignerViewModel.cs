@@ -1332,7 +1332,7 @@ public partial class DesignerViewModel : ObservableObject
         finally { _captureSuppressed = false; }
     }
 
-    public int BatchPlaceUnplaced(IEnumerable<UnplacedDeviceEntry> entries, string rackId)
+    public int BatchPlaceUnplaced(IEnumerable<UnplacedDeviceEntry> entries, string rackId, bool recordUndo = true)
     {
         var rack = Nodes.FirstOrDefault(n => n.Kind == TopologyNodeKind.Rack
             && string.Equals(n.Id, (rackId ?? "").Trim(), StringComparison.OrdinalIgnoreCase));
@@ -1355,7 +1355,8 @@ public partial class DesignerViewModel : ObservableObject
             return 0;
         }
 
-        PushUndo();
+        if (recordUndo)
+            PushUndo();
         var placed = 0;
         DesignerNodeViewModel? last = null;
         var nextY = Nodes.Where(n => n.Kind == TopologyNodeKind.Device
@@ -1516,7 +1517,8 @@ public partial class DesignerViewModel : ObservableObject
         int startNumber,
         int count,
         int portCount,
-        BatchCreateLayout layout)
+        BatchCreateLayout layout,
+        bool recordUndo = true)
     {
         if (kind is not (TopologyNodeKind.Rack or TopologyNodeKind.Splitter or TopologyNodeKind.Station))
         {
@@ -1543,7 +1545,8 @@ public partial class DesignerViewModel : ObservableObject
         var blockHeight = (rows - 1) * stepY + size.Height;
         var origin = FindBatchSpawnArea(blockWidth, blockHeight);
 
-        PushUndo();
+        if (recordUndo)
+            PushUndo();
         DesignerNodeViewModel? last = null;
         _captureSuppressed = true;
         _suspendLayout = true;
@@ -1610,6 +1613,120 @@ public partial class DesignerViewModel : ObservableObject
             ? 80
             : Nodes.Max(n => n.Kind == TopologyNodeKind.Rack ? n.FrameX + n.FrameW : n.X + n.Width);
         return (Snap(fallbackRight + 60), 80);
+    }
+
+    public BusinessTemplatePreview PreviewBusinessTemplate(BusinessTemplateRequest request)
+    {
+        var preview = new BusinessTemplatePreview { Request = request };
+        if (request.Kind == BusinessTemplateKind.StandardRack)
+        {
+            if (request.RackNumber < 1)
+                preview.Errors.Add("机柜编号必须 ≥ 1");
+            foreach (var device in request.SelectedDevices)
+            {
+                if (!UnplacedDevices.Any(u => string.Equals(u.Sn, device.Sn, StringComparison.OrdinalIgnoreCase)))
+                    preview.Errors.Add($"设备 {device.Sn} 已在拓扑中或不在待摆放清单");
+            }
+            preview.NewNodeCount = 1 + request.SelectedDevices.Count;
+            preview.Summary = request.SelectedDevices.Count == 0
+                ? $"{BatchCreateLabel(TopologyNodeKind.Rack, request.RackPrefix, request.RackNumber)}（空机柜）"
+                : $"{BatchCreateLabel(TopologyNodeKind.Rack, request.RackPrefix, request.RackNumber)} + {request.SelectedDevices.Count} 台设备自动入柜";
+            return preview;
+        }
+
+        if (request.StationStart < 1 || request.StationCount is < 1 or > 200)
+            preview.Errors.Add("工位起始编号必须 ≥ 1，数量 1～200");
+        if (request.Kind == BusinessTemplateKind.StationGroup)
+        {
+            preview.NewNodeCount = request.StationCount;
+            preview.Summary = $"工位组 {BatchCreateLabel(TopologyNodeKind.Station, request.StationPrefix, request.StationStart)} 起，共 {request.StationCount} 个";
+            return preview;
+        }
+
+        if (request.SourceDevice is not { Kind: TopologyNodeKind.Device, ChannelCount: > 0 } source)
+        {
+            preview.Errors.Add("请选择具有通道清单的来源 PD");
+            return preview;
+        }
+        var parsed = ChannelRangeParser.Parse(request.ChannelExpression, source.ChannelCount);
+        if (!parsed.IsValid)
+            preview.Errors.Add(parsed.Error ?? "通道表达式无效");
+        if (parsed.Channels.Count == 0)
+            preview.Errors.Add("至少选择一个来源通道");
+        foreach (var channel in parsed.Channels)
+        {
+            if (Links.Any(l => l.FromNode == source && l.FromChannelIndex == channel - 1))
+                preview.Errors.Add($"{source.DeviceSn} CH{channel} 已有连接，模板不会覆盖或改接");
+        }
+        if (request.Kind == BusinessTemplateKind.SplitChain
+            && request.ExistingSplitter?.Kind != TopologyNodeKind.Splitter)
+        {
+            preview.Errors.Add("分光链路模板需要选择现有分光器");
+        }
+        if (request.Kind == BusinessTemplateKind.PdOpticalPath)
+        {
+            if (request.SplitterStart < 1)
+                preview.Errors.Add("新建分光器编号必须 ≥ 1");
+            if (request.SplitterPortCount < 1)
+                preview.Errors.Add("新建分光器端口数必须 ≥ 1");
+        }
+
+        preview.NewNodeCount = request.StationCount + (request.Kind == BusinessTemplateKind.PdOpticalPath ? 1 : 0);
+        preview.NewLinkCount = parsed.Channels.Count + request.StationCount;
+        var splitterText = request.Kind == BusinessTemplateKind.SplitChain
+            ? request.ExistingSplitter is null ? "（未选择分光器）" : DisplayNode(request.ExistingSplitter)
+            : BatchCreateLabel(TopologyNodeKind.Splitter, request.SplitterPrefix, request.SplitterStart);
+        preview.Summary = $"{source.DeviceSn} {ChannelRangeParser.Format(parsed.Channels)} → {splitterText} → {request.StationCount} 个工位";
+        return preview;
+    }
+
+    public int ApplyBusinessTemplate(BusinessTemplatePreview preview)
+    {
+        if (!preview.CanApply)
+        {
+            StatusText = $"模板未应用：{preview.DisplayText}";
+            return 0;
+        }
+
+        var request = preview.Request;
+        PushUndo();
+        if (request.Kind == BusinessTemplateKind.StandardRack)
+        {
+            BatchCreateNodes(TopologyNodeKind.Rack, request.RackPrefix, request.RackNumber, 1, 0,
+                BatchCreateLayout.Horizontal, recordUndo: false);
+            var rack = Nodes.Last();
+            if (request.SelectedDevices.Count > 0)
+                BatchPlaceUnplaced(request.SelectedDevices, rack.Id, recordUndo: false);
+        }
+        else if (request.Kind == BusinessTemplateKind.StationGroup)
+        {
+            BatchCreateNodes(TopologyNodeKind.Station, request.StationPrefix, request.StationStart,
+                request.StationCount, 0, request.StationLayout, recordUndo: false);
+        }
+        else
+        {
+            var splitter = request.ExistingSplitter;
+            if (request.Kind == BusinessTemplateKind.PdOpticalPath)
+            {
+                BatchCreateNodes(TopologyNodeKind.Splitter, request.SplitterPrefix, request.SplitterStart,
+                    1, request.SplitterPortCount, BatchCreateLayout.Horizontal, recordUndo: false);
+                splitter = Nodes.Last();
+            }
+
+            var firstStationIndex = Nodes.Count;
+            BatchCreateNodes(TopologyNodeKind.Station, request.StationPrefix, request.StationStart,
+                request.StationCount, 0, request.StationLayout, recordUndo: false);
+            var stations = Nodes.Skip(firstStationIndex).ToList();
+            var channels = ChannelRangeParser.Parse(request.ChannelExpression, request.SourceDevice!.ChannelCount).Channels;
+            foreach (var channel in channels)
+                AddLinkCore(request.SourceDevice!, channel - 1, splitter!);
+            foreach (var station in stations)
+                AddLinkCore(splitter!, -1, station);
+        }
+
+        RefreshValidation();
+        StatusText = $"模板已应用：{preview.Summary}";
+        return preview.NewNodeCount;
     }
 
     /// <summary>找空闲落点：级联候选位逐个试探（不压任何机柜框/图元），密集画布兜底到最右内容之外。</summary>

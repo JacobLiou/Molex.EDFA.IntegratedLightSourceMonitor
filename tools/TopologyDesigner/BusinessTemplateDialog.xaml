@@ -1,0 +1,138 @@
+<Window x:Class="TopologyDesigner.BusinessTemplateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:TopologyDesigner.ViewModels"
+        Title="业务模板" Width="680" Height="780" MinWidth="580" MinHeight="640"
+        WindowStartupLocation="CenterOwner" Background="#151525" Foreground="#E8E8F0">
+    <Window.Resources>
+        <DataTemplate x:Key="NodeTemplate" DataType="{x:Type vm:DesignerNodeViewModel}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding TypeBadge}" FontWeight="Bold" Foreground="#7CC7FF" Width="55"/>
+                <TextBlock Text="{Binding Label}" FontWeight="SemiBold" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding DeviceSn}" Foreground="#B0B0C8" Margin="0,0,8,0"/>
+                <TextBlock Text="{Binding Id}" Foreground="#77778E"/>
+            </StackPanel>
+        </DataTemplate>
+        <DataTemplate x:Key="UnplacedTemplate" DataType="{x:Type vm:UnplacedDeviceEntry}">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{Binding Badge}" FontWeight="Bold" Foreground="#7CC7FF" Width="48"/>
+                <TextBlock Text="{Binding Sn}"/>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <StackPanel Margin="0,0,0,10">
+            <TextBlock Text="业务模板" FontSize="17" FontWeight="SemiBold"/>
+            <TextBlock Text="模板实例化后展开为普通节点和连线，不做母版联动；整个实例一步撤销。"
+                       Foreground="#9898B0" TextWrapping="Wrap" Margin="0,4,0,8"/>
+            <ComboBox x:Name="TemplateKindCombo" Padding="6,4" SelectionChanged="TemplateKind_Changed">
+                <ComboBoxItem Content="标准机柜（机柜 + 待摆放设备）" Tag="StandardRack"/>
+                <ComboBoxItem Content="工位组（批量生成有序工位）" Tag="StationGroup"/>
+                <ComboBoxItem Content="分光链路（现有分光器 + 新工位）" Tag="SplitChain"/>
+                <ComboBoxItem Content="PD 基础光路（新分光器 + 新工位）" Tag="PdOpticalPath"/>
+            </ComboBox>
+        </StackPanel>
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border x:Name="RackPanel" Background="#1B1B2F" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="机柜参数" Foreground="#9898B0" Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="100"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="RackPrefixText" Padding="6,4" Margin="0,0,8,0" Text="机柜 " TextChanged="Input_Changed"/>
+                            <TextBox x:Name="RackNumberText" Grid.Column="1" Padding="6,4" Text="1" ToolTip="机柜编号" TextChanged="Input_Changed"/>
+                        </Grid>
+                        <DockPanel Margin="0,8,0,4">
+                            <TextBlock Text="选择待摆放设备（可不选，生成空机柜）" Foreground="#9898B0"/>
+                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button Content="全选" Click="SelectDevices_Click" Padding="8,2" Margin="0,0,6,0"/>
+                                <Button Content="清空" Click="ClearDevices_Click" Padding="8,2"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <ListBox x:Name="UnplacedDeviceList" Height="150" SelectionMode="Multiple" ItemTemplate="{StaticResource UnplacedTemplate}"
+                                 Background="#20203A" Foreground="#E8E8F0" SelectionChanged="Input_Changed"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="SourcePanel" Background="#1B1B2F" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="来源 PD 与通道表达式（如 1-9）" Foreground="#9898B0" Margin="0,0,0,6"/>
+                        <ComboBox x:Name="SourceDeviceCombo" ItemTemplate="{StaticResource NodeTemplate}" Padding="6,4"
+                                  SelectionChanged="Input_Changed"/>
+                        <TextBox x:Name="ChannelExpressionText" FontFamily="Consolas" Padding="6,4" Margin="0,6,0,0"
+                                 Text="1-4" TextChanged="Input_Changed"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="ExistingSplitterPanel" Background="#1B1B2F" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="现有分光器" Foreground="#9898B0" Margin="0,0,0,6"/>
+                        <ComboBox x:Name="ExistingSplitterCombo" ItemTemplate="{StaticResource NodeTemplate}" Padding="6,4"
+                                  SelectionChanged="Input_Changed"/>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="NewSplitterPanel" Background="#1B1B2F" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="新分光器参数" Foreground="#9898B0" Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="SplitterPrefixText" Padding="6,4" Margin="0,0,6,0" Text="分光器 " TextChanged="Input_Changed"/>
+                            <TextBox x:Name="SplitterStartText" Grid.Column="1" Padding="6,4" Margin="0,0,6,0" Text="1" ToolTip="编号" TextChanged="Input_Changed"/>
+                            <TextBox x:Name="SplitterPortCountText" Grid.Column="2" Padding="6,4" Text="8" ToolTip="端口数" TextChanged="Input_Changed"/>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+                <Border x:Name="StationPanel" Background="#1B1B2F" CornerRadius="6" Padding="10" Margin="0,0,0,10">
+                    <StackPanel>
+                        <TextBlock Text="工位参数" Foreground="#9898B0" Margin="0,0,0,6"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="80"/>
+                                <ColumnDefinition Width="110"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBox x:Name="StationPrefixText" Padding="6,4" Margin="0,0,6,0" Text="工位 A" TextChanged="Input_Changed"/>
+                            <TextBox x:Name="StationStartText" Grid.Column="1" Padding="6,4" Margin="0,0,6,0" Text="1" ToolTip="起始编号" TextChanged="Input_Changed"/>
+                            <TextBox x:Name="StationCountText" Grid.Column="2" Padding="6,4" Margin="0,0,6,0" Text="4" ToolTip="数量" TextChanged="Input_Changed"/>
+                            <ComboBox x:Name="StationLayoutCombo" Grid.Column="3" Padding="6,4" SelectionChanged="Input_Changed">
+                                <ComboBoxItem Content="横向" Tag="Horizontal"/>
+                                <ComboBoxItem Content="纵向" Tag="Vertical"/>
+                                <ComboBoxItem Content="方阵" Tag="Grid" IsSelected="True"/>
+                            </ComboBox>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="2">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Border Background="#1B1B2F" BorderBrush="#334466" BorderThickness="1" CornerRadius="6" Padding="10">
+                <StackPanel>
+                    <DockPanel Margin="0,0,0,6">
+                        <TextBlock Text="模板预览" Foreground="#9898B0"/>
+                        <Button Content="刷新预览" Click="Preview_Click" DockPanel.Dock="Right" Padding="12,3"/>
+                    </DockPanel>
+                    <TextBlock x:Name="PreviewText" Foreground="#B0B0C8" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+            <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="取消" IsCancel="True" Padding="16,5" Margin="0,0,8,0"/>
+                <Button x:Name="ApplyButton" Content="应用模板" Click="Apply_Click" IsDefault="True" FontWeight="SemiBold" Padding="16,5" IsEnabled="False"/>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>

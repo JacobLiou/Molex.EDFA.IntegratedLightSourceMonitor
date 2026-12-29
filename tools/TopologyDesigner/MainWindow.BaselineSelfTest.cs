@@ -209,7 +209,8 @@ public partial class MainWindow
         const int manualActions = 3 + 5 + 6 + 24 + 70;
         const int designer11Actions = 3 + 3 + 6 + 24 + 7 + 6;
         const int designer12Actions = 3 + 3 + 2 + 2 + 7 + 6;
-        App.Log($"BASELINE metrics: nodes=38 links=70 channels=50 racks=3 splitters=6 stations=24 manualActions={manualActions} designer1.1Actions={designer11Actions} designer1.2Actions={designer12Actions} reductionFrom1.1={(1 - designer12Actions / (double)designer11Actions):P1} actionReduction={(1 - designer12Actions / (double)manualActions):P1}");
+        const int designerTemplatesActions = 4 + 7;
+        App.Log($"BASELINE metrics: nodes=38 links=70 channels=50 racks=3 splitters=6 stations=24 manualActions={manualActions} designer1.1Actions={designer11Actions} designer1.2Actions={designer12Actions} designerTemplatesActions={designerTemplatesActions} reductionFrom1.2={(1 - designerTemplatesActions / (double)designer12Actions):P1} actionReduction={(1 - designerTemplatesActions / (double)manualActions):P1}");
         foreach (var failure in failures)
             App.Log($"BASELINE FAIL: {failure}");
         App.Log(failures.Count == 0 ? "BASELINE PASS" : $"BASELINE FAILED ({failures.Count} failures)");

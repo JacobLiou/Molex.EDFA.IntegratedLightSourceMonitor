@@ -75,7 +75,7 @@ powershell -ExecutionPolicy Bypass -File scripts\ci.ps1 -Version 1.1.0   # 统�
 dotnet run --project tools/LightSourceDeviceTester   # 光源设备调试工具：WBA / PD / WM 三 Tab；WBA DD 帧、PD USB/MFG/功率、WM Socket/UDL 调试
 dotnet run --project tools/LightSourceDeviceTester -- --selftest   # 无硬件自测：Tab 初始化、协议解析、Socket 回环收发、x86 与依赖检查
 dotnet run --project tools/TopologyDesigner -- src/LightSourceMonitor/config/TopologyConfig.json   # 机房拓扑设计器：可视化编辑拓扑布局（也可窗口内「打开布局…」），产出 camelCase v2 JSON
-dotnet run --project tools/TopologyDesigner -- tools/TopologyDesigner/Fixtures/RealScale/TopologyConfig.json --baseline-selftest   # 真实规模基准：38 节点 / 70 连线 / 50 通道，另验证 24 工位批量创建、撤销与 108→49→23 动作基线
+dotnet run --project tools/TopologyDesigner -- tools/TopologyDesigner/Fixtures/RealScale/TopologyConfig.json --baseline-selftest   # 真实规模基准：38 节点 / 70 连线 / 50 通道，另验证批量创建、撤销、表达式与 108→49→23→11 动作基线
 ```
 
 - 单实例保护（Mutex）覆盖 GUI 与 CLI 全模式：主程序已在运行时 CLI 以退出码 3 退出（防 USB/串口并发访问）；运行守护（自启/看门狗）见 [tasks/TASK-002](tasks/TASK-002-开机自启看门狗与单实例保护.md)。
